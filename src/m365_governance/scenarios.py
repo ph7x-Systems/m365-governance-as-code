@@ -115,6 +115,21 @@ def _why(fact: dict | None, absent: str) -> str:
     return str(fact.get("state") or NOT_ESTABLISHED)
 
 
+def _counted(fact: Any, listed: Any) -> int | None:
+    """A count as the evidence states it, or the length of the list it counts.
+
+    A VALUE OF ANOTHER SHAPE IS NOT A NUMBER OF ANYTHING. `inspect` reads
+    evidence the contract leaves open in its values, and a count written as
+    text, or a list written as an object, raised in the middle of the join or
+    was compared as though it were a number of people."""
+    value = _observed(fact) if isinstance(fact, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    if value is None and (listed is None or isinstance(listed, list)):
+        return len(listed or [])
+    return None
+
+
 def _native_id(document: dict) -> str:
     return str((document.get("resource") or {}).get("native_id") or "")
 
@@ -519,13 +534,19 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
                 "the site did not say who administers it; that is not a site "
                 "with no administrators"
             )
+        elif (
+            _counted(owners.get("direct_count"), owners.get("direct")) is None
+            or _counted(owners.get("group_count"), owners.get("groups")) is None
+        ):
+            row["owners_read"] = "[invalid]"
+            row["standing"] = NOT_ESTABLISHED
+            row["because"] = (
+                "who administers this site was returned in a shape that cannot "
+                "be counted; that is not a site with no administrators"
+            )
         else:
-            named = _observed(owners.get("direct_count"))
-            groups = _observed(owners.get("group_count"))
-            if named is None:
-                named = len(owners.get("direct") or [])
-            if groups is None:
-                groups = len(owners.get("groups") or [])
+            named = _counted(owners.get("direct_count"), owners.get("direct"))
+            groups = _counted(owners.get("group_count"), owners.get("groups"))
             row["owners_read"] = "observed"
             row["named_administrators"] = named
             row["group_administrators"] = groups
@@ -576,8 +597,9 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         row["administrators_at_most"] = ""
         if (
             isinstance(owners, dict)
-            and owners.get("state") == "observed"
+            and row["owners_read"] == "observed"
             and isinstance(group_owners, int)
+            and not isinstance(group_owners, bool)
             and row["group_administrators"]
             and _only_the_owners_of(owners.get("groups") or [], connected[key])
         ):
@@ -775,7 +797,12 @@ def app_exposure(documents: list[dict], expires_within_days: int = 30) -> dict:
                 else "the evidence does not say when it was collected"
             )
         else:
-            ends = [_moment(c.get("ends_at")) for c in credentials]
+            # An entry that is not an object carries no end date that can be
+            # read, and is counted with the undated ones rather than raising.
+            ends = [
+                _moment(c.get("ends_at")) if isinstance(c, dict) else None
+                for c in credentials
+            ]
             undated = sum(1 for end in ends if end is None)
             dated = sorted(end for end in ends if end is not None)
             ended = [end for end in dated if end <= at]
@@ -933,6 +960,42 @@ CA_NARROWING = (
 )
 
 
+#: The user conditions a definition names principals in, each a list.
+CA_USER_LISTS = (
+    "includeUsers",
+    "excludeUsers",
+    "includeGroups",
+    "excludeGroups",
+    "includeRoles",
+    "excludeRoles",
+)
+
+
+def _readable_definition(policy: dict) -> bool:
+    """Whether a definition has the shape whom-it-names is read from.
+
+    A STRING IS NOT A LIST OF PRINCIPALS. `"All" in "All"` is true of a
+    string as well, so an `includeUsers` written as text would have been read
+    as naming every user, and a `conditions` that was not an object raised.
+    Microsoft Graph documents each of these as an object or a collection, and
+    a definition that is neither is not read as one."""
+    conditions = policy.get("conditions")
+    if conditions is not None and not isinstance(conditions, dict):
+        return False
+    users = (conditions or {}).get("users")
+    if users is not None and not isinstance(users, dict):
+        return False
+    for name in CA_USER_LISTS:
+        value = (users or {}).get(name)
+        if value is not None and not isinstance(value, list):
+            return False
+    controls = policy.get("grantControls")
+    if controls is not None and not isinstance(controls, dict):
+        return False
+    built_in = (controls or {}).get("builtInControls")
+    return built_in is None or isinstance(built_in, list)
+
+
 def _narrowing(conditions: dict) -> list[str]:
     """Which conditions besides the user scope this policy actually sets.
 
@@ -997,6 +1060,18 @@ def ca_coverage(documents: list[dict], policy_id: str | None = None) -> dict:
             )
             rows.append(row)
             continue
+        if not _readable_definition(policy):
+            row.update(
+                in_force=NOT_ESTABLISHED,
+                static_scope=NOT_ESTABLISHED,
+                because=(
+                    "the definition of this policy was returned in a shape "
+                    "this inspection cannot read, so whom it names is not "
+                    "established"
+                ),
+            )
+            rows.append(row)
+            continue
         state = policy.get("state")
         conditions = policy.get("conditions") or {}
         users = conditions.get("users") or {}
@@ -1040,7 +1115,11 @@ def ca_coverage(documents: list[dict], policy_id: str | None = None) -> dict:
             excludes_roles=excluded["roles"],
             narrowed_by=", ".join(narrowing) or "nothing else",
             controls=", ".join(
-                (policy.get("grantControls") or {}).get("builtInControls") or []
+                str(control)
+                for control in (policy.get("grantControls") or {}).get(
+                    "builtInControls"
+                )
+                or []
             )
             or "none listed",
         )

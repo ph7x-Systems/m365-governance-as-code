@@ -1247,3 +1247,72 @@ def test_ownership_joins_one_site_however_its_address_was_spelt():
     listed = _enumerated("finance")
     inspection = scenarios.ownership([owned, listed])
     assert len(inspection["rows"]) == 1
+
+
+# --- evidence in a shape the contract leaves open ---------------------------------
+
+
+def test_an_owners_read_that_cannot_be_counted_is_not_a_site_with_too_few():
+    """A count written as text, or a list written as an object, raised in the
+    middle of the join or was compared as though it were a number of people."""
+    as_text = _owned("text", named=2)
+    as_text["facts"]["owners"]["direct_count"] = {"state": "observed", "value": "2"}
+    as_object = _owned("object", named=1)
+    del as_object["facts"]["owners"]["direct_count"]
+    as_object["facts"]["owners"]["direct"] = {"principal_id": "u0"}
+
+    inspection = scenarios.ownership([as_text, as_object, _owned("fine", named=2)])
+
+    for name in ("Text", "Object"):
+        row = _row(inspection, name)
+        assert row["owners_read"] == "[invalid]"
+        assert row["standing"] == "not-established"
+        assert "not a site with no administrators" in row["because"]
+    assert _row(inspection, "Fine")["standing"] == "meets"
+
+
+def test_a_credential_that_is_not_an_object_is_counted_as_undated():
+    """It raised, and the whole inspection with it."""
+    odd = _registered(1, ["2027-06-01T00:00:00Z"])
+    odd["facts"]["application"]["credentials"]["value"].append("not-a-credential")
+
+    row = _exposed(scenarios.app_exposure([odd]), 1)
+
+    assert row["standing"] == "not-established"
+    assert row["because"] == "1 credentials carry no end date"
+    assert row["later"] == 1
+
+
+def test_a_definition_in_another_shape_is_not_read_as_naming_every_user():
+    """`"All" in "All"` is true of a string too, so an `includeUsers` written
+    as text was read as a policy over every user."""
+    text = _policy("text", users={"includeUsers": "All"})
+    flat = _policy("flat")
+    flat["facts"]["conditional_access_policies"]["policy"]["value"]["conditions"] = [
+        "users"
+    ]
+    numbered = _policy("numbered", controls=(1, "mfa"))
+
+    inspection = scenarios.ca_coverage([text, flat, numbered])
+
+    for name in ("text", "flat"):
+        row = _covered(inspection, name)
+        assert row["static_scope"] == "not-established"
+        assert row["in_force"] == "not-established"
+        assert "cannot read" in row["because"]
+    assert _covered(inspection, "numbered")["controls"] == "1, mfa"
+
+
+def test_the_command_reads_a_malformed_credential_and_still_answers(tmp_path, capsys):
+    odd = _registered(1, ["2027-06-01T00:00:00Z"])
+    odd["facts"]["application"]["credentials"]["value"] = ["not-a-credential"]
+    (tmp_path / "app.json").write_text(json.dumps(odd))
+
+    code = main(
+        ["governance", "inspect", "app-exposure", "--evidence", str(tmp_path),
+         "--format", "json"]
+    )
+
+    assert code == 0
+    row = json.loads(capsys.readouterr().out)["rows"][0]
+    assert row["standing"] == "not-established"
