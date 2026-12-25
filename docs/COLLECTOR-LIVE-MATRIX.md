@@ -19,8 +19,11 @@ The tenant is not named here: this repository is public.
 | `negative path validated` | a typed refusal was observed, no successful read |
 | `provider live-validated, slice not live-validated` | the transport underneath read a real tenant, this slice's own path did not |
 | `partially live-validated` | this slice's own path read a real tenant for some of the areas it covers, and never ran for the others |
-| `live-validated` | a real read produced real evidence |
-| `fully live-validated` | both, for the paths this tenant can exercise |
+| `live-validated` | the path that produces this slice's evidence, including the branch that reports a finding where a rule reads it, was observed against a real tenant |
+
+The five states are the capability manifest's `live_validation_state`, written
+as the manifest writes them. `fully live-validated` was a sixth phrase for the
+same state and is retired.
 
 ## The matrix
 
@@ -29,17 +32,17 @@ to exercise.
 
 | Collector | Offline | Live + | Live − | Pagination | Rules it supports | Status |
 |---|---|---|---|---|---|---|
-| `sites` | ✓ | `partial`, 11 docs | `failed` under `AllSites.Read` | none at 11 items | `SPO-LIST-001/002/003`, `SPO-SITE-003` | **fully live-validated** |
+| `sites` | ✓ | `partial`, 11 docs | `failed` under `AllSites.Read` | none at 11 items | `SPO-SITE-003` | **live-validated** |
 | `owners` | ✓ | `completed`, 1 doc | — | n.a. | `SPO-SITE-001`, `SPO-SITE-002` | **live-validated** |
 | `modernity` | ✓ | `completed`, `pages` + `web` | — | n.a. | `SPO-MODERN-001/003/004` | **live-validated** |
-| `classification` | ✓ | `completed` | — | n.a. | `SPO-CLASS-001/002/003` | **live-validated** |
+| `classification` | ✓ | `completed` | — | n.a. | `SPO-CLASS-001/002/003/004` | **live-validated** |
 | `sharing` | ✓ | `completed` | — | n.a. | `SPO-SHARE-001/002/005` | **live-validated** |
 | `activity` | ✓ | `completed` | — | n.a. | `SPO-ACTIVITY-001` | **live-validated** |
-| `permissions` | ✓ | `completed`, 17 docs | — | n.a. | `SPO-LIST-001/002/003`, `SPO-SITE-003` | **live-validated** |
+| `permissions` | ✓ | `completed`, 17 docs | — | n.a. | `SPO-LIST-001/002/003` | **live-validated** |
 | `agents` | ✓ | 0 agents, 2026-08-10 | — | n.a. | **none**, by decision | **live-validated** |
 | `tenant-sharing` | ✓ | 3 properties, 2026-08-08 | — | n.a. | `SPO-SHARE-003`, `SPO-SHARE-004` | **live-validated** |
 | `spfx` | ✓ | a tenant catalog of 10 solutions, 2026-11-11; no site catalog | `403 Forbidden`, 2026-08-08 | n.a. | `SPO-SPFX-001` | **partially live-validated** |
-| `conditional-access` | ✓ | 10 policies, 1 location, defaults — **read by the provider, not by the slice** | `403` without `Policy.Read.All` | none at 10 items | `CA-STATE-001`, `CA-SCOPE-001`, `CA-RECOVERY-001` | **provider live-validated, slice not live-validated** |
+| `conditional-access` | ✓ | `completed`, 11 docs: every area it covers, none refused, 2026-08-24; 30 results, 6 `fail` | `403` without `Policy.Read.All`, 2026-08-17 | none at 10 items | `CA-STATE-001`, `CA-SCOPE-001`, `CA-RECOVERY-001` | **live-validated** |
 | `customization` | ✓ | `completed`, 1 doc, every fact observed, 2026-11-11 | — | n.a. | `SPO-SCRIPT-001` | **live-validated** |
 | `sites-sharing` | ✓ | `partial` enumeration, 53 docs, each site read by its own address, 2026-11-11 | — | none at 53 sites | `SPO-SHARE-001/002/005` | **live-validated** |
 | `applications` | ✓ | 46 registrations, every credential list returned, 2026-11-11 | not observed | one page; paging proved against a stand-in only | **none**, by decision | **live-validated** |
@@ -49,8 +52,8 @@ to exercise.
 | `sites-owners` | ✓ | `partial` enumeration, 53 docs: 30 answered, 17 answered nothing, 2026-11-11 | 6 sites refused to open, each a document | none at 53 sites | `SPO-SITE-001/002` | **live-validated** |
 | `sites-guests` | ✓ | `partial` enumeration, 53 docs: 31 returned their list of users, 2026-11-12 | 22 sites refused, each a document | none at 53 sites | **none**, by decision | **live-validated** |
 | `hubs` | ✓ | 2 hubs, every fact observed, 2026-11-11 | — | n.a. | **none**, by decision | **live-validated** |
-| `brand-center` | ✓ | not observed | not observed | n.a. | **none**, by decision | **not live-validated** |
-| `tenant-governance` | ✓ | not observed | not observed | n.a. | `ENTRA-ROLE-001/002/003`, `ENTRA-AUTH-001/002/003/004` | **not live-validated** |
+| `brand-center` | ✓ | `completed`, 1 doc: the tenant's brand centre settings, 2026-08-24 | not observed | n.a. | **none**, by decision | **live-validated** |
+| `tenant-governance` | ✓ | `completed`, 3 docs: all three areas, none refused, 2026-08-24; 13 results, 4 `fail`, none `unknown` | not observed | n.a. | `ENTRA-AUTH-001/002/003/004/005/006`, `ENTRA-GUEST-001`, `ENTRA-METHOD-001/002/003`, `ENTRA-ROLE-001/002/003` | **live-validated** |
 | `forwarding` | ✓ | 1 outbound policy and 1 remote domain, every fact it reads observed, 2026-11-12; both rules decided | not observed | n.a. | `EXO-FORWARD-001`, `EXO-FORWARD-002` | **live-validated** |
 | `licensing` | ✓ | assignment, report identifiability and one usage report, 2026-08-22 — the report returned rows and named nobody | Graph modules absent → `not-supported` naming them; a concealed report is a positive read, not a refusal | one reporting window | **none**, by decision | **partially live-validated** |
 
@@ -183,26 +186,15 @@ answer too.
 `not live-validated` may ship evidence and may be evaluated; a rule written on
 its output is a governance conclusion resting on a belief about an API.
 
-## The three outstanding gaps, ranked
+## The outstanding gaps, ranked
 
-### 1. One interactive sign-in per collector — the one that does not scale
-
-Each `collect` spawns its own process and authenticates again. Six collectors
-were proved here at the cost of six browser prompts. At thirty or forty
-collectors, live validation stops being something anybody does.
-
-**Live validation should open one authenticated session and drive every
-compatible collector through it.** The collector authenticates inside
-`Get-SpoEvidence.ps1`, so this is an engine change rather than a script a
-caller can write, and it is the highest-value of the three.
-
-### 2. Real pagination, never exercised
+### 1. Real pagination, never exercised
 
 The only gap that spans every collector. Eleven sites and ten policies produced
 no next link, so the client's paging is proved offline and unproved live. It
 does not block shipping; it stays unproved until a tenant large enough exists.
 
-### 3. `spfx` has read a tenant catalog and never a site catalog
+### 2. `spfx` has read a tenant catalog and never a site catalog
 
 **Not a defect in the collector.** One tenant refused the API permission in
 August; another returned its tenant catalog in November. A tenant catalog
@@ -210,17 +202,15 @@ records installation per site, so `SPO-SPFX-001` consumed that evidence and
 answered `unknown`. The comparison it exists to make needs a site catalog,
 which no recorded run has read.
 
-### 4. The `conditional-access` slice has not itself been run against a tenant
+## Gaps this record carried that a run or a release has closed
 
-**The provider has, and that is a different claim.** The Graph reader read ten
-policies, one named location and the Security Defaults state from the test
-tenant, and was refused with `403` by an identity without `Policy.Read.All`.
-What has not run live is the CLI slice above it: the evidence documents, the
-coverage carried whole into each one, the refusal document and the collection
-manifest are proved offline, against every answer in the matrix, and have never
-been produced from a real read.
-
-The gap is a token, not a design: the slice spends one somebody already holds,
-and obtaining it costs the tenant owner an interactive sign-in — gap 1 again,
-in its Graph form. The row says `slice not live-validated` until that run
-happens, and no rule is written on this evidence in the meantime.
+- **One interactive sign-in per collector.** Six collectors were once proved
+  at the cost of six browser prompts. Closed in 1.0.0b10: `m365g login` keeps
+  one session, and every SharePoint collection and every Microsoft Graph read
+  reuses it ([sessions](CLI.md#sessions)).
+- **The `conditional-access` slice had not itself run against a tenant.** The
+  provider had read ten policies, one named location and the Security Defaults
+  state, and that was a different claim. Closed on 2026-08-24: the slice
+  collected every area it covers with none refused, its three rules decided
+  from that evidence, and the record is in `data/live-proof.json` beside the
+  provider's earlier read, which stays recorded.
