@@ -3146,8 +3146,11 @@ def _cmd_migration_verify(args) -> int:
     try:
         document = migration.record(baseline=reads[0], verification=reads[1], move=move)
     except migration.Unverifiable as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
+        # A REFUSAL, AND IT EXITS AS ONE. It exited 1, the code a verification
+        # that found something exits with, so a pipeline reading the code was
+        # told a move had findings when no record was made at all.
+        print(f"refusing to verify: {exc}", file=sys.stderr)
+        return 2
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -443,8 +443,11 @@ def test_migration_verify_refuses_a_baseline_that_is_not_earlier(capsys, tmp_pat
     code, _, err = run(
         capsys, "migration-verify", str(before), str(after), "--kind", "t"
     )
-    assert code == 1
-    assert err.strip()
+    # 2, a refusal. It was 1, which is what a verification that found
+    # something exits with, and no record was made.
+    assert code == 2
+    assert "refusing to verify" in err
+    assert "not earlier than the move" in err
 
 
 def test_migration_verify_writes_the_record_and_a_report(capsys, tmp_path):
