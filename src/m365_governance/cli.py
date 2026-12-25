@@ -513,10 +513,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_cmd.add_argument(
         "--fail-on",
-        choices=("nothing", "fail", "unresolved"),
-        default="nothing",
-        help="exit 1 on findings. `unresolved` counts unknown and "
-        "invalid-evidence alongside fail",
+        choices=FAIL_ON,
+        default="never",
+        help=FAIL_ON_HELP,
     )
     run_cmd.add_argument(
         "--dry-run",
@@ -574,12 +573,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate_cmd.add_argument(
         "--fail-on",
-        choices=("never", "fail", "unresolved"),
+        choices=FAIL_ON,
         default="never",
-        help=(
-            "exit non-zero on findings. 'unresolved' also counts unknown, "
-            "invalid-evidence and error"
-        ),
+        help=FAIL_ON_HELP,
     )
 
     assess = sub.add_parser(
@@ -1619,12 +1615,17 @@ def _capabilities_for(args) -> set[str] | None:
     None where no profile was given: a run with no selection is a run of
     everything, and narrowing it would quietly change what `run` means.
     """
-    profile = getattr(args, "profile", None)
-    if profile is None:
+    if getattr(args, "profile", None) is None:
         return None
 
+    # RESOLVED THE WAY THE EVALUATION RESOLVES IT. This read the argument as a
+    # path, so `--profile sharing` -- a packaged name -- was not found, the
+    # plan was not narrowed, and every collector ran for a selection of two
+    # rules. `_profile_source` reads a packaged name first and refuses a name
+    # nobody can resolve, before anything reaches a tenant.
+    profile = _profile_source(args).path
     try:
-        selected = load_profile(Path(profile)).get("rules")
+        selected = load_profile(profile).get("rules")
     except (DocumentError, OSError):
         # A profile that cannot be read is refused further down, by the code
         # that owns that message. Narrowing on a guess here would be worse.
@@ -2061,6 +2062,19 @@ def _raise_the_proof_drafts(output, runs, *, bundle) -> None:
             )
         except (OSError, ValueError):
             continue
+
+
+#: ONE VOCABULARY FOR TWO COMMANDS. `run` said `nothing` and `evaluate` said
+#: `never` for the same setting, and their help disagreed about what
+#: `unresolved` counts while both were read by the function below. Both words
+#: are accepted by both commands, because a pipeline already written with
+#: either must keep working; `never` is the one the help names.
+FAIL_ON = ("never", "nothing", "fail", "unresolved")
+FAIL_ON_HELP = (
+    "exit 1 on findings: `fail` on any fail, `unresolved` on any fail, "
+    "unknown, invalid-evidence or error. `never` (also spelt `nothing`) "
+    "exits 0 whatever was found"
+)
 
 
 def _exit_for(runs: list[Run], fail_on: str) -> int:
@@ -2696,8 +2710,13 @@ def _rule_source(args) -> Source:
     return resolve("rules", supplied)
 
 
-class ProfileNotFound(SystemExit):
-    """A profile nobody can resolve. Never a silent full evaluation."""
+class ProfileNotFound(Exception):
+    """A profile nobody can resolve. Never a silent full evaluation.
+
+    A REFUSAL, SO EXIT 2. This was a `SystemExit` carrying its message, which
+    Python turns into exit 1, the code the first-run contract reserves for a
+    negative result: a pipeline read "a finding" where nothing had been read.
+    `main` prints the message and returns 2."""
 
 
 def _profile_source(args) -> Source:
@@ -4038,6 +4057,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except json.JSONDecodeError as exc:
         print(f"not valid JSON: {exc}", file=sys.stderr)
+        return 2
+    except ProfileNotFound as exc:
+        print(f"{exc}".strip("\n"), file=sys.stderr)
         return 2
 
 

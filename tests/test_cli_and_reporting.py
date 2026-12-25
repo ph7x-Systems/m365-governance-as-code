@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+import pytest
 
 from conftest import DATA, evidence, rule
 from m365_governance import registry
@@ -69,6 +72,77 @@ def test_fail_on_unresolved_counts_unknown_as_unresolved(capsys):
         "unresolved",
     )
     assert code == 1
+
+
+@pytest.mark.parametrize("word", ["never", "nothing"])
+@pytest.mark.parametrize("command", ["evaluate", "run"])
+def test_both_commands_accept_both_words_for_never(command, word):
+    """`run` said `nothing` and `evaluate` said `never`. A pipeline written
+    with either word must keep working on either command."""
+    from m365_governance.cli import _build_parser
+
+    argv = (
+        ["evaluate", "--evidence", "e.json"]
+        if command == "evaluate"
+        else ["run", "--project", "p.toml"]
+    )
+    args = _build_parser().parse_args([*argv, "--fail-on", word])
+    assert args.fail_on == word
+
+
+def test_never_spelt_nothing_exits_zero_on_a_fail(capsys):
+    code, _, _ = run(
+        capsys,
+        "evaluate",
+        "--rules",
+        str(DATA / "rules"),
+        "--evidence",
+        str(DATA / "fixtures/sharepoint/list-over-limit.json"),
+        "--fail-on",
+        "nothing",
+    )
+    assert code == 0
+
+
+def test_a_profile_nobody_can_resolve_is_a_refusal(capsys):
+    """Exit 2, the refusal code, and the packaged names. It was exit 1, which
+    the first-run contract reserves for a negative result."""
+    code, out, err = run(
+        capsys,
+        "evaluate",
+        "--evidence",
+        str(DATA / "fixtures/sharepoint/list-over-limit.json"),
+        "--profile",
+        "no-such-profile",
+    )
+    assert code == 2
+    assert "no profile 'no-such-profile'" in err
+    assert "sharing" in err
+    assert out == ""
+
+
+def test_the_plan_is_narrowed_by_a_packaged_profile_name():
+    """`--profile sharing` was read as a path, so the plan was not narrowed
+    and every collector ran for a selection of two rules."""
+    import argparse
+
+    from m365_governance.cli import _capabilities_for
+
+    narrowed = _capabilities_for(
+        argparse.Namespace(profile=Path("sharing"), rules=None)
+    )
+    assert narrowed is not None
+    assert narrowed
+    assert "tenant-governance" not in narrowed
+
+
+def test_the_plan_refuses_a_profile_nobody_can_resolve():
+    import argparse
+
+    from m365_governance.cli import ProfileNotFound, _capabilities_for
+
+    with pytest.raises(ProfileNotFound):
+        _capabilities_for(argparse.Namespace(profile=Path("no-such"), rules=None))
 
 
 def test_evaluate_refuses_malformed_evidence(capsys, tmp_path):
