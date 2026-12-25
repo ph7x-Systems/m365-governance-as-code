@@ -62,6 +62,11 @@ MEMBERS = "groups/{id}/members?$select=id&$top=999"
 
 REQUESTED = [AREA]
 
+#: Every request this collector makes, in order, `{id}` standing for each
+#: group. A dry run prints exactly this, and a test holds it to the requests a
+#: collection actually sends.
+PLAN = (PATH, OWNERS, MEMBERS)
+
 ORIGIN = Origin(
     collector="graph-groups",
     collector_version="1.0.0",

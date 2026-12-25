@@ -1486,10 +1486,11 @@ def _collect_from_graph(args, chosen) -> int:
     token = os.environ.get(graph_slice.TOKEN_VARIABLE, "")
 
     if args.dry_run:
-        paths = [
-            *module.AREAS.values(),
-            *module.SINGLE.values(),
-        ]
+        # THE MODULE'S OWN PLAN, NOT A GUESS AT ITS SHAPE. This read `AREAS`
+        # and `SINGLE`, which two of the six Graph collectors declare: the
+        # other four raised AttributeError, so a dry run, the one thing that
+        # must work before anything is authorised, ended in a traceback.
+        paths = list(module.PLAN)
         # WHICH IDENTITY, SAID BEFORE THE RUN RATHER THAN AFTER. A dry run
         # that named only the environment variable left a caller with a
         # certificate believing the command could not work.

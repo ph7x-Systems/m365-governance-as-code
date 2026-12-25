@@ -79,6 +79,13 @@ SINGLE = {
 
 REQUESTED = sorted([*AREAS, *SINGLE])
 
+#: Every request this collector makes, `{id}` standing for each principal.
+#: The dry run printed the areas and the single reads and left out the read
+#: made once per Global Administrator, so a caller approving the plan did
+#: not see one of the reads it was approving. It prints this instead, and a
+#: test holds it to the requests a collection actually sends.
+PLAN = (*AREAS.values(), PRINCIPAL, *SINGLE.values())
+
 NAME = "tenant-governance"
 
 ORIGIN = Origin(

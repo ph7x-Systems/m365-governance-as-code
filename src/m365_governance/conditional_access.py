@@ -56,6 +56,10 @@ SINGLE = {
 #: everything still asked for all three.
 REQUESTED = sorted([*AREAS, *SINGLE])
 
+#: Every request this collector makes, in order. A dry run prints exactly
+#: this, and a test holds it to the requests a collection actually sends.
+PLAN = (*AREAS.values(), *SINGLE.values())
+
 #: The name this slice answers to on the command line.
 NAME = "conditional-access"
 
