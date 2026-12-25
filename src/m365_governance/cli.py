@@ -1870,12 +1870,24 @@ def _cmd_run(args) -> int:
     sys.stderr.write(running.describe(steps))
 
     if not doing:
-        print(
-            "\nnothing to collect: the target names neither a site nor an "
-            "admin address. Add one to the project file, or pass --site-url "
-            "or --tenant-url.",
-            file=sys.stderr,
-        )
+        # THE REASON THE PLAN GAVE, NOT ONE REASON FOR EVERY PLAN. This always
+        # said the target named no address, including when it named both and
+        # every collection was refused for a missing token, a missing
+        # PowerShell or a profile no collector feeds.
+        reasons = {step.planned for step in steps}
+        if reasons <= {running.Planned.NO_SITE, running.Planned.NO_TENANT}:
+            print(
+                "\nnothing to collect: the target names neither a site nor an "
+                "admin address. Add one to the project file, or pass --site-url "
+                "or --tenant-url.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "\nnothing to collect: no collection in the plan above can run "
+                "here, for the reason printed beside each. Nothing was read.",
+                file=sys.stderr,
+            )
         return 2
 
     if args.dry_run:

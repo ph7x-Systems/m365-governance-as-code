@@ -346,3 +346,40 @@ def test_only_refuses_a_name_that_is_not_a_collection(capsys, monkeypatch, tmp_p
     )
     err = capsys.readouterr().err
     assert code == 2 and "nonsense" in err and "tenant-sharing" in err
+
+
+def test_the_missing_token_reason_names_the_routes_a_run_has(monkeypatch):
+    """It said the engine never acquires a token, while the same run mints one
+    from the registration's certificate. A reason is something to act on."""
+    reason = running.BECAUSE[running.Planned.NO_TOKEN]
+    assert "never acquires" not in reason
+    assert "no token" in reason
+    assert "--certificate-path" in reason
+    assert "M365_GOVERNANCE_GRAPH_TOKEN" in reason
+
+
+def test_nothing_to_collect_gives_the_reason_the_plan_gave(
+    capsys, tmp_path, monkeypatch
+):
+    """A target naming the admin address, where every collection left in the
+    plan needs a token the run does not hold, is not a target naming nothing."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("M365_GOVERNANCE_GRAPH_TOKEN", raising=False)
+
+    code, _out, err = run(
+        capsys,
+        "run",
+        "--tenant-url",
+        TENANT,
+        "--client-id",
+        GUID,
+        "--only",
+        "guests",
+        "--dry-run",
+    )
+
+    assert code == 2
+    assert "nothing to collect" in err
+    assert "names neither a site nor an admin address" not in err
+    assert "for the reason printed beside each" in err
+    assert "no token" in err

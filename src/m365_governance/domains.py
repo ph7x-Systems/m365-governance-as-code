@@ -78,7 +78,10 @@ DOMAINS: tuple[Domain, ...] = (
         question=(
             "who can sign in, under what conditions, and what may act on their behalf"
         ),
-        acquisition="Microsoft Graph, with a token this engine never acquires",
+        acquisition=(
+            "Microsoft Graph, with a token the caller holds, one minted from "
+            "the registration's certificate, or a delegated sign-in"
+        ),
         authority=(
             "Microsoft publishes no normative conclusion about which "
             "Conditional Access policies an organisation should have, so the "

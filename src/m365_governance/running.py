@@ -38,7 +38,7 @@ class Planned(StrEnum):
     """It reads the organisation and no admin address was configured."""
 
     NO_TOKEN = "no-token"
-    """It reads Microsoft Graph and no token is present in the environment."""
+    """It reads Microsoft Graph and the run holds no token and no certificate."""
 
     NO_POWERSHELL = "no-powershell"
     """It runs through PowerShell and this machine has none."""
@@ -56,9 +56,14 @@ class Planned(StrEnum):
 BECAUSE: dict[Planned, str] = {
     Planned.NO_SITE: "reads one site, and no site address is configured",
     Planned.NO_TENANT: "reads the organisation, and no admin address is configured",
+    # WHAT IS TRUE OF A RUN, NOT OF THE ENGINE. This said the engine never
+    # acquires a token, while the same run mints one from the registration's
+    # certificate and `collect` signs in as a person: a reader was told a
+    # capability did not exist at the moment it could have used it.
     Planned.NO_TOKEN: (
-        "reads Microsoft Graph, and this engine never acquires a token: "
-        "set one in the environment to include it"
+        "reads Microsoft Graph, and this run has no token for it: set "
+        "M365_GOVERNANCE_GRAPH_TOKEN, or give the registration's certificate "
+        "(--client-id, --tenant-id, --certificate-path) so one is minted"
     ),
     Planned.NO_POWERSHELL: (
         "runs through PowerShell 7, and this machine has none: `doctor` "
