@@ -112,12 +112,37 @@ def _why(fact: dict | None, absent: str) -> str:
     return str(fact.get("state") or NOT_ESTABLISHED)
 
 
-def _latest(documents: list[dict]) -> tuple[dict[str, dict], list[str]]:
+def _native_id(document: dict) -> str:
+    return str((document.get("resource") or {}).get("native_id") or "")
+
+
+def _site_key(document: dict) -> str:
+    """One SharePoint site, however each collector spelt its address.
+
+    SharePoint addresses a site case-insensitively, and an address typed as
+    `--site-url` need not match the case or the trailing slash the admin
+    centre enumerates. Joined on the exact string, one site with a sharing
+    read and a list of users came out as two sites, each with half of what
+    was read about it. The address is the key when the document carries one;
+    otherwise the native id is, so nothing without an address is joined to
+    anything by a guess."""
+    resource = document.get("resource") or {}
+    address = str(resource.get("url") or "")
+    if not address and _native_id(document).lower().startswith(("https://", "http://")):
+        address = _native_id(document)
+    if address:
+        return address.rstrip("/").lower()
+    return _native_id(document)
+
+
+def _latest(
+    documents: list[dict], by=_native_id
+) -> tuple[dict[str, dict], list[str]]:
     """One document per resource: the latest read. And which were duplicated."""
     chosen: dict[str, dict] = {}
     duplicated: list[str] = []
     for document in documents:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = by(document)
         if not key:
             continue
         if key in chosen:
@@ -132,7 +157,15 @@ def _latest(documents: list[dict]) -> tuple[dict[str, dict], list[str]]:
 
 
 def _sources(used: list[dict]) -> dict:
-    """What an inspection was made from: how many documents, and which."""
+    """What an inspection was made from: how many documents, and which.
+
+    A DOCUMENT USED TWICE WAS READ ONCE. A site whose only read was its list
+    of users is both a site row and the read the guests join came from, and
+    it was counted in both places: an inspection over two files said it was
+    made from three, and its digest was over a list with one document in it
+    twice. Counted by the document, in the order first used."""
+    seen: set[int] = set()
+    used = [d for d in used if not (id(d) in seen or seen.add(id(d)))]
     stamps = sorted(
         stamp
         for stamp in ((d.get("provenance") or {}).get("collected_at") for d in used)
@@ -224,13 +257,14 @@ def external_access(documents: list[dict]) -> dict:
     # A SITE WITH A SHARING READ WINS OVER THE SAME SITE WITHOUT ONE, so an
     # enumeration document cannot hide the read that answered the question.
     with_read = [d for d in sites if _fact(d, "sharing", "capability") is not None]
-    chosen, duplicated = _latest(with_read)
+    chosen, duplicated = _latest(with_read, by=_site_key)
     for document in sites:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = _site_key(document)
         if key and key not in chosen:
             chosen[key] = document
 
     rows = []
+    row_keys = []
     for key in sorted(chosen):
         document = chosen[key]
         resource = document.get("resource") or {}
@@ -241,7 +275,7 @@ def external_access(documents: list[dict]) -> dict:
         bound = _observed(bound_fact)
 
         row: dict[str, Any] = {
-            "native_id": key,
+            "native_id": _native_id(document),
             "name": resource.get("display_name") or "",
             "url": resource.get("url") or "",
             "tenant": host,
@@ -280,6 +314,7 @@ def external_access(documents: list[dict]) -> dict:
         for name in ("external_sharing", "new_guests", "anonymous_links"):
             row[name] = means.get(name, NOT_ESTABLISHED)
         rows.append(row)
+        row_keys.append(key)
 
     directory = _guests(documents)
 
@@ -292,7 +327,8 @@ def external_access(documents: list[dict]) -> dict:
             d
             for d in sites
             if isinstance((d.get("facts") or {}).get("site_guests"), dict)
-        ]
+        ],
+        by=_site_key,
     )
     listed = {
         str((d.get("resource") or {}).get("native_id") or "").lower()
@@ -300,8 +336,8 @@ def external_access(documents: list[dict]) -> dict:
         if (d.get("resource") or {}).get("type") == "user"
     }
     met_by: dict[str, int] = {}
-    for row in rows:
-        read = met_reads.get(row["native_id"])
+    for row, key in zip(rows, row_keys, strict=True):
+        read = met_reads.get(key)
         count = _fact(read or {}, "site_guests", "guests")
         ids = _observed(_fact(read or {}, "site_guests", "guest_object_ids"))
         if read is None:
@@ -435,8 +471,7 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
     for document in sites:
         identifier = _observed(_fact(document, "site", "group_id"))
         if isinstance(identifier, str) and identifier and identifier != nothing:
-            key = str((document.get("resource") or {}).get("native_id") or "")
-            connected[key] = identifier.lower()
+            connected[_site_key(document)] = identifier.lower()
     found, _ = _latest(
         [
             d
@@ -446,14 +481,14 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         ]
     )
     by_group = {key.lower(): value for key, value in found.items()}
+    # JOINED ON THE SITE'S ADDRESS, as the external access inspection is: the
+    # enumeration and a site's own read may spell one address two ways.
     enumerated = {
-        str((d.get("resource") or {}).get("native_id") or "")
-        for d in sites
-        if _fact(d, "site", "group_id") is not None
+        _site_key(d) for d in sites if _fact(d, "site", "group_id") is not None
     }
-    chosen, duplicated = _latest(with_read)
+    chosen, duplicated = _latest(with_read, by=_site_key)
     for document in sites:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = _site_key(document)
         if key and key not in chosen:
             chosen[key] = document
 
@@ -463,7 +498,7 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         resource = document.get("resource") or {}
         owners = (document.get("facts") or {}).get("owners")
         row: dict[str, Any] = {
-            "native_id": key,
+            "native_id": _native_id(document),
             "name": resource.get("display_name") or "",
             "url": resource.get("url") or "",
             "named_administrators": "",

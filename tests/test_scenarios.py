@@ -1114,3 +1114,76 @@ def test_without_service_principals_nothing_is_said_about_signing_in():
     inspection = scenarios.app_exposure([_registered(1, [])])
     assert _exposed(inspection, 1)["can_sign_in_here"] == "[not-collected]"
     assert inspection["service_principals"] == {"state": "not-collected"}
+
+
+# ---------------------------------------------------------------------------
+# one site, however its address was spelt; one document, however often used
+# ---------------------------------------------------------------------------
+
+
+def _guests_met(name, ids, *, address=None):
+    document = _site(name, None)
+    address = address or f"https://{HOST}/sites/{name}"
+    document["resource"]["native_id"] = address
+    document["resource"]["url"] = address
+    document["facts"] = {
+        "site_guests": {
+            "guests": {"state": "observed", "value": len(ids)},
+            "guest_object_ids": {"state": "observed", "value": list(ids)},
+        }
+    }
+    return document
+
+
+def test_one_site_read_twice_with_two_spellings_is_one_row():
+    """SharePoint addresses a site case-insensitively. A sharing read through
+    a typed --site-url and the admin centre's enumeration spelt one address
+    two ways, and the inspection showed two sites with half a story each."""
+    sharing = _site("Partners", "ExternalUserAndGuestSharing")
+    sharing["resource"]["url"] += "/"
+    sharing["resource"]["native_id"] = sharing["resource"]["url"]
+    met = _guests_met("partners", ["g-1", "g-2"])
+
+    inspection = scenarios.external_access([sharing, met])
+
+    assert inspection["sites"]["in_the_evidence"] == 1
+    (row,) = inspection["rows"]
+    assert row["site_capability"] == "ExternalUserAndGuestSharing"
+    assert row["guests_met"] == 2
+
+
+def test_a_document_used_twice_is_counted_once_in_the_sources():
+    """A site whose only read is its list of users is a row and the source of
+    the guests join; it was counted in both places."""
+    met = _guests_met("legal", ["g-1"])
+    inspection = scenarios.external_access([met])
+    assert inspection["sources"]["documents"] == 1
+
+
+def test_the_packaged_partners_documents_describe_one_site():
+    """The two packaged fixtures about Partners name it by a composite id and
+    by its address. Both carry the address, and the join uses it."""
+    from conftest import DATA
+
+    folder = DATA / "fixtures" / "sharepoint"
+    documents = [
+        json.loads((folder / name).read_text(encoding="utf-8"))
+        for name in ("site-sharing-anyone-default-direct.json", "site-guests-two-met.json")
+    ]
+    inspection = scenarios.external_access(documents)
+    assert inspection["sites"]["in_the_evidence"] == 1
+    assert inspection["sources"]["documents"] == 2
+
+
+def test_ownership_joins_one_site_however_its_address_was_spelt():
+    owned = _site("Finance", None)
+    owned["facts"] = {
+        "owners": {
+            "state": "observed",
+            "direct_count": {"state": "observed", "value": 2},
+            "group_count": {"state": "observed", "value": 0},
+        }
+    }
+    listed = _enumerated("finance")
+    inspection = scenarios.ownership([owned, listed])
+    assert len(inspection["rows"]) == 1
