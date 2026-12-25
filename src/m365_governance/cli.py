@@ -58,6 +58,7 @@ from . import (
     grouping,
     groups,
     guests,
+    identity,
     live_proof,
     migration,
     migration_graph,
@@ -1920,6 +1921,16 @@ def _cmd_run(args) -> int:
     )
     doing = running.attempted(steps)
     sys.stderr.write(running.describe(steps))
+    # What this run's selection needs and this machine could not attempt. A
+    # target's own scope (no site, no admin address), a collection no selected
+    # rule reads and the operator's `--only` are printed in the plan and are not
+    # here: they are choices about what to ask, and this is what was asked and
+    # not read.
+    not_attempted = [
+        f"{step.name}: not attempted, {step.because}"
+        for step in steps
+        if step.planned is running.Planned.NO_TOKEN
+    ]
 
     if not doing:
         # THE REASON THE PLAN GAVE, NOT ONE REASON FOR EVERY PLAN. This always
@@ -1986,6 +1997,7 @@ def _cmd_run(args) -> int:
                 graph = _graph_token_for(args)
             except graph_token.Unavailable as refusal:
                 print(f"  {step.name}: {refusal}", file=sys.stderr)
+                not_attempted.append(f"{step.name}: no token, {refusal}")
                 continue
             outcome = GRAPH_SLICES[step.name].run(
                 token=graph,
@@ -2011,6 +2023,8 @@ def _cmd_run(args) -> int:
         # in its own manifest, and a run that stopped at the first refusal
         # would throw away every slice that did work.
         print(f"  {step.name}: {outcome.state}", file=sys.stderr)
+        if outcome.state is not collecting.State.COMPLETED:
+            not_attempted.append(f"{step.name}: {outcome.state.value}")
 
     # From here it is `evaluate`, on the evidence just gathered. The arguments
     # it reads are set rather than a second implementation of it: two ways to
@@ -2060,7 +2074,7 @@ def _cmd_run(args) -> int:
     # which is the arrangement the proof registry exists to end.
     _raise_the_proof_drafts(args.output, runs, bundle=args.bundle)
 
-    return _exit_for(runs, args.fail_on)
+    return _exit_for(runs, args.fail_on, not_attempted)
 
 
 def _raise_the_proof_drafts(output, runs, *, bundle) -> None:
@@ -2137,13 +2151,37 @@ def _raise_the_proof_drafts(output, runs, *, bundle) -> None:
 FAIL_ON = ("never", "nothing", "fail", "unresolved")
 FAIL_ON_HELP = (
     "exit 1 on findings: `fail` on any fail, `unresolved` on any fail, "
-    "unknown, invalid-evidence or error. `never` (also spelt `nothing`) "
-    "exits 0 whatever was found"
+    "unknown, invalid-evidence or error, and on anything that was asked for "
+    "and not read. `never` (also spelt `nothing`) exits 0 whatever was found"
 )
 
 
-def _exit_for(runs: list[Run], fail_on: str) -> int:
-    """One reading of `--fail-on`, shared by `evaluate` and `run`."""
+def _not_read(runs: list[Run]) -> list[str]:
+    """Every area an evidence document says was asked for and not read."""
+    found = []
+    for run in runs:
+        unavailable = (run.coverage or {}).get("unavailable") or {}
+        for area in sorted(unavailable):
+            state = (unavailable[area] or {}).get("state") or "not read"
+            found.append(f"{area} on {identity.readable(run.resource)}: {state}")
+    return found
+
+
+def _exit_for(
+    runs: list[Run], fail_on: str, not_attempted: list[str] | None = None
+) -> int:
+    """One reading of `--fail-on`, shared by `evaluate` and `run`.
+
+    WHAT WAS NOT READ IS UNRESOLVED, AND A RULE THAT NEVER RAN IS NOT A PASS.
+    The gate counted results and nothing else, so a refused area that left no
+    resource for a rule to run on exited 0 under `unresolved`: the report said
+    `0 rules evaluated` and `Not collected`, and the pipeline reading the code
+    was told nothing was left unresolved. Observed with the packaged
+    conditional access refusal, where the policies were denied and none of the
+    three rules over them had anything to decide. An area a document records
+    as requested and unavailable is unresolved now, and so is a collection the
+    run needed and could not make, which `not_attempted` names.
+    """
     counts = {outcome.value: 0 for outcome in Outcome}
     for run in runs:
         for key, value in run.counts().items():
@@ -2151,6 +2189,14 @@ def _exit_for(runs: list[Run], fail_on: str) -> int:
     if fail_on == "fail" and counts[Outcome.FAIL.value]:
         return 1
     if fail_on == "unresolved":
+        unread = _not_read(runs) + list(not_attempted or [])
+        if unread:
+            print(
+                "unresolved: asked for and not read, so no rule decided it:\n"
+                + "\n".join(f"  - {line}" for line in unread),
+                file=sys.stderr,
+            )
+            return 1
         unresolved = (
             counts[Outcome.FAIL.value]
             + counts[Outcome.UNKNOWN.value]

@@ -62,6 +62,14 @@ paths was a refusal that exited as a result.
   getting better.
 - **`governance inspect-diff` refuses a file that is not an inspection**, or
   is a comparison fed back in as a side, with exit 2.
+- **`--fail-on unresolved` exits 1 for what was asked for and not read.** It
+  counted rule results and nothing else, so a refused area that left no
+  resource for a rule to run on exited 0: the packaged conditional access
+  refusal printed `0 rules evaluated` and `Not collected`, and a pipeline was
+  told nothing was unresolved. An area an evidence document records as
+  requested and unavailable is unresolved now, and so is a collection `run`
+  needed and could not make or that ended in part. The gate names each on
+  stderr. `--fail-on fail` asks a narrower question and is unchanged.
 - **`--fail-on` has one vocabulary.** `run` called the setting that never
   fails `nothing` and `evaluate` called it `never`. Both commands accept both
   words, so no pipeline written with either breaks.

@@ -625,3 +625,49 @@ def test_a_read_written_to_disk_is_consumed_by_verify_without_editing(capsys, tm
         "a percentage reached the summary, which this contract refuses"
     )
     assert "digest" in out
+
+
+def test_an_area_that_was_refused_is_unresolved_when_no_rule_ran(capsys):
+    """The conditional access policies were denied, so none of the three rules
+    over them had anything to decide. The report said `0 rules evaluated` and
+    `Not collected`, and `--fail-on unresolved` exited 0: the pipeline was told
+    nothing was left unresolved. What was asked for and not read is unresolved."""
+    refused = str(DATA / "fixtures/entra/entra-conditional-access-permission-denied.json")
+
+    code, out, err = run(
+        capsys, "evaluate", "--evidence", refused, "--fail-on", "unresolved"
+    )
+    assert code == 1
+    assert "0 rules evaluated" in out
+    assert "conditional_access_policies on entra tenant" in err
+    assert "permission-denied" in err
+
+    # `fail` asks a narrower question and is not changed by this.
+    code, _, _ = run(capsys, "evaluate", "--evidence", refused, "--fail-on", "fail")
+    assert code == 0
+
+
+def test_a_complete_read_with_nothing_unresolved_still_exits_0(capsys):
+    """Everything asked for was read and every rule decided: both rules over
+    the organisation's forwarding controls pass."""
+    code, _, err = run(
+        capsys,
+        "evaluate",
+        "--evidence",
+        str(DATA / "fixtures/exchange/exchange-forwarding-explicitly-off.json"),
+        "--fail-on",
+        "unresolved",
+    )
+    assert code == 0
+    assert "unresolved:" not in err
+
+
+def test_a_run_counts_a_collection_it_needed_and_could_not_make(monkeypatch):
+    """`run` evaluates what it collected, and a collection that wrote nothing
+    leaves no document for the gate to read. It names what it attempted and did
+    not read, and the gate counts that as unresolved."""
+    from m365_governance import cli
+
+    assert cli._exit_for([], "unresolved", ["tenant-governance: failed"]) == 1
+    assert cli._exit_for([], "fail", ["tenant-governance: failed"]) == 0
+    assert cli._exit_for([], "never", ["tenant-governance: failed"]) == 0
