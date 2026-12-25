@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from m365_governance import bundling
+from m365_governance import bundling, identity
 from m365_governance.reporting import to_json
 from m365_governance.resources import packaged
 
@@ -106,7 +106,53 @@ def test_each_run_carries_the_evidence_it_was_decided_from(tmp_path: Path) -> No
         assert carried, f"{folder.name} carries no evidence"
         for path in carried:
             document = json.loads(path.read_text(encoding="utf-8"))
-            assert document["resource"]["native_id"] == run["resource"]["native_id"]
+            assert identity.same(document["resource"], run["resource"])
+
+
+def test_a_run_carries_no_document_of_another_service_with_the_same_id(
+    tmp_path: Path,
+) -> None:
+    """Every service names its tenant-level documents by the tenant's host.
+
+    An Entra authorization policy and the SharePoint tenant both carry
+    `contoso.sharepoint.com`. Matched on that id alone, each run's folder held
+    the other service's document too: evidence the run never read, and every
+    document written once per service.
+    """
+    import types
+
+    from m365_governance.cli import _evaluate_all
+
+    evidence = tmp_path / "evidence-in"
+    evidence.mkdir()
+    pairs = {
+        "entra.json": packaged("fixtures")
+        / "entra"
+        / "entra-authorization-policy-open-defaults.json",
+        "sharepoint.json": FIXTURES / "tenant-brand-center-public-cdn.json",
+    }
+    for name, source in pairs.items():
+        (evidence / name).write_bytes(source.read_bytes())
+    args = types.SimpleNamespace(
+        evidence=evidence, rules=None, profile=None, format="markdown"
+    )
+    runs, documents = _evaluate_all(args)
+    ids = {d["resource"]["native_id"] for d in documents}
+    assert len(ids) == 1, "the premise: both documents carry one native id"
+    assert len({d["resource"]["workload"] for d in documents}) == 2
+
+    root = bundling.write(tmp_path / "bundle", runs, documents)
+
+    written = 0
+    for folder in (p for p in (root / "runs").iterdir() if p.is_dir()):
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        carried = sorted((folder / "evidence").glob("*.json"))
+        assert len(carried) == 1, f"{folder.name} carries {len(carried)} documents"
+        document = json.loads(carried[0].read_text(encoding="utf-8"))
+        assert identity.same(document["resource"], run["resource"])
+        written += len(carried)
+    assert written == len(documents), "a document was written more than once"
+    assert not (root / "evidence").exists(), "nothing here matched no run"
 
 
 def test_evidence_that_matched_no_run_is_still_written(tmp_path: Path) -> None:
