@@ -109,6 +109,45 @@ def test_show_rule_says_when_no_source_is_required(capsys):
     assert "none is required for this basis" in out
 
 
+def test_show_rule_names_what_acquires_its_evidence(capsys):
+    """The permission a rule needs is the collector's, printed where the rule
+    is read. An operator deciding whether to grant a scope reads it here."""
+    _, out, _ = run(capsys, "show-rule", "ENTRA-AUTH-002", "--rules", str(RULES))
+    section = out.split("ACQUIRED", 1)[1]
+    assert "tenant-governance" in section
+    assert "Policy.Read.All" in section
+    assert "GET /v1.0/policies/authorizationPolicy" in section
+
+
+def test_show_rule_prints_the_collector_permissions_and_not_its_own(capsys):
+    """Derived, never typed: the rule and the collector cannot disagree."""
+    from m365_governance.cli import _collectors
+
+    feeding = [c for c in _collectors(RULES) if "SPO-SHARE-003" in c["feeds_rules"]]
+    assert feeding
+    _, out, _ = run(capsys, "show-rule", "SPO-SHARE-003", "--rules", str(RULES))
+    section = out.split("ACQUIRED", 1)[1]
+    for chosen in feeding:
+        assert f"Permissions  {', '.join(chosen['permissions'])}" in section
+
+
+def test_show_rule_says_when_no_collector_produces_the_evidence(capsys, tmp_path):
+    """A rule read from another directory may need facts nothing here
+    collects. That is said, not left blank."""
+    import yaml
+
+    rule = yaml.safe_load((RULES / "sharepoint" / "SPO-SITE-001.yaml").read_text())
+    rule["id"] = "LOCAL-ORPHAN-001"
+    rule["evidence_requirements"] = [
+        {"path": "nothing.collects_this", "type": "integer", "required": True}
+    ]
+    rule["condition"]["evidence"] = "nothing.collects_this"
+    (tmp_path / "LOCAL-ORPHAN-001.yaml").write_text(yaml.safe_dump(rule))
+    code, out, _ = run(capsys, "show-rule", "LOCAL-ORPHAN-001", "--rules", str(tmp_path))
+    assert code == 0
+    assert "No collector in this engine produces the facts this rule needs" in out
+
+
 # ---------------------------------------------------------------------------
 # doctor
 # ---------------------------------------------------------------------------

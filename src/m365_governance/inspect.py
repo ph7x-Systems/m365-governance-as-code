@@ -96,7 +96,9 @@ def _wrap(text: str, width: int = 76, indent: str = "  ") -> str:
     )
 
 
-def show_rule(directory: Path, rule_id: str) -> str:
+def show_rule(
+    directory: Path, rule_id: str, acquisition: list[str] | None = None
+) -> str:
     rules = {loaded.data["id"]: loaded for loaded in load_rules(directory)}
     if rule_id not in rules:
         known = ", ".join(sorted(rules)) or "none"
@@ -188,6 +190,12 @@ def show_rule(directory: Path, rule_id: str) -> str:
         out.append("SOURCES     none, and none is required for this basis")
 
     out.append("")
+    if acquisition is not None:
+        # Rendered by the caller from the collector catalogue: this module
+        # reads rules and never the engine, so what acquires the evidence is
+        # handed in rather than derived here.
+        out.append("ACQUIRED    what reads the facts this rule decides from")
+        out += acquisition
     out.append(f"FILE        {loaded.path}")
     return "\n".join(line for line in out).replace("\n\n\n", "\n\n").rstrip() + "\n"
 

@@ -922,9 +922,28 @@ def _cmd_list_rules(args) -> int:
 
 
 def _cmd_show_rule(args) -> int:
+    source = _rule_source(args)
+    # WHAT READS THE FACTS, said where the rule is read. A rule names its
+    # evidence and never its collector, endpoint or permission: those are
+    # derived from the collector that produces the evidence, so a second place
+    # for them to be wrong does not exist. This prints that derivation.
+    feeding = [c for c in _collectors(source.path) if args.rule_id in c["feeds_rules"]]
+    acquisition: list[str] = []
+    for chosen in feeding:
+        acquisition += [
+            f"  {chosen['name']}  ({chosen['command']})",
+            *_acquisition_lines(chosen, indent="    "),
+            "",
+        ]
+    if not feeding:
+        acquisition = [
+            "  No collector in this engine produces the facts this rule needs.",
+            "  It can still decide from evidence written another way.",
+            "",
+        ]
     try:
         sys.stdout.write(
-            inspect_module.show_rule(_rule_source(args).path, args.rule_id)
+            inspect_module.show_rule(source.path, args.rule_id, acquisition=acquisition)
         )
     except KeyError as exc:
         print(str(exc).strip('"'), file=sys.stderr)
@@ -2387,9 +2406,13 @@ _VERIFIED = {
 }
 
 
-def _collectors() -> list[dict]:
-    """Every collector, with the command that runs it and where it stands."""
-    by_name = {c["name"]: c for c in capabilities.manifest(None)["capabilities"]}
+def _collectors(rules: Path | None = None) -> list[dict]:
+    """Every collector, with the command that runs it and where it stands.
+
+    `rules` is the set whose consumers are derived: the packaged one unless a
+    caller read its rules from somewhere else, so that `rule show --rules DIR`
+    names the collectors that feed the rules it is showing."""
+    by_name = {c["name"]: c for c in capabilities.manifest(rules)["capabilities"]}
     commands = {
         entry["collection"]: entry["command"]
         for entry in reference.build()["commands"]
@@ -2431,6 +2454,28 @@ def _collectors() -> list[dict]:
             }
         )
     return sorted(out, key=lambda c: (str(c["service"]), c["name"]))
+
+
+def _acquisition_lines(
+    chosen: dict, indent: str = "  ", between: list[str] | None = None
+) -> list[str]:
+    """What one collector reads, with what, and how far a directory proved it.
+
+    ONE RENDERING, TWO READERS. `collector describe` prints it for a collector
+    and `rule show` prints it for every collector a rule decides from, so the
+    permission a rule needs is never typed a second time: it is the
+    collector's, read from the same catalogue entry."""
+    state = chosen["live_validation_state"]
+    return [
+        f"{indent}Service      {chosen['service']} ({chosen['source']})",
+        f"{indent}Reads        {'; '.join(chosen['reads']) or 'not recorded'}",
+        f"{indent}Permissions  {', '.join(chosen['permissions'])}",
+        f"{indent}Needs        {' '.join(chosen['needs']) or 'the connection only'}",
+        *(between or []),
+        f"{indent}State        {state}: {_VERIFIED.get(state, state)}",
+        f"{indent}Proof        "
+        + ", ".join(f"{k} {v}" for k, v in chosen["proof_stages"].items()),
+    ]
 
 
 def _collector_contract_test(chosen: dict) -> int:
@@ -2535,20 +2580,17 @@ def _cmd_collector(args) -> int:
     if args.format == "json":
         print(json.dumps(chosen, indent=2, ensure_ascii=False))
         return 0
-    state = chosen["live_validation_state"]
     lines = [
         f"{chosen['name']}  ({chosen['command']})",
         f"  {chosen['describes']}.",
         "",
-        f"  Service      {chosen['service']} ({chosen['source']})",
-        f"  Reads        {'; '.join(chosen['reads']) or 'not recorded'}",
-        f"  Permissions  {', '.join(chosen['permissions'])}",
-        f"  Needs        {' '.join(chosen['needs']) or 'the connection only'}",
-        f"  Feeds rules  {', '.join(chosen['feeds_rules']) or 'none'}",
-        f"  Read by      {chosen['consumer']}",
-        f"  State        {state}: {_VERIFIED.get(state, state)}",
-        "  Proof        "
-        + ", ".join(f"{k} {v}" for k, v in chosen["proof_stages"].items()),
+        *_acquisition_lines(
+            chosen,
+            between=[
+                f"  Feeds rules  {', '.join(chosen['feeds_rules']) or 'none'}",
+                f"  Read by      {chosen['consumer']}",
+            ],
+        ),
     ]
     if chosen["limitations"]:
         lines += ["", "  What its proof did not cover:"]
