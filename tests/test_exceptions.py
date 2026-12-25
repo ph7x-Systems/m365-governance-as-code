@@ -69,9 +69,7 @@ def _by(rows: list[dict], key: str, value: str) -> dict:
 
 
 def test_the_packaged_register_reaches_four_answers():
-    result = _held(
-        excepting.review(_assessment(), excepting.load_register(REGISTER))
-    )
+    result = _held(excepting.review(_assessment(), excepting.load_register(REGISTER)))
 
     findings = {f["rule_id"]: f["disposition"] for f in result["findings"]}
     assert findings == {"SPO-CLASS-001": "excepted", "SPO-CLASS-003": "expired"}
@@ -153,9 +151,14 @@ def test_a_date_alone_ends_at_the_start_of_that_day():
         "expired"
     )
     later = _register(_exception("EXC-D", "SPO-CLASS-001", expires_at="2026-08-09"))
-    assert _by(
-        excepting.review(_assessment(), later)["findings"], "rule_id", "SPO-CLASS-001"
-    )["disposition"] == "excepted"
+    assert (
+        _by(
+            excepting.review(_assessment(), later)["findings"],
+            "rule_id",
+            "SPO-CLASS-001",
+        )["disposition"]
+        == "excepted"
+    )
 
 
 def test_an_approval_of_one_rule_version_does_not_carry_to_the_next():
@@ -214,11 +217,17 @@ def test_a_date_written_as_a_yaml_date_is_refused_by_name(tmp_path):
     ("register", "says"),
     [
         (
-            _register(_exception("EXC-1", "SPO-CLASS-001"), _exception("EXC-1", "SPO-CLASS-003")),
+            _register(
+                _exception("EXC-1", "SPO-CLASS-001"),
+                _exception("EXC-1", "SPO-CLASS-003"),
+            ),
             "two exceptions are called EXC-1",
         ),
         (
-            _register(_exception("EXC-1", "SPO-CLASS-001"), _exception("EXC-2", "SPO-CLASS-001")),
+            _register(
+                _exception("EXC-1", "SPO-CLASS-001"),
+                _exception("EXC-2", "SPO-CLASS-001"),
+            ),
             "both name SPO-CLASS-001",
         ),
         (
@@ -234,7 +243,13 @@ def test_a_date_written_as_a_yaml_date_is_refused_by_name(tmp_path):
             "not an exception register",
         ),
         (
-            _register({k: v for k, v in _exception("EXC-1", "SPO-CLASS-001").items() if k != "expires_at"}),
+            _register(
+                {
+                    k: v
+                    for k, v in _exception("EXC-1", "SPO-CLASS-001").items()
+                    if k != "expires_at"
+                }
+            ),
             "expires_at",
         ),
         (

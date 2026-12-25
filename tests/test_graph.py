@@ -377,7 +377,9 @@ def test_retry_after_is_read_as_seconds_or_as_a_date_and_bounded():
     now = datetime(2026, 12, 25, 12, 0, 0, tzinfo=UTC)
     assert _retry_after({"Retry-After": "7"}, 0, now) == 7.0
     assert _retry_after({"retry-after": "7"}, 0, now) == 7.0
-    assert _retry_after({"Retry-After": "Fri, 25 Dec 2026 12:00:10 GMT"}, 0, now) == 10.0
+    assert (
+        _retry_after({"Retry-After": "Fri, 25 Dec 2026 12:00:10 GMT"}, 0, now) == 10.0
+    )
     # A date already past is no wait, and a long ask is bounded.
     assert _retry_after({"Retry-After": "Fri, 25 Dec 2026 11:00:00 GMT"}, 0, now) == 0.0
     assert _retry_after({"Retry-After": "3600"}, 0, now) == MAX_WAIT_SECONDS

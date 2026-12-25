@@ -149,9 +149,7 @@ def check(register: dict, where: str = "the register") -> None:
     """
     expected = registry.contract(REGISTER)
     if register.get("$schema") != expected:
-        raise Refused(
-            f"{where}: not an exception register. It must declare {expected}"
-        )
+        raise Refused(f"{where}: not an exception register. It must declare {expected}")
     from .validator import _registry
 
     problems = _registry().problems(register)
@@ -246,7 +244,9 @@ def review(document: dict, register: dict, at: str | None = None) -> dict:
     results = _results(document)
     by_result: dict[tuple, dict] = {}
     for result in results:
-        by_result.setdefault((result["rule_id"], identity.key(result["resource"])), result)
+        by_result.setdefault(
+            (result["rule_id"], identity.key(result["resource"])), result
+        )
 
     def standing(exception: dict, result: dict) -> tuple[str, str]:
         """Whether an exception that names a failure covers it, and why."""
@@ -327,8 +327,7 @@ def review(document: dict, register: dict, at: str | None = None) -> dict:
                 + (
                     ": nothing to except"
                     if outcome in ("pass", "not-applicable")
-                    else ": an exception never covers a result that was not "
-                    "established"
+                    else ": an exception never covers a result that was not established"
                 ),
             )
         else:

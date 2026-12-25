@@ -142,4 +142,6 @@ def test_the_rules_column_is_the_rules_the_slice_feeds(rows):
         if _rules_in(cells[RULES]) != feeds[name]
     }
 
-    assert not wrong, f"rows whose rules disagree with the manifest (row, manifest): {wrong}"
+    assert not wrong, (
+        f"rows whose rules disagree with the manifest (row, manifest): {wrong}"
+    )

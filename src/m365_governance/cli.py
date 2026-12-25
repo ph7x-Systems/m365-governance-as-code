@@ -717,8 +717,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--register",
         type=Path,
         required=True,
-        help="an exception register, YAML or JSON, declaring "
-        "exception-register/1.0.0",
+        help="an exception register, YAML or JSON, declaring exception-register/1.0.0",
     )
     excepted.add_argument(
         "--at",

@@ -107,9 +107,7 @@ def write(
 
     by_resource: dict[tuple, list[dict]] = {}
     for document in documents:
-        by_resource.setdefault(_identity(document.get("resource")), []).append(
-            document
-        )
+        by_resource.setdefault(_identity(document.get("resource")), []).append(document)
 
     claimed: set[int] = set()
     written: list[str] = []

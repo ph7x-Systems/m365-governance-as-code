@@ -153,9 +153,7 @@ def _site_key(document: dict) -> str:
     return _native_id(document)
 
 
-def _latest(
-    documents: list[dict], by=_native_id
-) -> tuple[dict[str, dict], list[str]]:
+def _latest(documents: list[dict], by=_native_id) -> tuple[dict[str, dict], list[str]]:
     """One document per resource: the latest read. And which were duplicated."""
     chosen: dict[str, dict] = {}
     duplicated: list[str] = []

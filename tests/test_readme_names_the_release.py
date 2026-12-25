@@ -26,7 +26,9 @@ def test_every_install_command_pins_the_version_being_released() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     pins = re.findall(r"m365-governance-as-code==([0-9A-Za-z.]+)", readme)
     assert pins, "the README carries no pinned install command, so this reads nothing"
-    assert set(pins) == {_version()}, f"README pins {sorted(set(pins))}, releasing {_version()}"
+    assert set(pins) == {_version()}, (
+        f"README pins {sorted(set(pins))}, releasing {_version()}"
+    )
 
 
 def test_the_status_line_names_the_version_being_released() -> None:

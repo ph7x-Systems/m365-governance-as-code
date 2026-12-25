@@ -632,7 +632,9 @@ def test_an_area_that_was_refused_is_unresolved_when_no_rule_ran(capsys):
     over them had anything to decide. The report said `0 rules evaluated` and
     `Not collected`, and `--fail-on unresolved` exited 0: the pipeline was told
     nothing was left unresolved. What was asked for and not read is unresolved."""
-    refused = str(DATA / "fixtures/entra/entra-conditional-access-permission-denied.json")
+    refused = str(
+        DATA / "fixtures/entra/entra-conditional-access-permission-denied.json"
+    )
 
     code, out, err = run(
         capsys, "evaluate", "--evidence", refused, "--fail-on", "unresolved"

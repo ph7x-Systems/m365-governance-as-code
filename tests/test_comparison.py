@@ -183,9 +183,7 @@ def test_the_command_refuses_the_wrong_order_with_a_refusal(capsys, tmp_path):
     before, after = pair()
     (tmp_path / "before.json").write_text(json.dumps(before), encoding="utf-8")
     (tmp_path / "after.json").write_text(json.dumps(after), encoding="utf-8")
-    code = main(
-        ["diff", str(tmp_path / "after.json"), str(tmp_path / "before.json")]
-    )
+    code = main(["diff", str(tmp_path / "after.json"), str(tmp_path / "before.json")])
     err = capsys.readouterr().err
     assert code == 2
     assert "give the older one first" in err

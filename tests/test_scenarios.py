@@ -1228,7 +1228,10 @@ def test_the_packaged_partners_documents_describe_one_site():
     folder = DATA / "fixtures" / "sharepoint"
     documents = [
         json.loads((folder / name).read_text(encoding="utf-8"))
-        for name in ("site-sharing-anyone-default-direct.json", "site-guests-two-met.json")
+        for name in (
+            "site-sharing-anyone-default-direct.json",
+            "site-guests-two-met.json",
+        )
     ]
     inspection = scenarios.external_access(documents)
     assert inspection["sites"]["in_the_evidence"] == 1
@@ -1309,8 +1312,15 @@ def test_the_command_reads_a_malformed_credential_and_still_answers(tmp_path, ca
     (tmp_path / "app.json").write_text(json.dumps(odd))
 
     code = main(
-        ["governance", "inspect", "app-exposure", "--evidence", str(tmp_path),
-         "--format", "json"]
+        [
+            "governance",
+            "inspect",
+            "app-exposure",
+            "--evidence",
+            str(tmp_path),
+            "--format",
+            "json",
+        ]
     )
 
     assert code == 0

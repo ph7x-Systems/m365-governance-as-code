@@ -143,7 +143,9 @@ def test_show_rule_says_when_no_collector_produces_the_evidence(capsys, tmp_path
     ]
     rule["condition"]["evidence"] = "nothing.collects_this"
     (tmp_path / "LOCAL-ORPHAN-001.yaml").write_text(yaml.safe_dump(rule))
-    code, out, _ = run(capsys, "show-rule", "LOCAL-ORPHAN-001", "--rules", str(tmp_path))
+    code, out, _ = run(
+        capsys, "show-rule", "LOCAL-ORPHAN-001", "--rules", str(tmp_path)
+    )
     assert code == 0
     assert "No collector in this engine produces the facts this rule needs" in out
 
