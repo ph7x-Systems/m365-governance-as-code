@@ -564,6 +564,11 @@ def check_closure(schemas: dict) -> None:
             # before any schema held it.
             "inspection",
             "command-reference",
+            # The register an organisation writes and the review made from it
+            # and an assessment. Roots for the same reason: validated and
+            # projected as JSON, and nothing contains either.
+            "exception-register",
+            "exception-review",
         )
     }
     orphans = declared - reached - roots

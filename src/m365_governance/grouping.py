@@ -109,6 +109,7 @@ GROUPS: tuple[Group, ...] = (
             ("diff",): ("diff",),
             ("inspect",): ("inspect",),
             ("inspect-diff",): ("inspect-diff",),
+            ("exceptions",): ("exceptions",),
         },
     ),
     Group(

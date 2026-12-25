@@ -50,6 +50,7 @@ from . import (
     composing,
     conditional_access,
     connecting,
+    excepting,
     explaining,
     graph,
     graph_slice,
@@ -682,6 +683,57 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="also write the inspection as JSON here, with the digest of the "
         "evidence it was made from",
+    )
+
+    excepted = sub.add_parser(
+        "exceptions",
+        help="which failures an exception register covers, without changing one",
+        description=(
+            "Read a verified assessment and an exception register, and say which "
+            "failures an exception in force covers, which it does not and why, "
+            "and what each exception turned out to cover. No outcome changes: a "
+            "failure with an exception is still a failure. Reaches no tenant, "
+            "and is measured at the assessment's own time unless --at names "
+            "another, so the same two documents always give the same review."
+        ),
+        epilog=(
+            "Exit codes: 0 every failure is covered by an exception in force, "
+            "1 at least one is not, 2 a refusal.\n\n"
+            "Example:\n"
+            f"  {COMMAND} governance assess --evidence ev --out assessment.json\n"
+            f"  {COMMAND} governance exceptions --assessment assessment.json "
+            "--register exceptions.yaml\n\n" + DOCS
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    excepted.add_argument(
+        "--assessment",
+        type=Path,
+        required=True,
+        help="an assessment written by `assess`; it must verify",
+    )
+    excepted.add_argument(
+        "--register",
+        type=Path,
+        required=True,
+        help="an exception register, YAML or JSON, declaring "
+        "exception-register/1.0.0",
+    )
+    excepted.add_argument(
+        "--at",
+        metavar="MOMENT",
+        help="measure expiry and approval at this date or moment instead of "
+        "the assessment's own time, e.g. 2027-03-01 or 2027-03-01T09:00:00Z",
+    )
+    excepted.add_argument(
+        "--format", choices=("text", "json", "md"), default="text", dest="format"
+    )
+    excepted.add_argument(
+        "--out",
+        type=Path,
+        dest="review_out",
+        metavar="FILE",
+        help="also write the review as JSON here",
     )
 
     collectors = sub.add_parser(
@@ -2641,6 +2693,41 @@ def _inspection_problems(data: dict) -> list[str]:
         return [str(refusal)]
 
 
+def _cmd_exceptions(args) -> int:
+    """Which failures a register covers. Reads two files and nothing else."""
+    try:
+        document = load_evidence(args.assessment).data
+    except DocumentError as refusal:
+        print(f"refusing to review: {refusal}", file=sys.stderr)
+        return 2
+    if "canonical" not in document:
+        print(
+            f"refusing to review: {args.assessment} is not an assessment. "
+            f"Write one with `{COMMAND} governance assess --out FILE`.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        register = excepting.load_register(args.register)
+        result = excepting.review(document, register, at=args.at)
+    except excepting.Refused as refusal:
+        print(f"refusing to review: {refusal}", file=sys.stderr)
+        return 2
+
+    if args.review_out:
+        args.review_out.parent.mkdir(parents=True, exist_ok=True)
+        args.review_out.write_text(
+            json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    if args.format == "json":
+        sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    elif args.format == "md":
+        sys.stdout.write(excepting.as_markdown(result))
+    else:
+        sys.stdout.write(excepting.as_text(result))
+    return 1 if excepting.uncovered(result) else 0
+
+
 def _cmd_inspect_diff(args) -> int:
     """What changed between two inspections. Reads two files and nothing else."""
     loaded = []
@@ -3940,6 +4027,7 @@ _COMMANDS = {
     "diff": _cmd_diff,
     "inspect": _cmd_inspect,
     "inspect-diff": _cmd_inspect_diff,
+    "exceptions": _cmd_exceptions,
     "collector": _cmd_collector,
     "contracts": _cmd_contracts,
     "login": _cmd_login,

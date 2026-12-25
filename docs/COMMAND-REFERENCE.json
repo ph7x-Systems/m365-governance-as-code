@@ -410,6 +410,12 @@
    "service": "governance"
   },
   {
+   "command": "m365g governance exceptions",
+   "earlier_name": "m365g exceptions",
+   "kind": "command",
+   "service": "governance"
+  },
+  {
    "command": "m365g governance inspect app-exposure",
    "earlier_name": "m365g inspect app-exposure",
    "kind": "scenario",

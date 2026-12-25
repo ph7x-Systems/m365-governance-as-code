@@ -97,6 +97,8 @@ HOW_TO_RUN = {
     # Relates evidence already on disk; it has no way to reach a directory.
     "inspect": ["--help"],
     "inspect-diff": ["--help"],
+    # Reads an assessment and an exception register on disk, and nothing else.
+    "exceptions": ["--help"],
     "collector": ["list"],
     "migration-verify": ["--help"],
     # The local record of connections. Reading, choosing and listing reach no

@@ -47,6 +47,8 @@
     "https://ph7x.com/schemas/m365-governance/evidence/2.0.0": "a666d8b290f972289fac0d35aa64a92f5d8d963c8017d0e59b6343ec1117381e",
     "https://ph7x.com/schemas/m365-governance/evidence/3.0.0": "ae3ccd32345293ec7e19d82e65296947d28fd19c9c33e20ea02e607f59b3acc4",
     "https://ph7x.com/schemas/m365-governance/evidence/3.1.0": "a94dad492a7cccfb705f39e1facf23e5b333bb1647553138bd9113ee57062068",
+    "https://ph7x.com/schemas/m365-governance/exception-register/1.0.0": "ca155b132169e96b366a5cbedadc91f36650beb9c95f807cdf8dbd6d7e44efe7",
+    "https://ph7x.com/schemas/m365-governance/exception-review/1.0.0": "e52952d5f809b29a835e8d4b7a5607600c34486722cb58e6b8c1ae916fc653b6",
     "https://ph7x.com/schemas/m365-governance/inspection/1.0.0": "f318207cd1da71220817463b90f8400993870b45fd32f814a4ad43bbdb5f0c40",
     "https://ph7x.com/schemas/m365-governance/migration-read/1.0.0": "a1ae6f7eccab3574ae3562b52ee87ab319f84824f73bce3637e684f400ea6463",
     "https://ph7x.com/schemas/m365-governance/migration-verification/1.0.0": "39777098f7740f8f5ab6888c6441f59294810641e04a41e625de4dfdfb700b4b",

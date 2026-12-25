@@ -117,6 +117,14 @@
       "digest": "a94dad492a7cccfb705f39e1facf23e5b333bb1647553138bd9113ee57062068",
       "path": "schemas/evidence.schema.json"
     },
+    "https://ph7x.com/schemas/m365-governance/exception-register/1.0.0": {
+      "digest": "ca155b132169e96b366a5cbedadc91f36650beb9c95f807cdf8dbd6d7e44efe7",
+      "path": "schemas/exception-register.schema.json"
+    },
+    "https://ph7x.com/schemas/m365-governance/exception-review/1.0.0": {
+      "digest": "e52952d5f809b29a835e8d4b7a5607600c34486722cb58e6b8c1ae916fc653b6",
+      "path": "schemas/exception-review.schema.json"
+    },
     "https://ph7x.com/schemas/m365-governance/inspection/1.0.0": {
       "digest": "f318207cd1da71220817463b90f8400993870b45fd32f814a4ad43bbdb5f0c40",
       "path": "schemas/inspection.schema.json"
@@ -178,5 +186,5 @@
       "path": "schemas/run.schema.json"
     }
   },
-  "set_digest": "312c9fffe4c41d11bfbaa38342af3afdff1a5731f9df206bf248ce345f0d327d"
+  "set_digest": "9549289e466c969564df6b087a455e67a83bbfe506e12042c4d69aad1175a88b"
 }

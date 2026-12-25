@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ph7x.com/schemas/m365-governance/exception-review/1.0.0",
+  "title": "Exception review",
+  "description": "Which failures of one assessment an exception register covers at one moment, and what each exception in the register turned out to cover. Made from a verified assessment and a register; it changes no outcome and reaches no tenant, so the same two documents at the same moment always give the same review. Its counts are of the failures and the exceptions it lists, and nothing is added across them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "assessment",
+    "register",
+    "at",
+    "findings",
+    "exceptions",
+    "counts",
+    "not_established"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://ph7x.com/schemas/m365-governance/exception-review/1.0.0",
+      "description": "The exact contract this document claims, which must be the $id of the schema validating it."
+    },
+    "assessment": {
+      "$ref": "https://ph7x.com/schemas/m365-governance/comparison/3.1.0#/$defs/side",
+      "description": "Which assessment, by identity rather than by copy, exactly as a comparison names one."
+    },
+    "register": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "digest",
+        "exceptions"
+      ],
+      "description": "Which register, by digest, so a review can be shown to be about the register somebody holds.",
+      "properties": {
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "exceptions": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "at": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "moment",
+        "from"
+      ],
+      "description": "The moment expiry and approval are measured at. The assessment's own time unless the operator gave one, and never the clock: a review made again a month later says the same thing.",
+      "properties": {
+        "moment": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "from": {
+          "enum": [
+            "assessment",
+            "operator"
+          ]
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Every failure in the assessment, each once, in the assessment's order.",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "description": "Every exception in the register, in the register's order.",
+      "items": {
+        "$ref": "#/$defs/exception"
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "findings",
+        "exceptions"
+      ],
+      "properties": {
+        "findings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "excepted",
+            "not-excepted",
+            "expired",
+            "rule-version-moved",
+            "not-yet-approved"
+          ],
+          "description": "Failures by disposition.",
+          "properties": {
+            "excepted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not-excepted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rule-version-moved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not-yet-approved": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "exceptions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "applied",
+            "expired",
+            "rule-version-moved",
+            "not-yet-approved",
+            "not-failing",
+            "unmatched"
+          ],
+          "description": "Exceptions by disposition.",
+          "properties": {
+            "applied": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "expired": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rule-version-moved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not-yet-approved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not-failing": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unmatched": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "not_established": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What a review cannot establish, however its rows read."
+    }
+  },
+  "$defs": {
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workload",
+        "type",
+        "native_id"
+      ],
+      "description": "The resource the failure is about, by the three fields that identify it. Exact, and never a pattern: an exception that matched every site would be a profile, and a profile chooses which rules run rather than which failures count.",
+      "properties": {
+        "workload": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_version",
+        "title",
+        "severity",
+        "resource",
+        "disposition",
+        "exception",
+        "expires_at",
+        "because"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "description": "The rule's severity, as the result carries it."
+        },
+        "resource": {
+          "$ref": "#/$defs/resource"
+        },
+        "disposition": {
+          "enum": [
+            "excepted",
+            "not-excepted",
+            "expired",
+            "rule-version-moved",
+            "not-yet-approved"
+          ],
+          "description": "`excepted`: an exception names this rule, this version and this resource, was approved by the moment and has not expired at it. `expired`, `rule-version-moved` and `not-yet-approved`: one names it and does not cover it, for the reason given. `not-excepted`: none names it."
+        },
+        "exception": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The exception that names this failure, covering it or not; null when none does."
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "because": {
+          "type": "string"
+        }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rule",
+        "rule_version",
+        "resource",
+        "disposition",
+        "outcome",
+        "because"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "rule_version": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/resource"
+        },
+        "disposition": {
+          "enum": [
+            "applied",
+            "expired",
+            "rule-version-moved",
+            "not-yet-approved",
+            "not-failing",
+            "unmatched"
+          ],
+          "description": "`applied`: it covers a failure. `not-failing`: the assessment has a result for this rule and resource and it is not a failure, so there is nothing to except. `unmatched`: the assessment has no result for this rule and resource at all. The rest name a failure it does not cover, and why."
+        },
+        "outcome": {
+          "oneOf": [
+            {
+              "$ref": "https://ph7x.com/schemas/m365-governance/run/4.2.0#/$defs/outcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The outcome of the result it names; null when it names none."
+        },
+        "because": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

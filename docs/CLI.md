@@ -129,6 +129,7 @@ does, and takes the same `--output`.
 | `m365g governance verify` | `m365g verify` |
 | `m365g governance report` | `m365g report` |
 | `m365g governance diff` | `m365g diff` |
+| `m365g governance exceptions` | `m365g exceptions` |
 | `m365g rule list` | `m365g list-rules` |
 | `m365g rule show` | `m365g show-rule` |
 | `m365g rule get` | `m365g show-rule` |
@@ -187,6 +188,69 @@ with `--out`. Only the same scenario with the same parameters is compared. A
 row that is gone has left the evidence; it is not said to have been deleted.
 Each file is held to the inspection contract before anything is compared: a
 file that is not an inspection, or is a comparison, is refused with exit 2.
+
+## Exceptions
+
+`m365g governance exceptions --assessment FILE --register FILE` says which
+failures in an assessment an organisation has accepted, until when, and on
+what record. It reads the two files and reaches no tenant.
+
+**An exception never changes an outcome.** A failure with an exception in
+force is still a failure: the review says it is excepted beside it, and the
+assessment is not touched. A pass needs no exception, and `unknown` is never
+excepted, because accepting it would accept something nobody established.
+
+The register is YAML or JSON and declares `exception-register/1.0.0`:
+
+```yaml
+$schema: https://ph7x.com/schemas/m365-governance/exception-register/1.0.0
+exceptions:
+  - id: EXC-001
+    rule: SPO-CLASS-001
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: contoso,site,group-unlabelled
+    justification: The group is being retired with its site.
+    approved_by: Head of Information Governance
+    reference: RISK-2026-014
+    approved_at: "2026-08-01"
+    expires_at: "2026-12-01"
+```
+
+- **An exception names one failure, exactly**: the rule, the version of the
+  rule it was approved against, and the resource by its three identifying
+  fields. There are no patterns. Which rules run is a profile's decision, not
+  an exception's. One failure has one exception, and a register that names
+  the same rule on the same resource twice is refused.
+- **Every exception expires.** `expires_at` is required and must come after
+  `approved_at`. A date alone is the start of that day in UTC, so an exception
+  that expires on `2026-12-01` no longer applies on that day. A moment carries
+  its offset. Dates are quoted: an unquoted YAML date is refused, so the
+  register says exactly what was written.
+- **A rule whose version has moved** is not covered by an exception approved
+  against the earlier version. A rule's version moves when its meaning does.
+- **The review is measured at the assessment's own time**, never at the
+  clock. `--at MOMENT` names another moment and is recorded as the operator's.
+  The same two files always give the same review.
+
+Each failure gets one disposition: `excepted`, `not-excepted`, `expired`,
+`rule-version-moved` or `not-yet-approved`. Each exception gets one too:
+`applied`, `expired`, `rule-version-moved`, `not-yet-approved`, `not-failing`
+(with the outcome it found) or `unmatched` (no result for that rule on that
+resource). So a register that has outlived its reason says so.
+
+The JSON view and `--out FILE` declare `exception-review/1.0.0`. The review
+names the assessment by identity and the register by a digest of its parsed
+content, so the same register in YAML and in JSON is one register. It also
+says what it did not establish: whether a justification is still true, and
+whether the person who approved an exception could approve it.
+
+Exit 0 means every failure is covered by an exception in force, 1 means at
+least one is not, and 2 is a refusal: an assessment that does not verify, a
+register that breaks its contract or contradicts itself, or a moment that
+cannot be read.
 
 ## Discovering what can be collected
 
