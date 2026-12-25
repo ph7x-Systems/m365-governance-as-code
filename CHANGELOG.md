@@ -14,6 +14,97 @@ Work merged after `1.0.0b10` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
 
+### Added
+
+- **`m365g governance exceptions --assessment FILE --register FILE`: which
+  failures an organisation has accepted, until when, and on what record.** It
+  reads a verified assessment and a register of exceptions, and says which
+  failures an exception in force covers, which it does not and why, and what
+  each exception turned out to cover. An exception never changes an outcome:
+  an excepted failure is still a failure, and the assessment is not touched.
+  It covers a failure and only a failure, so `unknown` is never excepted. It
+  is matched on the rule, the rule version it was approved against and the
+  resource, exactly, with no patterns. Every exception expires. The review is
+  measured at the assessment's own time unless `--at` names another moment,
+  never at the clock, so the same two files always give the same review. It
+  reaches no tenant. Exit 0 when every failure is covered, 1 when one is not,
+  2 on a refusal.
+- **Two contracts for it, `exception-register/1.0.0` and
+  `exception-review/1.0.0`**, published with the engine's other schemas
+  (`m365g engine contracts`). A register is refused, never repaired: a broken
+  contract, a duplicate id, two exceptions for one failure, an expiry that is
+  not after the approval, or a date YAML would convert.
+- **The schemas behind `inspection/1.0.0` and `command-reference/1.0.0`.**
+  Both documents declared those contracts from the release that introduced
+  them, and no schema held either. Both are now published and enforced: every
+  inspection the tests build is validated, and `inspect-diff` holds each file
+  to the contract before comparing.
+- **`m365g rule show` names what acquires the evidence a rule decides from**:
+  the collector, what it reads and the permissions recorded for it, rendered
+  from the collector catalogue by the same lines `collector describe` prints,
+  so the two cannot disagree.
+
+### Changed
+
+These change an exit code a pipeline may read. The meaning of the codes is
+frozen as 0 a result, 1 a negative result, 2 a refusal, and each of these
+paths was a refusal that exited as a result.
+
+- **A refused migration verification exits 2.** It exited 1, which is what a
+  verification that found something exits with, so a pipeline was told a move
+  had findings when no record was made.
+- **A profile nobody can resolve exits 2**, before anything is planned. It
+  exited 1.
+- **`governance diff` refuses a pair given in the wrong order**, with exit 2.
+  The order is read from the moment each assessment says it was made, never
+  from the order of the arguments: given backwards, a fix read as a
+  regression and `--fail-on-regression` stopped a pipeline for a tenant
+  getting better.
+- **`governance inspect-diff` refuses a file that is not an inspection**, or
+  is a comparison fed back in as a side, with exit 2.
+- **`--fail-on` has one vocabulary.** `run` called the setting that never
+  fails `nothing` and `evaluate` called it `never`. Both commands accept both
+  words, so no pipeline written with either breaks.
+
+### Fixed
+
+- **`governance run --profile NAME` planned every collector.** It read the
+  name as a path, did not find it, and planned the whole collection for a
+  selection of two rules. The plan now resolves the profile the way the
+  evaluation does.
+- **The dry run of four Graph collections ended in a traceback.** `entra guest
+  list`, `entra group list`, `entra app list` and `entra serviceprincipal list`
+  failed with an AttributeError, and the tenant governance plan left out the
+  read made once per Global Administrator. Each Graph collector now declares
+  every request it makes, the dry run prints it, and a test holds the plan to
+  what a stand-in service was asked, in both directions.
+- **A run with no Graph token said this engine never acquires one**, while
+  the same run mints one from the application registration's certificate and
+  `collect` signs in as a person. It names the two routes a run has.
+- **A bundle gave each run the other services' tenant documents.** Evidence
+  was matched to runs on the native id alone, and every service names its
+  tenant-level documents by the tenant's host. Runs are composed on workload,
+  type and native id, and the bundle now matches on the same identity.
+- **One site could be two rows in an inspection.** Sites were joined on the
+  exact string each document carried, and SharePoint addresses a site
+  case-insensitively. They are joined on their address, lowercased and
+  without a trailing slash. A document is also counted once, so an inspection
+  over two files no longer says it was made from three.
+- **A fact of an unexpected shape could take a whole inspection down.** A
+  credential entry that was not an object, an owners count written as text or
+  a policy condition that was not an object raised. Each is now read as
+  `[invalid]` or as a row that says it could not be read, never as a site
+  with too few administrators or a policy naming every user.
+- **The collector live matrix hid four rows.** Its test compared each status
+  by substring, and `live-validated` is inside `not live-validated`, so three
+  collectors read on 2026-08-24 were listed as never having read a tenant.
+  The status is compared exactly, and the rules column is held to the rules
+  each collector feeds.
+- **The README told readers of 1.0.0b7 to 1.0.0b10 to install 1.0.0b6.** The
+  README is the project page on PyPI, frozen with each upload. A test now
+  holds every pinned install command and the status line to the version in
+  `pyproject.toml`.
+
 ## 1.0.0b10 — 2026-11-12
 
 The command line by service, a session that is kept, composed scenarios, and
