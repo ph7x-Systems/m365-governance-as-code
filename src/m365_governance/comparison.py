@@ -46,15 +46,7 @@ def _side(document: dict, which: str) -> dict:
             "it describes is not what it says it describes"
         )
 
-    canonical = document["canonical"]
-    manifest = canonical["manifest"]
-    side = {
-        "assessment_id": manifest["assessment_id"],
-        "created_at": manifest["created_at"],
-        "canonical_hash": canonical["hashes"]["canonical_hash"],
-        "tenant": manifest["tenant"],
-    }
-    return side
+    return assessment_module.reference(document)
 
 
 def _moment(text: Any) -> datetime | None:

@@ -324,3 +324,20 @@ def verify(assessment: dict) -> list[str]:
             "assigned rather than derived"
         )
     return problems
+
+
+def reference(assessment: dict) -> dict:
+    """Which assessment this is, by identity rather than by copy.
+
+    What a comparison names each side by and what an exception review names
+    its assessment by: one shape, `comparison`'s `side`, built in one place. It
+    reads a document that has already verified; it does not verify it.
+    """
+    canonical = assessment["canonical"]
+    manifest = canonical["manifest"]
+    return {
+        "assessment_id": manifest["assessment_id"],
+        "created_at": manifest["created_at"],
+        "canonical_hash": canonical["hashes"]["canonical_hash"],
+        "tenant": manifest["tenant"],
+    }
