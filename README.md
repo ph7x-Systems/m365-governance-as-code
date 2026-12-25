@@ -49,10 +49,9 @@ whether the finding was a rule Microsoft enforces, a limit it imposes, advice
 it gives, or our own opinion. This project is that distinction, made
 executable and made impossible to skip.
 
-**Status:** `1.0.0b6`. A thirteen-mode collector validated against a live
-tenant, and a suite at 90 per cent coverage. What ships is what `doctor`,
-`list-rules` and `--help` report; counts are not restated here, because a
-number in prose is a second place for them to be wrong.
+**Status:** `1.0.0b10`, a pre-release. What ships is what `m365g engine
+doctor`, `m365g rule list` and `--help` report; counts are not restated here,
+because a number in prose is a second place for them to be wrong.
 
 Beta because the model has stopped moving: the outcomes, the
 resolution order, the basis types and the evidence schema are frozen, and
@@ -95,7 +94,7 @@ sudo zypper install pipx   # openSUSE
 Then, in a **new shell** on any of the three:
 
 ```bash
-pipx install m365-governance-as-code==1.0.0b6
+pipx install m365-governance-as-code==1.0.0b10
 m365g doctor
 m365g --version
 ```
@@ -137,10 +136,10 @@ If you would rather manage the environment yourself:
 
 ```bash
 python3 -m venv .venv
-./.venv/bin/pip install m365-governance-as-code==1.0.0b6
+./.venv/bin/pip install m365-governance-as-code==1.0.0b10
 ```
 
-The `==` is not optional yet. `1.0.0b6` is a pre-release under PEP 440, and pip
+The `==` is not optional yet. `1.0.0b10` is a pre-release under PEP 440, and pip
 skips pre-releases unless a version is pinned or `--pre` is given, so plain
 `pipx install m365-governance-as-code` resolves to nothing until there is a
 stable release.
