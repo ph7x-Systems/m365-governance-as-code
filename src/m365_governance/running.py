@@ -163,15 +163,36 @@ def attempted(steps: list[Step]) -> list[Step]:
 def describe(steps: list[Step]) -> str:
     """The plan, for a person, before anything reaches a tenant."""
     doing = attempted(steps)
+    # The widest name sets the column. A fixed sixteen ran `conditional-access`,
+    # `service-principals` and `tenant-governance` into the words beside them.
+    width = max((len(step.name) for step in steps), default=0)
     lines = [f"Plan: {len(doing)} of {len(steps)} collections", ""]
-    for step in steps:
-        if step.planned is Planned.ATTEMPT:
-            lines.append(f"  run      {step.name:16} {step.slice.describes}")
+    for step in doing:
+        lines.append(f"  run      {step.name:{width}} {step.slice.describes}")
+    if doing:
+        # WHAT THE PERSON APPROVING THE PLAN IS ABOUT TO EXERCISE. The plan
+        # named every read and none of the permissions behind them, which a
+        # caller had to collect one `collector describe` at a time. Read from
+        # the slice, the same field the capability manifest publishes, so the
+        # permission is never typed a second time.
+        lines += [
+            "",
+            "  Permissions each one needs, as recorded for it (`collector "
+            "describe NAME`).",
+            "  `not-established` is a permission nobody has measured, never one "
+            "that is not",
+            "  needed. The plan reads no grant: `connect` asks the tenant what "
+            "this identity",
+            "  may read.",
+        ]
+        for step in doing:
+            needs = ", ".join(step.slice.permissions) or "not-established"
+            lines.append(f"  needs    {step.name:{width}} {needs}")
     skipped = [s for s in steps if s.planned is not Planned.ATTEMPT]
     if skipped:
         lines.append("")
         for step in skipped:
-            lines.append(f"  not run  {step.name:16} {step.because}")
+            lines.append(f"  not run  {step.name:{width}} {step.because}")
         lines += [
             "",
             "  A collection that was not attempted is not a resource that is not",

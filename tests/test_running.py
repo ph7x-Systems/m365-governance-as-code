@@ -74,6 +74,55 @@ def test_what_was_not_attempted_is_written_where_a_person_reads_it():
     assert "is not a resource that is not" in said
 
 
+def test_the_plan_names_the_permissions_of_what_would_run_and_only_those():
+    """What a person approving the plan is about to exercise, read from the
+    same field the capability manifest publishes, and never typed again."""
+    from m365_governance import capabilities
+
+    steps = running.plan(site_url=None, tenant_url=TENANT, has_graph_token=True)
+    said = running.describe(steps)
+    needs = {
+        line.split()[1]: line.split(None, 2)[2]
+        for line in said.splitlines()
+        if line.startswith("  needs    ")
+    }
+    published = {
+        c["name"]: c["collector"]["permissions"]
+        for c in capabilities.manifest(None)["capabilities"]
+        if "collector" in c
+    }
+
+    assert set(needs) == {step.name for step in running.attempted(steps)}
+    for name, granted in needs.items():
+        assert granted == ", ".join(published[name])
+    assert needs["tenant-governance"].startswith("Policy.Read.All")
+    # A permission nobody measured is said to be that, not left blank.
+    assert needs["sites"] == "not-established"
+    assert "`connect` asks the tenant" in said
+
+
+def test_a_plan_that_runs_nothing_names_no_permission():
+    steps = running.plan(site_url=None, tenant_url=None, has_graph_token=False)
+    assert "needs    " not in running.describe(steps)
+
+
+def test_every_line_of_the_plan_starts_its_words_in_one_column():
+    """A long collector name ran into its reason when the column was fixed."""
+    steps = running.plan(site_url=SITE, tenant_url=TENANT, has_graph_token=False)
+    width = max(len(step.name) for step in steps)
+    rows = [
+        line
+        for line in running.describe(steps).splitlines()
+        if line.startswith(("  run      ", "  not run  ", "  needs    "))
+    ]
+
+    assert any("conditional-access" in row for row in rows)
+    for row in rows:
+        name = row[11 : 11 + width].rstrip()
+        assert name in {step.name for step in steps}, row
+        assert row[11 + width] == " " and row[12 + width] != " ", row
+
+
 # ---------------------------------------------------------------------------
 # setup
 
