@@ -77,6 +77,10 @@
       "digest": "08f1d5e2ea29a90bb7ded4d3d8b3051c27dcc314e021534f592e4aa217663912",
       "path": "schemas/collection.schema.json"
     },
+    "https://ph7x.com/schemas/m365-governance/command-reference/1.0.0": {
+      "digest": "870eea1a6ef83c6262a61c7976196f2249ee56744091136a0bd47ad74c6e7be0",
+      "path": "schemas/command-reference.schema.json"
+    },
     "https://ph7x.com/schemas/m365-governance/comparison/2.0.0": {
       "digest": "d49f23278570d66d0f2974a29456e73906fcf32a2548e1b2f420a1b41cca31d2",
       "path": "schemas/archive/comparison-2.0.0.schema.json"
@@ -112,6 +116,10 @@
     "https://ph7x.com/schemas/m365-governance/evidence/3.1.0": {
       "digest": "a94dad492a7cccfb705f39e1facf23e5b333bb1647553138bd9113ee57062068",
       "path": "schemas/evidence.schema.json"
+    },
+    "https://ph7x.com/schemas/m365-governance/inspection/1.0.0": {
+      "digest": "f318207cd1da71220817463b90f8400993870b45fd32f814a4ad43bbdb5f0c40",
+      "path": "schemas/inspection.schema.json"
     },
     "https://ph7x.com/schemas/m365-governance/migration-read/1.0.0": {
       "digest": "a1ae6f7eccab3574ae3562b52ee87ab319f84824f73bce3637e684f400ea6463",
@@ -170,5 +178,5 @@
       "path": "schemas/run.schema.json"
     }
   },
-  "set_digest": "ff047c0ea1398b57b3585a1d6128c01b021691dbda7fe5a20ef96808c12fa114"
+  "set_digest": "312c9fffe4c41d11bfbaa38342af3afdff1a5731f9df206bf248ce345f0d327d"
 }

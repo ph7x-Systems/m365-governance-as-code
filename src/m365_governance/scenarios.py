@@ -29,9 +29,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import collecting
+from . import collecting, registry
 
-SCHEMA = "https://ph7x.com/schemas/m365-governance/inspection/1.0.0"
+#: Read from the schema's own `$id`. The inspection declared this contract from
+#: its first release and no schema held it, so a consumer resolving `$schema`
+#: found nothing and nothing could check an inspection against its shape.
+SCHEMA = registry.contract("inspection")
 
 NOT_ESTABLISHED = "not-established"
 

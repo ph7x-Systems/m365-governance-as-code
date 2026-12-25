@@ -1,0 +1,1276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ph7x.com/schemas/m365-governance/inspection/1.0.0",
+  "title": "Inspection",
+  "description": "What `m365g governance inspect` writes: collections that were already made, related to one another to answer one question, with what they do not establish named beside the rows. It reaches no outcome, applies no rule and touches no tenant, so the same evidence always gives the same inspection. `inspect-diff` writes the second shape, a comparison of two inspections of one question. A value that was not observed is carried as the state of its fact in square brackets, never as a value somebody chose.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "scenario",
+    "question",
+    "not_established"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://ph7x.com/schemas/m365-governance/inspection/1.0.0",
+      "description": "The exact contract this document claims, which must be the $id of the schema validating it."
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/external-access"
+    },
+    {
+      "$ref": "#/$defs/ownership"
+    },
+    {
+      "$ref": "#/$defs/app-exposure"
+    },
+    {
+      "$ref": "#/$defs/ca-coverage"
+    },
+    {
+      "$ref": "#/$defs/comparison"
+    }
+  ],
+  "$defs": {
+    "sources": {
+      "type": "object",
+      "description": "What an inspection was made from.",
+      "additionalProperties": false,
+      "required": [
+        "documents",
+        "digest",
+        "collected_from",
+        "collected_to",
+        "identity_kinds"
+      ],
+      "properties": {
+        "documents": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many evidence documents the inspection read, each counted once."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "A digest over the documents read, so two inspections can say whether they were made from the same evidence."
+        },
+        "collected_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The earliest collection time among them."
+        },
+        "collected_to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The latest collection time among them."
+        },
+        "identity_kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The kinds of identity that collected them, as their provenance says."
+        }
+      }
+    },
+    "guests": {
+      "type": "object",
+      "description": "What a guest collection in the evidence says, as counts of accounts in one stated condition each. Not added to anything.",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "description": "`observed`, `not-collected`, or the state the guest read ended in."
+        },
+        "accounts_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accounts_enabled": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accounts_disabled": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invitations_accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invitations_pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "met_by_sites": {
+          "type": "object",
+          "description": "The guests the sites' lists of users name, joined to the directory on the object id both carry. `null` where the directory's guests were not observed, so the comparison cannot be made.",
+          "additionalProperties": false,
+          "required": [
+            "distinct_guest_accounts",
+            "also_listed_as_guests",
+            "not_listed_as_guests",
+            "listed_and_met_by_no_site"
+          ],
+          "properties": {
+            "distinct_guest_accounts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "also_listed_as_guests": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "not_listed_as_guests": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "listed_and_met_by_no_site": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "not-collected"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "accounts_read"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "accounts_read",
+          "accounts_enabled",
+          "accounts_disabled",
+          "invitations_accepted",
+          "invitations_pending"
+        ]
+      }
+    },
+    "external-access": {
+      "type": "object",
+      "description": "Which SharePoint sites permit sharing outside the organisation, and how far.",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "scenario",
+        "scope",
+        "question",
+        "relations",
+        "guests",
+        "rows",
+        "sites",
+        "duplicates",
+        "not_established",
+        "sources"
+      ],
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "scenario": {
+          "const": "external-access"
+        },
+        "scope": {
+          "const": "spo"
+        },
+        "question": {
+          "type": "string",
+          "description": "The question this inspection answers, with the operator's parameters written into it."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "How the collections were joined, one relation a line, and which relations were NOT joined. A reader learns from here what the rows can and cannot connect."
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Resources more than one document described. The latest read is the one shown; each key is listed once."
+        },
+        "not_established": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What these collections cannot establish, however the rows read. Part of the answer, not a footnote to it."
+        },
+        "sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "guests": {
+          "$ref": "#/$defs/guests"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/external-access-row"
+          }
+        },
+        "sites": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_the_evidence",
+            "by_external_sharing"
+          ],
+          "properties": {
+            "in_the_evidence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_external_sharing": {
+              "type": "object",
+              "description": "Rows by `external_sharing`, one count a value.",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "external-access-row": {
+      "type": "object",
+      "description": "One SharePoint site: what it permits, what its organisation permits, and what is in force.",
+      "additionalProperties": false,
+      "required": [
+        "native_id",
+        "name",
+        "url",
+        "tenant",
+        "site_capability",
+        "organisation_capability",
+        "collected_at",
+        "because",
+        "in_force",
+        "external_sharing",
+        "new_guests",
+        "anonymous_links",
+        "guests_met"
+      ],
+      "properties": {
+        "native_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "tenant": {
+          "type": "string",
+          "description": "The tenant host the site's document carries, on which it is joined to the organisation's settings."
+        },
+        "site_capability": {
+          "description": "The site's own `sharing.capability`, as read; or its state in square brackets."
+        },
+        "organisation_capability": {
+          "description": "The organisation's `tenant_sharing.capability`, as read; or its state in square brackets."
+        },
+        "collected_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the document behind this row was collected, from its own provenance. Nothing here is measured from the moment the inspection ran."
+        },
+        "because": {
+          "type": "string"
+        },
+        "in_force": {
+          "enum": [
+            "Disabled",
+            "ExistingExternalUserSharingOnly",
+            "ExternalUserSharingOnly",
+            "ExternalUserAndGuestSharing",
+            "not-established"
+          ],
+          "description": "The less permissive of the site's and the organisation's values, in SharePoint's own names; `not-established` when the site's value was not read or has no documented meaning."
+        },
+        "external_sharing": {
+          "enum": [
+            "permitted",
+            "not-permitted",
+            "not-established"
+          ]
+        },
+        "new_guests": {
+          "enum": [
+            "permitted",
+            "not-permitted",
+            "not-established"
+          ]
+        },
+        "anonymous_links": {
+          "enum": [
+            "permitted",
+            "not-permitted",
+            "not-established"
+          ]
+        },
+        "guests_met": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "How many guest accounts the site's list of users holds, as read; or the state of that read in square brackets. Being in the list is not having access."
+        }
+      }
+    },
+    "ownership": {
+      "type": "object",
+      "description": "Which SharePoint sites name at least the operator's number of administrators, and which cannot say.",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "scenario",
+        "scope",
+        "question",
+        "parameters",
+        "columns",
+        "relations",
+        "rows",
+        "sites",
+        "duplicates",
+        "not_established",
+        "sources"
+      ],
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "scenario": {
+          "const": "ownership"
+        },
+        "scope": {
+          "const": "spo"
+        },
+        "question": {
+          "type": "string",
+          "description": "The question this inspection answers, with the operator's parameters written into it."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "How the collections were joined, one relation a line, and which relations were NOT joined. A reader learns from here what the rows can and cannot connect."
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Resources more than one document described. The latest read is the one shown; each key is listed once."
+        },
+        "not_established": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What these collections cannot establish, however the rows read. Part of the answer, not a footnote to it."
+        },
+        "sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "The operator's choices, recorded so two inspections are compared only when they asked the same question.",
+          "additionalProperties": false,
+          "required": [
+            "minimum_owners"
+          ],
+          "properties": {
+            "minimum_owners": {
+              "type": "integer"
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The row fields a table shows, in order."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownership-row"
+          }
+        },
+        "sites": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_the_evidence",
+            "by_standing"
+          ],
+          "properties": {
+            "in_the_evidence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_standing": {
+              "type": "object",
+              "description": "Rows by `standing`, one count a value.",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "ownership-row": {
+      "type": "object",
+      "description": "One SharePoint site and who administers it, as far as the evidence says.",
+      "additionalProperties": false,
+      "required": [
+        "native_id",
+        "name",
+        "url",
+        "named_administrators",
+        "group_administrators",
+        "collected_at",
+        "owners_read",
+        "standing",
+        "because",
+        "connected_group",
+        "group_user_owners",
+        "administrators_at_least",
+        "administrators_at_most"
+      ],
+      "properties": {
+        "native_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "named_administrators": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Administrators named as people; empty when who administers the site was not read."
+        },
+        "group_administrators": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Administrators that are groups, not expanded; empty when not read."
+        },
+        "collected_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the document behind this row was collected, from its own provenance. Nothing here is measured from the moment the inspection ran."
+        },
+        "owners_read": {
+          "type": "string",
+          "description": "`observed`, or the state of the owners read in square brackets."
+        },
+        "standing": {
+          "enum": [
+            "meets",
+            "at-least",
+            "fewer",
+            "not-established"
+          ],
+          "description": "Compared with the operator's `minimum_owners`. A group is never counted as a number of people, so a site administered by a group is `at-least` or `not-established`, never `fewer`."
+        },
+        "because": {
+          "type": "string"
+        },
+        "connected_group": {
+          "enum": [
+            "connected",
+            "none",
+            "[not-collected]"
+          ],
+          "description": "Whether the site enumeration names a Microsoft 365 group for this site."
+        },
+        "group_user_owners": {
+          "description": "The user owners of the connected group, as read; empty when there is no connected group; or the state of the read in square brackets."
+        },
+        "administrators_at_least": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "With `administrators_at_most`, the range of people when the only group administrator is the owners of the connected group. A range and never a sum: no identity was kept to tell whether a named administrator is also an owner."
+        },
+        "administrators_at_most": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ]
+        }
+      }
+    },
+    "app-exposure": {
+      "type": "object",
+      "description": "Which application registrations hold a credential that had ended, or ends within the operator's window, when the evidence was collected.",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "scenario",
+        "scope",
+        "question",
+        "parameters",
+        "columns",
+        "relations",
+        "rows",
+        "applications",
+        "service_principals",
+        "duplicates",
+        "not_established",
+        "sources"
+      ],
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "scenario": {
+          "const": "app-exposure"
+        },
+        "scope": {
+          "const": "entra"
+        },
+        "question": {
+          "type": "string",
+          "description": "The question this inspection answers, with the operator's parameters written into it."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "How the collections were joined, one relation a line, and which relations were NOT joined. A reader learns from here what the rows can and cannot connect."
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Resources more than one document described. The latest read is the one shown; each key is listed once."
+        },
+        "not_established": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What these collections cannot establish, however the rows read. Part of the answer, not a footnote to it."
+        },
+        "sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "The operator's choices, recorded so two inspections are compared only when they asked the same question.",
+          "additionalProperties": false,
+          "required": [
+            "expires_within_days"
+          ],
+          "properties": {
+            "expires_within_days": {
+              "type": "integer"
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The row fields a table shows, in order."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/app-exposure-row"
+          }
+        },
+        "applications": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_the_evidence",
+            "by_standing"
+          ],
+          "properties": {
+            "in_the_evidence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_standing": {
+              "type": "object",
+              "description": "Rows by `standing`, one count a value.",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "service_principals": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "const": "not-collected"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "in_the_evidence",
+                "with_a_registration_here",
+                "without_a_registration_here"
+              ],
+              "properties": {
+                "in_the_evidence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "with_a_registration_here": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "without_a_registration_here": {
+                  "type": "object",
+                  "description": "Service principals with no registration in the evidence, by the organisation that owns their application.",
+                  "additionalProperties": false,
+                  "required": [
+                    "of_this_directory",
+                    "of_another_organisation",
+                    "not_established"
+                  ],
+                  "properties": {
+                    "of_this_directory": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "of_another_organisation": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "not_established": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "app-exposure-row": {
+      "type": "object",
+      "description": "One application registration and the credentials it holds.",
+      "additionalProperties": false,
+      "required": [
+        "native_id",
+        "name",
+        "app_id",
+        "collected_at",
+        "ended",
+        "ending",
+        "later",
+        "earliest_end",
+        "requested_application_permissions",
+        "requested_delegated_permissions",
+        "standing",
+        "because",
+        "can_sign_in_here"
+      ],
+      "properties": {
+        "native_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "app_id": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the document behind this row was collected, from its own provenance. Nothing here is measured from the moment the inspection ran."
+        },
+        "ended": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Credentials that had ended when the evidence was collected; empty when the credentials were not returned."
+        },
+        "ending": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Credentials that end within the operator's window after the collection."
+        },
+        "later": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Credentials that end after the window."
+        },
+        "earliest_end": {
+          "type": "string",
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)$",
+          "description": "The earliest dated credential end, in UTC; empty when none is dated."
+        },
+        "requested_application_permissions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "How many application permissions the registration asks for, as read; `[not-established]` when not read. What it asks for, not what was consented to."
+        },
+        "requested_delegated_permissions": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "How many delegated permissions the registration asks for, as read; `[not-established]` when not read."
+        },
+        "standing": {
+          "enum": [
+            "ended",
+            "ending",
+            "later",
+            "no-credentials",
+            "not-established"
+          ],
+          "description": "Measured from when the evidence was collected, never from now. `no-credentials` only for an observed empty list."
+        },
+        "because": {
+          "type": "string"
+        },
+        "can_sign_in_here": {
+          "type": "string",
+          "description": "Whether a service principal for the application exists in this directory and is enabled, as the service principals read says; or the state of that read in square brackets."
+        }
+      }
+    },
+    "ca-coverage": {
+      "type": "object",
+      "description": "Whom each Conditional Access policy names, whom it leaves out, and whether it is enforced.",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "scenario",
+        "scope",
+        "question",
+        "parameters",
+        "columns",
+        "relations",
+        "rows",
+        "policies",
+        "duplicates",
+        "not_established",
+        "sources"
+      ],
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "scenario": {
+          "const": "ca-coverage"
+        },
+        "scope": {
+          "const": "entra"
+        },
+        "question": {
+          "type": "string",
+          "description": "The question this inspection answers, with the operator's parameters written into it."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "How the collections were joined, one relation a line, and which relations were NOT joined. A reader learns from here what the rows can and cannot connect."
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Resources more than one document described. The latest read is the one shown; each key is listed once."
+        },
+        "not_established": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What these collections cannot establish, however the rows read. Part of the answer, not a footnote to it."
+        },
+        "sources": {
+          "$ref": "#/$defs/sources"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "The operator's choices, recorded so two inspections are compared only when they asked the same question.",
+          "additionalProperties": false,
+          "required": [
+            "policy_id"
+          ],
+          "properties": {
+            "policy_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The row fields a table shows, in order."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ca-coverage-row-read"
+              },
+              {
+                "$ref": "#/$defs/ca-coverage-row-unread"
+              }
+            ]
+          }
+        },
+        "policies": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_the_evidence",
+            "shown",
+            "by_in_force",
+            "read_refused"
+          ],
+          "properties": {
+            "in_the_evidence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_in_force": {
+              "type": "object",
+              "description": "Rows by `in_force`, one count a value.",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "read_refused": {
+              "type": "boolean",
+              "description": "Whether a tenant document in the evidence says the policies read was refused."
+            }
+          }
+        }
+      }
+    },
+    "ca-coverage-row-read": {
+      "type": "object",
+      "description": "A policy read from its own definition.",
+      "additionalProperties": false,
+      "required": [
+        "native_id",
+        "name",
+        "collected_at",
+        "in_force",
+        "policy_state",
+        "static_scope",
+        "includes_users",
+        "includes_groups",
+        "includes_roles",
+        "includes_guests",
+        "excludes_users",
+        "excludes_groups",
+        "excludes_roles",
+        "narrowed_by",
+        "controls",
+        "because"
+      ],
+      "properties": {
+        "native_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the document behind this row was collected, from its own provenance. Nothing here is measured from the moment the inspection ran."
+        },
+        "in_force": {
+          "enum": [
+            "enforced",
+            "report-only",
+            "off",
+            "not-established"
+          ],
+          "description": "The policy's `state`, in the meaning Microsoft Graph documents for it; `not-established` for a state with no documented meaning here."
+        },
+        "policy_state": {
+          "description": "The `state` property exactly as Microsoft Graph returned it."
+        },
+        "static_scope": {
+          "type": "string",
+          "description": "Whom the definition names: `every user`, `named principals` or `nobody`, and `, with exclusions` when it leaves anyone out. Not who the policy applies to at a sign-in."
+        },
+        "includes_users": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "includes_groups": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "includes_roles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "includes_guests": {
+          "type": "boolean"
+        },
+        "excludes_users": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excludes_groups": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excludes_roles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "narrowed_by": {
+          "type": "string",
+          "description": "The other conditions the policy sets, which narrow it below its user scope; `nothing else` when none."
+        },
+        "controls": {
+          "type": "string",
+          "description": "The built-in grant controls, as listed; `none listed` when none."
+        },
+        "because": {
+          "type": "string"
+        }
+      }
+    },
+    "ca-coverage-row-unread": {
+      "type": "object",
+      "description": "A policy whose definition was not read.",
+      "additionalProperties": false,
+      "required": [
+        "native_id",
+        "name",
+        "collected_at",
+        "in_force",
+        "static_scope",
+        "because"
+      ],
+      "properties": {
+        "native_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When the document behind this row was collected, from its own provenance. Nothing here is measured from the moment the inspection ran."
+        },
+        "in_force": {
+          "const": "not-established"
+        },
+        "static_scope": {
+          "const": "not-established"
+        },
+        "because": {
+          "type": "string"
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "description": "What changed between two inspections of the same scenario with the same parameters.",
+      "additionalProperties": false,
+      "required": [
+        "$schema",
+        "scenario",
+        "comparison",
+        "parameters",
+        "question",
+        "before",
+        "after",
+        "same_evidence",
+        "entered",
+        "left",
+        "changed",
+        "unchanged",
+        "not_established"
+      ],
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "scenario": {
+          "enum": [
+            "external-access",
+            "ownership",
+            "app-exposure",
+            "ca-coverage"
+          ]
+        },
+        "comparison": {
+          "const": true,
+          "description": "Marks a comparison of two inspections rather than an inspection."
+        },
+        "parameters": {
+          "description": "The parameters both inspections were made with. They are equal, or the comparison was refused."
+        },
+        "question": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "before": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sources"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sources"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "same_evidence": {
+          "type": "boolean",
+          "description": "Whether both inspections were made from evidence with one digest."
+        },
+        "entered": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "native_id",
+              "name"
+            ],
+            "properties": {
+              "native_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Rows in the later inspection and not in the earlier one."
+        },
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "native_id",
+              "name"
+            ],
+            "properties": {
+              "native_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Rows in the earlier inspection and not in the later one: not in the later evidence, which is not the same as the resource no longer existing."
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "native_id",
+              "name",
+              "changed"
+            ],
+            "properties": {
+              "native_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "changed": {
+                "type": "object",
+                "description": "Each row field whose value differs, with both values.",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "before",
+                    "after"
+                  ],
+                  "properties": {
+                    "before": {},
+                    "after": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "unchanged": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "not_established": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

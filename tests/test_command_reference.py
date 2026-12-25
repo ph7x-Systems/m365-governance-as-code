@@ -73,6 +73,17 @@ def test_the_written_reference_is_current():
     assert written == reference.build()
 
 
+def test_the_reference_is_held_to_the_contract_it_declares():
+    """A page built from the reference reads fields this contract names. The
+    file declared `command-reference/1.0.0` before any schema held it."""
+    from m365_governance.validator import _registry
+
+    written = json.loads((ROOT / "docs" / "COMMAND-REFERENCE.json").read_text())
+    assert written["$schema"] == reference.SCHEMA
+    assert _registry().problems(written) == []
+    assert _registry().problems(json.loads(json.dumps(reference.build()))) == []
+
+
 def test_no_command_the_parser_has_is_missing_from_the_reference():
     import argparse
 

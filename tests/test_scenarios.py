@@ -10,6 +10,38 @@ from m365_governance.cli import main
 HOST = "contoso.sharepoint.com"
 
 
+@pytest.fixture(autouse=True)
+def every_inspection_is_held_to_its_contract(monkeypatch):
+    """Each inspection a test here builds is validated against the contract it
+    declares, so a branch that writes a field the schema does not describe
+    fails where the branch is exercised, not in a consumer.
+
+    The packaged fixtures reach only some branches. These tests reach the
+    rest: a connected group's owners, a guest read that was refused, a policy
+    whose definition was not returned."""
+    from m365_governance.validator import _registry
+
+    contracts = _registry()
+
+    def held(build):
+        def checked(*args, **kwargs):
+            document = build(*args, **kwargs)
+            problems = contracts.problems(json.loads(json.dumps(document)))
+            assert not problems, f"{build.__name__}: {problems[:3]}"
+            return document
+
+        return checked
+
+    for name in (
+        "external_access",
+        "ownership",
+        "app_exposure",
+        "ca_coverage",
+        "difference",
+    ):
+        monkeypatch.setattr(scenarios, name, held(getattr(scenarios, name)))
+
+
 def _site(name, capability, *, at="2026-11-11T10:00:00Z", state="observed"):
     fact = (
         {"state": "observed", "value": capability}
@@ -901,6 +933,34 @@ def test_the_comparison_command_reads_two_files_and_refuses_what_is_not_one(
     junk = tmp_path / "d.json"
     junk.write_text("{}")
     assert main(["inspect-diff", str(first), str(junk)]) == 2
+
+
+def test_the_comparison_command_holds_each_file_to_the_inspection_contract(
+    tmp_path, capsys
+):
+    """Two keys were the whole check: a file with `rows` and `scenario` was
+    compared as if this engine had written it, and a comparison could be fed
+    back in as one of its own sides."""
+    first = tmp_path / "a.json"
+    first.write_text(json.dumps(scenarios.ownership([_owned("a", named=1)])))
+
+    lookalike = tmp_path / "lookalike.json"
+    lookalike.write_text(json.dumps({"scenario": "ownership", "rows": []}))
+    assert main(["inspect-diff", str(first), str(lookalike)]) == 2
+    assert "is not an inspection" in capsys.readouterr().err
+
+    forged = json.loads(first.read_text())
+    forged["rows"][0]["standing"] = "probably-fine"
+    other = tmp_path / "forged.json"
+    other.write_text(json.dumps(forged))
+    assert main(["inspect-diff", str(first), str(other)]) == 2
+    assert "standing" in capsys.readouterr().err
+
+    compared = tmp_path / "compared.json"
+    assert main(["inspect-diff", str(first), str(first), "--format", "json"]) == 0
+    compared.write_text(capsys.readouterr().out)
+    assert main(["inspect-diff", str(compared), str(first)]) == 2
+    assert "is not an inspection" in capsys.readouterr().err
 
 
 GROUP = "11111111-2222-4333-8444-555555555555"

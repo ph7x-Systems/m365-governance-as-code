@@ -2628,6 +2628,19 @@ def _cmd_collector(args) -> int:
     return 0
 
 
+def _inspection_problems(data: dict) -> list[str]:
+    """What is wrong with a file read as an inspection, against inspection/1.0.0."""
+    from .registry import RegistryError
+    from .validator import _registry
+
+    if data.get("$schema") != scenarios.SCHEMA:
+        return [f"$schema: declares {data.get('$schema')!r}, not {scenarios.SCHEMA}"]
+    try:
+        return _registry().problems(data)
+    except RegistryError as refusal:
+        return [str(refusal)]
+
+
 def _cmd_inspect_diff(args) -> int:
     """What changed between two inspections. Reads two files and nothing else."""
     loaded = []
@@ -2639,12 +2652,23 @@ def _cmd_inspect_diff(args) -> int:
                 f"{path} could not be read as an inspection: {problem}", file=sys.stderr
             )
             return 2
-        if not isinstance(data, dict) or "rows" not in data or "scenario" not in data:
+        # HELD TO THE CONTRACT IT DECLARES. Two keys were the whole check, so a
+        # file with `rows` and `scenario` and anything else in them was compared
+        # as if this engine had written it, and a comparison could be fed back
+        # in as one of its own sides.
+        problems = (
+            _inspection_problems(data)
+            if isinstance(data, dict)
+            else ["<root>: not an object"]
+        )
+        if problems or data.get("comparison"):
             print(
                 f"{path} is not an inspection. Write one with "
                 f"`{COMMAND} governance inspect <scenario> --out FILE`.",
                 file=sys.stderr,
             )
+            for problem in problems[:5]:
+                print(f"  {problem}", file=sys.stderr)
             return 2
         loaded.append(data)
     try:

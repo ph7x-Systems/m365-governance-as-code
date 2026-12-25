@@ -176,10 +176,17 @@ What holds for every one of them:
   evidence was collected, never to the clock.
 - **Every inspection says what it did not establish**, and carries the digest
   of the evidence it read. `--out FILE` keeps it.
+- **An inspection is a contract.** The JSON view and `--out` declare
+  `inspection/1.0.0`, and the schema that holds the shape travels with the
+  engine (`m365g engine contracts`). A value that was not observed is carried
+  as the state of its fact in square brackets, never as a value somebody
+  chose.
 
 `m365g governance inspect-diff BEFORE AFTER` compares two inspections kept
 with `--out`. Only the same scenario with the same parameters is compared. A
 row that is gone has left the evidence; it is not said to have been deleted.
+Each file is held to the inspection contract before anything is compared: a
+file that is not an inspection, or is a comparison, is refused with exit 2.
 
 ## Discovering what can be collected
 

@@ -557,6 +557,13 @@ def check_closure(schemas: dict) -> None:
             # reference points the other way and the closure check sees a
             # resource with no parent.
             "migration-verification",
+            # What `governance inspect` and `inspect-diff` write, and the
+            # command reference a documentation page is built from. Roots with
+            # no generated model, like the capability manifest: a consumer
+            # validates them and projects them as JSON. Each was declared
+            # before any schema held it.
+            "inspection",
+            "command-reference",
         )
     }
     orphans = declared - reached - roots
