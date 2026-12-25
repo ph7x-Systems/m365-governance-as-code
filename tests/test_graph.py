@@ -294,6 +294,98 @@ def test_an_unreadable_retry_after_does_not_stop_the_read():
     assert _reader(transport).read(POLICIES).complete
 
 
+def test_a_next_link_to_another_host_is_never_followed_with_the_token():
+    """The next link is followed verbatim and carries the bearer token. A link
+    naming another host would have been handed it; the read stops there."""
+    elsewhere = f"https://graph.example.net/v1.0/{POLICIES}?$skiptoken=opaque"
+    transport = _answers(_ok([{"id": "a"}], elsewhere), _ok([{"id": "b"}]))
+
+    read = _reader(transport).read(POLICIES)
+
+    assert [x["id"] for x in read.items] == ["a"]
+    assert not read.complete and read.unavailable.state == "partial"
+    assert "graph.example.net" in read.unavailable.detail
+    assert transport.calls == [f"{GLOBAL}/v1.0/{POLICIES}"]
+
+
+def test_a_next_link_that_drops_to_plain_http_is_never_followed():
+    downgraded = f"http://graph.microsoft.com/v1.0/{POLICIES}?$skiptoken=opaque"
+    transport = _answers(_ok([{"id": "a"}], downgraded))
+
+    read = _reader(transport).read(POLICIES)
+
+    assert not read.complete and len(transport.calls) == 1
+
+
+def test_a_redirect_to_another_host_is_not_followed_with_the_token():
+    """urllib copies every header onto a redirected request, the token too."""
+    import urllib.request
+
+    from m365_governance.graph import _SameHostRedirects
+
+    handler = _SameHostRedirects()
+    asked = urllib.request.Request(
+        f"{GLOBAL}/v1.0/{POLICIES}", headers={"Authorization": "Bearer t"}
+    )
+    away = handler.redirect_request(
+        asked, None, 302, "Found", {}, "https://download.example.net/file"
+    )
+    home = handler.redirect_request(
+        asked, None, 302, "Found", {}, f"{GLOBAL}/v1.0/{POLICIES}?page=2"
+    )
+
+    assert away is None
+    assert home is not None and home.full_url.startswith(GLOBAL)
+    assert "redirected" in Unavailable.of(302, POLICIES).detail
+
+
+@pytest.mark.parametrize("status", [503, 504])
+def test_a_busy_service_is_retried_like_throttling(status):
+    """Microsoft's guidance for Graph is to back off a 503 as a 429 is backed
+    off; a 504 on a GET is safe to repeat."""
+    transport = _answers((status, "", {"Retry-After": "1"}), _ok([{"id": "a"}]))
+
+    read = _reader(transport).read(POLICIES)
+
+    assert read.complete and len(transport.calls) == 2
+
+
+def test_a_service_that_stays_busy_is_reported_with_its_retries():
+    transport = _answers(*[(503, "", {})] * (RETRIES + 1))
+
+    read = _reader(transport).read(POLICIES)
+
+    assert not read.complete
+    assert len(transport.calls) == RETRIES + 1
+    assert f"retried {RETRIES} times" in read.unavailable.detail
+    assert "503" in read.unavailable.detail
+
+
+def test_a_status_that_is_an_answer_is_not_retried():
+    transport = _answers((500, "", {}), _ok([{"id": "a"}]))
+
+    read = _reader(transport).read(POLICIES)
+
+    assert not read.complete and len(transport.calls) == 1
+
+
+def test_retry_after_is_read_as_seconds_or_as_a_date_and_bounded():
+    from datetime import UTC, datetime
+
+    from m365_governance.graph import MAX_WAIT_SECONDS, _retry_after
+
+    now = datetime(2026, 12, 25, 12, 0, 0, tzinfo=UTC)
+    assert _retry_after({"Retry-After": "7"}, 0, now) == 7.0
+    assert _retry_after({"retry-after": "7"}, 0, now) == 7.0
+    assert _retry_after({"Retry-After": "Fri, 25 Dec 2026 12:00:10 GMT"}, 0, now) == 10.0
+    # A date already past is no wait, and a long ask is bounded.
+    assert _retry_after({"Retry-After": "Fri, 25 Dec 2026 11:00:00 GMT"}, 0, now) == 0.0
+    assert _retry_after({"Retry-After": "3600"}, 0, now) == MAX_WAIT_SECONDS
+    # Absent or unreadable: 1, 2, then 4 seconds, never the same second again.
+    assert [_retry_after({}, n, now) for n in range(3)] == [1.0, 2.0, 4.0]
+    assert _retry_after({"Retry-After": "soon"}, 2, now) == 4.0
+
+
 # ---------------------------------------------------------------------------
 # a shape this engine does not understand is not an empty tenant either
 # ---------------------------------------------------------------------------

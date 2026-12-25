@@ -76,6 +76,18 @@ paths was a refusal that exited as a result.
 
 ### Fixed
 
+- **A Graph read would have sent its token to another host.** The reader
+  follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
+  host, so a link naming another one would have been handed the bearer token;
+  and `urllib` copies every header, the token among them, onto a redirect to
+  any host. Both are now followed only to the host the token was issued for.
+  A link or redirect elsewhere stops the read, keeps what was read before it,
+  and says why.
+- **A busy service was a refusal.** Only `429` was retried. `503` is retried
+  too, as Microsoft's guidance for Graph says, and `504`, since a GET is safe
+  to repeat. `Retry-After` is read as seconds or as an HTTP date, and without
+  one the wait grows from one second to two and four instead of staying at
+  one.
 - **`governance run --profile NAME` planned every collector.** It read the
   name as a path, did not find it, and planned the whole collection for a
   selection of two rules. The plan now resolves the profile the way the
