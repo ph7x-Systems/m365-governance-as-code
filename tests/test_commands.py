@@ -457,15 +457,34 @@ def test_diff_refuses_a_stored_run(capsys, tmp_path):
 
 def test_a_regression_fails_a_pipeline(capsys, tmp_path):
     """Leaving `pass` is the definition, and the engine's own outcomes decide
-    it: nothing re-reads evidence to form a second opinion."""
-    before, after = sharing_pair(tmp_path)
+    it: nothing re-reads evidence to form a second opinion.
 
-    # Mitigated to permissive is the direction that matters.
-    code, _, _ = run(capsys, "diff", str(after), str(before), "--fail-on-regression")
+    IN THE ORDER THE TENANT LIVED IT. The regression used to be produced by
+    handing the mitigated August assessment in as `before`, and a comparison
+    whose before was made after its after is refused now: reported, it would
+    say the tenant regressed when it improved."""
+    # Mitigated in July, Anyone links back on in August: the direction that
+    # matters.
+    mitigated = assessment_of(
+        tmp_path / "reopened", "tenant-sharing-mitigated", "2026-07-01T09:00:00Z"
+    )
+    reopened = assessment_of(
+        tmp_path / "reopened",
+        "tenant-sharing-default-anyone-and-edit",
+        "2026-08-01T09:00:00Z",
+    )
+    code, _, _ = run(
+        capsys, "diff", str(mitigated), str(reopened), "--fail-on-regression"
+    )
     assert code == 1
 
+    before, after = sharing_pair(tmp_path)
     code, _, _ = run(capsys, "diff", str(before), str(after), "--fail-on-regression")
     assert code == 0
+
+    # And the same two the wrong way round are refused, not reported.
+    code, _, _ = run(capsys, "diff", str(after), str(before), "--fail-on-regression")
+    assert code == 2
 
 
 def test_the_markdown_says_what_it_does_not_say(capsys, tmp_path):
