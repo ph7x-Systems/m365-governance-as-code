@@ -502,8 +502,11 @@ def test_a_read_declares_the_identity_that_took_it():
 # all, and it is the function that decides what a refusal from Graph looks like
 # to everything upstream.
 #
-# These do not reach a tenant either. They replace `urlopen` and assert the
-# three shapes the rest of the reader is written against.
+# These do not reach a tenant either. They replace the opener `_https` sends
+# through and assert the three shapes the rest of the reader is written
+# against. It was `urllib.request.urlopen` until the opener existed, and a
+# test that patched that name afterwards replaced nothing and sent its request
+# to Microsoft Graph: the guard in conftest.py now turns that into a failure.
 
 
 class _Answer:
@@ -535,7 +538,7 @@ def test_a_good_answer_returns_status_body_and_headers(monkeypatch):
         assert request.headers["Authorization"].startswith("Bearer ")
         return _Answer(200, b'{"value": []}', {"Content-Type": "application/json"})
 
-    monkeypatch.setattr(graph.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(graph._OPENER, "open", urlopen)
     status, body, headers = graph._https("https://graph.microsoft.com/v1.0/me", "t")
     assert status == 200
     assert json.loads(body) == {"value": []}
@@ -556,7 +559,7 @@ def test_a_refusal_from_graph_is_returned_rather_than_raised(monkeypatch):
             io.BytesIO(b'{"error": {"message": "slow down"}}'),
         )
 
-    monkeypatch.setattr(graph.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(graph._OPENER, "open", urlopen)
     status, body, headers = graph._https("https://graph.microsoft.com/v1.0/me", "t")
     assert status == 429
     assert "slow down" in body
@@ -573,7 +576,7 @@ def test_an_unreachable_graph_is_a_refusal_carrying_the_reason(monkeypatch):
     def urlopen(request, timeout=None):
         raise graph.urllib.error.URLError("name or service not known")
 
-    monkeypatch.setattr(graph.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(graph._OPENER, "open", urlopen)
     with pytest.raises(graph.Refused) as refusal:
         graph._https("https://graph.microsoft.com/v1.0/me", "t")
     assert "name or service not known" in str(refusal.value)

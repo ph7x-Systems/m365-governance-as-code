@@ -147,6 +147,72 @@ def _no_test_signs_in_for_a_graph_token(monkeypatch):
     monkeypatch.setattr(graph_token, "_subprocess", refused)
 
 
+#: Names and addresses that never leave this machine.
+LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+@pytest.fixture(autouse=True)
+def _no_test_reaches_the_network(monkeypatch, request):
+    """Refuse every name lookup and every connection off this machine.
+
+    THE MODULE DOCSTRING SAID IT AND NOTHING HELD IT. The Graph reader moved to
+    an opener of its own, and three tests that replaced
+    `urllib.request.urlopen` then replaced nothing: each sent a GET to
+    `graph.microsoft.com`, with a token of `t`, and failed on the answer
+    instead of on the leak. A test has to replace the transport the code
+    actually uses, and this makes a test that did not fail where it happened.
+
+    Recorded as well as raised, because the code under test may catch the
+    refusal: a reader that turns every failure into `Unavailable` would make a
+    leaking test pass. Local sockets stay open, so IPC with this machine is not
+    mistaken for a network.
+    """
+    import socket
+
+    attempts: list[str] = []
+    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+    def refuse(what: str):
+        attempts.append(what)
+        raise AssertionError(
+            f"{request.node.nodeid} tried to reach the network ({what}). The "
+            "suite runs offline: replace the transport the code under test "
+            "actually uses."
+        )
+
+    def lookup(host, *rest, **named):
+        if host is None or str(host) in LOOPBACK:
+            return real_lookup(host, *rest, **named)
+        refuse(f"a lookup of {host}")
+
+    def off_machine(sock, address) -> bool:
+        if sock.family not in (socket.AF_INET, socket.AF_INET6):
+            return False
+        return str(address[0] if isinstance(address, tuple) else address) not in (
+            LOOPBACK
+        )
+
+    def connect(sock, address):
+        if off_machine(sock, address):
+            refuse(f"a connection to {address}")
+        return real_connect(sock, address)
+
+    def connect_ex(sock, address):
+        if off_machine(sock, address):
+            refuse(f"a connection to {address}")
+        return real_connect_ex(sock, address)
+
+    real_lookup = socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    yield
+    assert not attempts, (
+        f"{request.node.nodeid} tried to reach the network and the refusal was "
+        f"caught: {attempts}"
+    )
+
+
 @pytest.fixture(autouse=True)
 def _no_test_reaches_a_tenant(monkeypatch, request):
     """Refuse to start the shipped collector from inside the suite."""
