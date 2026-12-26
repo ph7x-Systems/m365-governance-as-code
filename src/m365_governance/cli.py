@@ -794,7 +794,7 @@ def _build_parser() -> argparse.ArgumentParser:
     diff.add_argument(
         "--fail-on-regression",
         action="store_true",
-        help="exit non-zero when any rule left `pass`",
+        help="exit 1 when any rule left `pass`, naming each on standard error",
     )
     reading = sub.add_parser(
         "migration-read",
@@ -3489,6 +3489,22 @@ def _cmd_diff(args) -> int:
             if change["before"] == "pass" and change["after"] != "pass"
         ]
         if left:
+            # SAY WHICH. A pipeline that stops on this exit is read from its
+            # log, where the report above may be JSON nobody opens, so each
+            # result that left `pass` is named on standard error and the report
+            # on standard output is exactly what it would have been.
+            for change in left:
+                after = change["after"] or f"no result ({change['kind']})"
+                print(
+                    f"regressed: {change['rule']} on "
+                    f"{identity.readable(change['resource'])}: "
+                    f"{change['before']} -> {after}",
+                    file=sys.stderr,
+                )
+            print(
+                f"--fail-on-regression: {len(left)} result(s) left `pass`",
+                file=sys.stderr,
+            )
             return 1
     return 0
 

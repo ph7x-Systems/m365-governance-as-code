@@ -100,6 +100,11 @@ paths was a refusal that exited as a result.
   a `manifest.json`, `schemas/` or `csharp/` is there that no bundle manifest
   accounts for, when it would overwrite a file that manifest does not list, or
   when the manifest names a path outside the two folders the command writes.
+- **`m365g diff --fail-on-regression` stopped a pipeline without saying why.**
+  It exited 1 when a result left `pass` and named none, so a pipeline log said
+  only that something regressed. Each result that left `pass` is now named on
+  standard error with its rule, its resource and both outcomes, and the report
+  on standard output is the same with the flag as without it.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

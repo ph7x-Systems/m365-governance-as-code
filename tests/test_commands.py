@@ -539,6 +539,34 @@ def test_a_regression_fails_a_pipeline(capsys, tmp_path):
     assert code == 2
 
 
+def test_a_regression_names_each_result_it_stops_on(capsys, tmp_path):
+    """Exit 1 said a rule left `pass` and not which one. A pipeline is read
+    from its log, so each result is named on standard error, and the report on
+    standard output is the same with the flag as without it."""
+    mitigated = assessment_of(
+        tmp_path / "named", "tenant-sharing-mitigated", "2026-07-01T09:00:00Z"
+    )
+    reopened = assessment_of(
+        tmp_path / "named",
+        "tenant-sharing-default-anyone-and-edit",
+        "2026-08-01T09:00:00Z",
+    )
+    argv = ("diff", str(mitigated), str(reopened), "--format", "json")
+
+    code, out, err = run(capsys, *argv, "--fail-on-regression")
+
+    assert code == 1
+    left = sorted(
+        change["rule"]
+        for change in json.loads(out)["diff"]["changes"]
+        if change["before"] == "pass" and change["after"] != "pass"
+    )
+    assert left
+    assert sorted(re.findall(r"^regressed: (\S+) on ", err, re.M)) == left
+    assert f"{len(left)} result(s) left `pass`" in err
+    assert run(capsys, *argv)[1] == out
+
+
 def test_the_markdown_says_what_it_does_not_say(capsys, tmp_path):
     before, after = sharing_pair(tmp_path)
     _, out, _ = run(capsys, "diff", str(before), str(after))

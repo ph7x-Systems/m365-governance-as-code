@@ -379,7 +379,8 @@ Evidence that moved:
 It reports the rule version alongside the outcome, because a result that moved
 because somebody edited the rule is not a result that moved because somebody
 removed an owner. `--fail-on-regression` exits non-zero when any rule left
-`pass`, including for `unknown`: losing the answer is a regression too.
+`pass`, including for `unknown`: losing the answer is a regression too. It names
+each result that left on standard error, and the report is unchanged.
 
 ---
 
