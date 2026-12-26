@@ -1635,6 +1635,29 @@ def test_a_mistake_under_a_grouped_read_is_reported_under_that_name(capsys):
     assert "usage: m365g spo site list [options]" in err
 
 
+def test_collector_test_says_it_is_a_contract_test_and_not_a_dry_run(capsys):
+    """It holds packaged fixtures to the contract; the dry run is elsewhere.
+
+    The help called it `a dry run`, which is `collect SLICE --dry-run`, a
+    different command that answers a different question.
+    """
+    from m365_governance.cli import _build_parser
+
+    parser = _build_parser()
+    (action,) = [
+        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+    ]
+    (nested,) = [
+        a
+        for a in action.choices["collector"]._actions
+        if isinstance(a, argparse._SubParsersAction)
+    ]
+    said = " ".join(c.help for c in nested._choices_actions if c.dest == "test")
+
+    assert "dry run" not in said
+    assert "fixtures" in said and "--dry-run" in said
+
+
 def test_a_mistake_under_a_grouped_command_is_still_reported_under_it(capsys):
     with pytest.raises(SystemExit) as exited:
         main(["governance", "diff", "a"])

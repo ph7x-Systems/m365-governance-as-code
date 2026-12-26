@@ -268,7 +268,10 @@ surface the same facts could be read from and what comparing the two found,
 and what each recorded run did not cover, under that run's date and the stage
 it reached, newest first. `m365g collector test NAME` is a contract test: it
 holds the collector's packaged fixtures to the evidence contract and names each
-with its origin, which is `synthetic`. Whether a directory has answered the
+with its origin from the fixture register: `synthetic`, or
+`sanitized-observation` for one taken from a tenant read and stripped of it.
+What a read would run is `m365g collect SLICE --dry-run`, a different command.
+Whether a directory has answered the
 collector is printed on a separate line, from the proof registry, and the test
 says it did not establish it. None of the three reaches a tenant.
 

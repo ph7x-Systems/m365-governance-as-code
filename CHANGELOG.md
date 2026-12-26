@@ -40,6 +40,12 @@ ships in a release of its own.
   to: `collector list`, `describe` and `test`, `connection list`, `use` and
   `remove`, and the list of reads `collect --help` prints. They do now, and a
   test walks every parser, nested ones included.
+- **`collector test` said it was a dry run.** It holds a collector's packaged
+  fixtures to the evidence contract; what a read would run is `collect SLICE
+  --dry-run`. Its help says so now. The CLI guide and the command's own account
+  said every fixture it names is `synthetic`, and eight in the register are
+  `sanitized-observation`, taken from a tenant read and stripped of it; both
+  say so.
 
 ### Changed
 

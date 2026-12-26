@@ -789,7 +789,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     collector_test = collector_sub.add_parser(
         "test",
-        help="what a collector would read, without reading it (a dry run)",
+        help=(
+            "hold one collector's packaged fixtures to the evidence contract. "
+            "Reaches no tenant; what a read would run is `collect SLICE --dry-run`"
+        ),
     )
     collector_test.add_argument("name", help="a collector name, from `list`")
 
@@ -2774,10 +2777,10 @@ def _collector_contract_test(chosen: dict) -> int:
     A CONTRACT TEST, AND IT SAYS SO IN EVERY LINE THAT COULD BE MISREAD. It
     validates the fixtures this collector is shaped like against the contract
     each declares, and renders the view an operator would see. Every fixture
-    it uses is named with its origin from the fixture register, which is
-    `synthetic` for all of them: nothing here came from a tenant, nothing here
-    reaches one, and a pass is a statement about the shape of this collector's
-    evidence and never about a directory.
+    it uses is named with its origin from the fixture register: most are
+    `synthetic`, and a `sanitized-observation` was taken from a tenant read and
+    stripped of it. Nothing here reaches a tenant, and a pass is a statement
+    about the shape of this collector's evidence and never about a directory.
 
     WHETHER THE COLLECTOR HAS READ A DIRECTORY is a separate line, taken from
     the proof registry and printed apart, so that the two are never one
