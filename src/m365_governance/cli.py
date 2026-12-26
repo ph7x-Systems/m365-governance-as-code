@@ -2298,10 +2298,8 @@ def _exit_for(
 #:
 #: THE PERMISSIONS ARE NAMED, BECAUSE THE DEFAULT IS NOT READ-ONLY. Without
 #: them PnP asks for AllSites.FullControl, Group.ReadWrite.All,
-#: User.ReadWrite.All and TermStore.ReadWrite.All. The collectors call only
-#: PnP `Get-` cmdlets: SharePoint's own permission and tenant reads need
-#: AllSites.FullControl (AllSites.Read fails them, docs/COLLECTOR-LIVE-MATRIX.md),
-#: and Microsoft Graph is needed only to sign in.
+#: User.ReadWrite.All and TermStore.ReadWrite.All. Which ones are named, and
+#: why, is said once, beside `setting_up.SHAREPOINT_PERMISSIONS`.
 REGISTRATION = setting_up.registration_command("<your-tenant>.onmicrosoft.com")
 
 

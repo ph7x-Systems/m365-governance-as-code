@@ -120,6 +120,13 @@ This one changes no exit code.
 
 ### Fixed
 
+- **The README linked three pages by a relative path**, which resolves on
+  GitHub and not on PyPI, where the README is the project page: the page of
+  1.0.0b10 carries all three. They are absolute now, and a test refuses a
+  relative link or image. The page also said SharePoint answers its
+  permission reads only under `AllSites.FullControl`, which no record holds:
+  it says that SharePoint's admin reads are documented only under it, and
+  that a sign-in holding `AllSites.Read` was refused the list of sites.
 - **The CLI guide named five of the six Microsoft Graph collections** where it
   says how they sign in: `service-principals` arrived after the sentence was
   written. It names all six now, says that `collect` may sign a person in for

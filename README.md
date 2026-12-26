@@ -203,9 +203,11 @@ every run.
   opens; you sign in and consent. It asks for SharePoint `AllSites.FullControl`
   and Microsoft Graph `User.Read` and nothing else, where PnP's default would
   also ask for Group.ReadWrite.All, User.ReadWrite.All and
-  TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets;
-  SharePoint answers its permission and tenant-setting reads only under
-  AllSites.FullControl ([COLLECTOR-LIVE-MATRIX](docs/COLLECTOR-LIVE-MATRIX.md)).
+  TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets.
+  SharePoint's admin reads, the tenant's settings and its sites, are documented
+  only under AllSites.FullControl, and a sign-in holding AllSites.Read was
+  refused the list of sites
+  ([COLLECTOR-LIVE-MATRIX](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/COLLECTOR-LIVE-MATRIX.md)).
 - **It already exists:** give `setup` its id.
 - **You are not an administrator:** `setup` writes
   `m365-governance-admin-request.txt`, which says what an administrator runs and
@@ -230,7 +232,7 @@ to a plain file. `m365g status` says which connection is active without
 reaching the tenant, `m365g connection list` shows every stored one, and
 `m365g logout` removes the stored sign-in. Without `login` every command signs
 in for itself and leaves nothing behind. The reads outside SharePoint do not use a
-session; [docs/CLI.md](docs/CLI.md) names them and says why.
+session; [docs/CLI.md](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/CLI.md) names them and says why.
 
 **A read answers in the terminal, and the evidence is a separate thing.**
 `m365g spo site list` prints what was read; `--output json|csv|md` chooses the
@@ -346,7 +348,7 @@ By group. The earlier name of each is in the second column and still works:
 | `migration read` · `migration verify` | `migration-read` · `migration-verify` | What a move actually moved, from a read before it and one after |
 
 `--output text|json|csv|md` chooses how a result is shown wherever a command
-has those forms; [docs/CLI.md](docs/CLI.md) holds the full table of names, the
+has those forms; [docs/CLI.md](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/CLI.md) holds the full table of names, the
 session rules and the precedence of the earlier spellings.
 
 ### When something does not work
