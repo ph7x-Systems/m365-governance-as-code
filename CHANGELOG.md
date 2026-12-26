@@ -246,6 +246,18 @@ paths was a refusal that exited as a result.
   `Not collected` section, in Markdown and in HTML, that gives each area once
   with its state and reason and names the resources whose evidence records
   it, told apart by identity, up to five and counted beyond that.
+- **A setting Graph did not name passed the rule over it.** Microsoft Graph
+  answers `unknownFutureValue` for a member added to an evolvable enumeration
+  after the ones a request asks for. The collectors copied it as an observed
+  value, and `ENTRA-AUTH-001` and `ENTRA-METHOD-003` compare their setting
+  with the one member they fail on, so a value equal to no member passed: a
+  tenant whose guest invitations or migration state nobody read was reported
+  as fine. A property that answers with the sentinel, alone, in a collection
+  or in a flags string, is now recorded as read in part, with what arrived
+  kept in `raw`, and the rule over it answers `unknown`. Later members are
+  still not asked for with `Prefer: include-unknown-enum-members`: no rule
+  here was written against one, so receiving its name would only move the
+  same pass to it.
 
 ## 1.0.0b10 — 2026-11-12
 

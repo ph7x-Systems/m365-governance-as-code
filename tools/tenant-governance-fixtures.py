@@ -239,7 +239,7 @@ class Case:
 
 
 #: Each entry exists to put at least one rule on a side of its condition it is
-#: not otherwise on.
+#: not otherwise on, or on a side by a route no other entry takes.
 CASES = {
     "entra-authorization-policy-open-defaults": Case(
         POLICY_DOCUMENT,
@@ -379,6 +379,23 @@ CASES = {
             policyMigrationState=ABSENT, authenticationMethodConfigurations=[]
         ),
         METHODS_OBSERVED_AT,
+    ),
+    # A MEMBER THIS READ DID NOT ASK FOR. Graph answers `unknownFutureValue` for
+    # a member added to an evolvable enumeration after the ones a request asks
+    # for. The setting holds a member nobody read, and the rule over it answers
+    # `unknown`, where it once passed because the value equalled no member it
+    # knew.
+    "entra-authentication-methods-future-migration-state": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(policyMigrationState="unknownFutureValue"),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authorization-policy-future-invitations": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(allowInvitesFrom="unknownFutureValue"),
     ),
     # REFUSED, AND FILED UNDER THE RESOURCE THE READ WOULD HAVE DESCRIBED. Each
     # surface here is a singleton of the tenant, so its identity is known before

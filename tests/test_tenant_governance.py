@@ -19,19 +19,21 @@ import json
 
 import pytest
 
-from m365_governance import tenant_governance
+from m365_governance import registry, tenant_governance
 from m365_governance.engine import evaluate
 from m365_governance.graph import GraphReader
 from m365_governance.identity import key
 from m365_governance.loader import load_rules
 from m365_governance.resources import packaged
 from m365_governance.results import Outcome
+from m365_governance.validator import validate_evidence_document
 
 TENANT = "https://contoso-admin.sharepoint.com"
 HOST = "contoso.sharepoint.com"
 AT = "2026-12-26T09:00:00Z"
 
 RULES = [loaded.data for loaded in load_rules(packaged("rules"))]
+SCHEMAS = registry.SchemaRegistry.load(packaged("schemas"))
 
 #: The body Graph documents for an identity that lacks the permission.
 DENIED = json.dumps(
@@ -61,8 +63,17 @@ def _token() -> str:
     return f"header.{payload}.signature"
 
 
-def _transport(refuses: str | None = None):
-    """Each surface answered once, in its documented shape, unless refused."""
+def _transport(
+    refuses: str | None = None,
+    *,
+    policy: dict | None = None,
+    methods: dict | None = None,
+):
+    """Each surface answered once, in its documented shape, unless refused.
+
+    `policy` and `methods` add properties to the authorization policy and the
+    authentication methods policy the stand-in answers with.
+    """
 
     def transport(url, _token):
         if refuses and refuses in url:
@@ -74,12 +85,14 @@ def _transport(refuses: str | None = None):
             principal = {"id": "user-1", "onPremisesSyncEnabled": None}
             return (200, json.dumps(principal), {})
         if "authorizationPolicy" in url:
-            return (200, json.dumps({"id": "authorizationPolicy"}), {})
+            body = {"id": "authorizationPolicy", **(policy or {})}
+            return (200, json.dumps(body), {})
         if "authenticationMethodsPolicy" in url:
             body = {
                 "id": "authenticationMethodsPolicy",
                 "policyMigrationState": "migrationComplete",
                 "authenticationMethodConfigurations": [],
+                **(methods or {}),
             }
             return (200, json.dumps(body), {})
         raise AssertionError(f"the collector asked for something unplanned: {url}")
@@ -87,8 +100,10 @@ def _transport(refuses: str | None = None):
     return transport
 
 
-def _collect(refuses: str | None = None) -> list[dict]:
-    reader = GraphReader(_token(), transport=_transport(refuses), sleep=lambda _: None)
+def _collect(refuses: str | None = None, **answers) -> list[dict]:
+    reader = GraphReader(
+        _token(), transport=_transport(refuses, **answers), sleep=lambda _: None
+    )
     return tenant_governance.collect(reader, TENANT, AT).documents
 
 
@@ -247,3 +262,61 @@ def test_the_rules_that_count_assignments_still_decide_when_principals_are_refus
 
     assert _outcome("ENTRA-ROLE-001", summary) is Outcome.PASS
     assert _outcome("ENTRA-ROLE-002", summary) is Outcome.PASS
+
+
+# ---------------------------------------------------------------------------
+# a member this read did not ask for
+# ---------------------------------------------------------------------------
+
+#: (property, the policy it is on, family, fact, the rule over it, resource type,
+#: the member that rule fails on)
+FUTURE = [
+    (
+        "allowInvitesFrom",
+        "policy",
+        "authorization_policy",
+        "guest_invitations_from",
+        "ENTRA-AUTH-001",
+        "authorization-policy",
+        "everyone",
+    ),
+    (
+        "policyMigrationState",
+        "methods",
+        "authentication_methods_policy",
+        "policy_migration_state",
+        "ENTRA-METHOD-003",
+        "authentication-methods-policy",
+        "preMigration",
+    ),
+]
+
+
+@pytest.mark.parametrize("prop,on,family,fact,rule_id,resource_type,failing", FUTURE)
+def test_a_member_this_read_did_not_ask_for_is_not_a_value(
+    prop, on, family, fact, rule_id, resource_type, failing
+):
+    """`unknownFutureValue` is what Graph answers for a member added to an
+    evolvable enumeration after the ones a request asks for. Both rules compared
+    it with the one member they fail on, found it was not that one, and passed
+    a tenant whose setting nobody read."""
+    (document,) = _of(_collect(**{on: {prop: "unknownFutureValue"}}), resource_type)
+
+    recorded = document["facts"][family][fact]
+    assert recorded["state"] == "partial"
+    assert "value" not in recorded
+    assert recorded["raw"] == {"field": prop, "value": "unknownFutureValue"}
+    assert validate_evidence_document(document, SCHEMAS) == []
+    assert _outcome(rule_id, document) is Outcome.UNKNOWN
+
+
+@pytest.mark.parametrize("prop,on,family,fact,rule_id,resource_type,failing", FUTURE)
+def test_the_member_each_rule_is_written_against_still_decides_it(
+    prop, on, family, fact, rule_id, resource_type, failing
+):
+    """The same read, answering the member the rule fails on, so the `unknown`
+    above comes from the sentinel and not from the stand-in."""
+    (document,) = _of(_collect(**{on: {prop: failing}}), resource_type)
+
+    assert document["facts"][family][fact]["state"] == "observed"
+    assert _outcome(rule_id, document) is Outcome.FAIL

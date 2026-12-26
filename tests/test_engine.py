@@ -1174,6 +1174,7 @@ def test_every_administrator_synced_from_on_premises_shares_one_dependency(
     [
         ("entra-authorization-policy-open-defaults", Outcome.FAIL),
         ("entra-authorization-policy-restrained", Outcome.PASS),
+        ("entra-authorization-policy-future-invitations", Outcome.UNKNOWN),
     ],
 )
 def test_everyone_includes_the_guests_who_were_already_invited(fixture, outcome):
@@ -1181,6 +1182,9 @@ def test_everyone_includes_the_guests_who_were_already_invited(fixture, outcome)
     finding: `everyone` means "Allow everyone in the organization, including
     guests, to invite guests". It is also the default outside US Government, so
     this is a setting nobody chose rather than one somebody chose badly.
+
+    `future-invitations` is a member this read did not ask for: Graph names it
+    `unknownFutureValue`, which is not `everyone` and is not anything else.
     """
     from conftest import rule
 
@@ -1384,6 +1388,7 @@ def test_voice_is_the_other_half_and_answers_separately(fixture, outcome):
         ("entra-authentication-methods-migration-in-progress", Outcome.PASS),
         ("entra-authentication-methods-telephony-off", Outcome.PASS),
         ("entra-authentication-methods-migration-state-absent", Outcome.UNKNOWN),
+        ("entra-authentication-methods-future-migration-state", Outcome.UNKNOWN),
         ("entra-authentication-methods-refused", Outcome.UNKNOWN),
     ],
 )
@@ -1403,6 +1408,10 @@ def test_which_policy_governs_is_a_prior_question_to_what_it_says(fixture, outco
     authentication methods policy to sign-in and password reset while the
     legacy settings are still respected, which is what makes the change safe to
     stage -- so it is a tenant that has started, not one that has not.
+
+    `future-migration-state` is a state added after the ones this read asks
+    for, which Graph names `unknownFutureValue`. It is not `preMigration`, and
+    that settles nothing: it once passed here for exactly that reason.
     """
     from conftest import rule
 
