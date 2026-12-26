@@ -192,9 +192,11 @@ guarding fail anyway.
 
 ### Parsing and an AST walk do not prove execution
 
-The collector check parses `Get-SpoEvidence.ps1` and walks the syntax tree
-looking for mutating verbs. It establishes exactly two things: the file is
-analysable, and no command in it begins with a verb on the list.
+The collector check parses every collector file and walks the syntax tree
+looking for mutating verbs. It establishes exactly three things: the file is
+analysable, no command in it begins with a verb on the list in
+`tools/read-only-surface.json` unless the tree defines that command or the list
+names it as a local one, and every REST call in it names `-Method GET`.
 
 It runs nothing. A function can parse cleanly, satisfy the walk, and throw on
 its first line against a tenant. That is not hypothetical: the first version
@@ -202,11 +204,13 @@ of `Get-ClassificationFacts` passed both and failed immediately, because
 `(if ... {} else {})` is a statement in PowerShell and not an expression, and
 PowerShell only discovers that when it tries to invoke `if` as a command.
 
-Nor does the verb list prove read-only in general. It catches `Set-`, `New-`,
-`Remove-`, `Add-`, `Update-`, `Grant-` and `Revoke-` against PnP, Graph and
-SPO. It would not catch a write reached through a variable, through
-`Invoke-Expression`, or through a REST call. It is a floor under review, not a
-substitute for it.
+Nor does the verb list prove read-only in general. It catches forty verbs,
+from `Set-` and `New-` to `Grant-`, `Revoke-` and `Send-`, on every surface:
+PnP, Graph, SharePoint, Exchange and Teams alike. It would not catch a write
+reached through a variable, through `Invoke-Expression`, through a method call
+on a client object such as `$web.Update()`, or through a command whose verb
+does not say that it writes. It is a floor under review, not a substitute for
+it.
 
 **The gate is worth having and it is not evidence of correctness.** Only a run
 against a tenant is, and every slice in this repository was closed with one.

@@ -115,7 +115,9 @@ truncated response as a complete one. Those two are how this model fails in
 practice, and neither looks like a decision when it is written: one is a
 `catch` that returns `@()`, the other is a loop that stops at the first page.
 
-Read-only, always. CI parses the PowerShell and fails on any mutating verb.
+Read-only, always. CI parses the PowerShell and fails on any verb in
+`tools/read-only-surface.json`, and on any REST call that does not name
+`-Method GET`.
 
 ---
 

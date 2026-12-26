@@ -143,11 +143,16 @@ done
 echo "  ✓ $FIXTURES fixtures evaluated"
 
 # ── 8. the collector holds no write path ─────────────────────────────────────
-# What this proves is narrower than its name. It establishes that the file is
-# analysable and that no command in it begins with a mutating verb. It runs
-# nothing: a function can parse cleanly, pass this walk, and throw on its first
-# line against a tenant. It would also miss a write reached through a variable
-# or a REST call. A floor under review, not a substitute for it.
+# What this proves is narrower than its name. It establishes that every file
+# is analysable, that no command in it has a verb tools/read-only-surface.json
+# names as mutating, on any surface, unless the collectors define it or the
+# file names it as acting only on this machine, and that every REST call names
+# -Method GET. tests/test_collector.py checks the same list by another method.
+# The two kept lists of their own, of 7 and 15 verbs, and both matched only the
+# PnP, Graph and SPO nouns, so neither would have seen Set-Mailbox in the
+# Exchange collector. It runs nothing: a function can parse cleanly, pass this
+# walk, and throw on its first line against a tenant, and a write reached
+# through a variable is not seen. A floor under review, not a substitute for it.
 if [[ $INSTALL_GATES -eq 1 ]]; then
   # Every file, not one path. Naming a single script was true while there was
   # a single script, and would have gone on passing — proving nothing about
@@ -155,28 +160,57 @@ if [[ $INSTALL_GATES -eq 1 ]]; then
   step "Collector is read-only"
   pwsh -NoProfile -Command '
     $root = "src/m365_governance/data/collectors"
+    $floor = Get-Content -Raw "tools/read-only-surface.json" | ConvertFrom-Json
+    $local = @($floor.local_commands.PSObject.Properties.Name)
     $files = Get-ChildItem -Path $root -Recurse -Include *.ps1, *.psm1
     if (-not $files) { Write-Error "no PowerShell found under $root"; exit 1 }
+    $trees = @{}
+    $defined = @{}
     foreach ($file in $files) {
         $errs = $null
-        [void][System.Management.Automation.Language.Parser]::ParseFile(
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
             $file.FullName, [ref]$null, [ref]$errs)
         if ($errs) {
             $errs | ForEach-Object { Write-Error "$($file.Name): $($_.Message)" }
             exit 1
         }
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-            $file.FullName, [ref]$null, [ref]$null)
-        $names = $ast.FindAll({ param($n)
-            $n -is [System.Management.Automation.Language.CommandAst] }, $true) |
-                 ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
-        $writes = $names | Where-Object {
-            $_ -match "^(Set|New|Remove|Add|Update|Grant|Revoke)-(PnP|Mg|SPO)" }
+        $trees[$file.FullName] = $ast
+        $ast.FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) |
+                ForEach-Object { $defined[$_.Name] = $true }
+    }
+    foreach ($file in $files) {
+        $commands = @($trees[$file.FullName].FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.CommandAst] }, $true))
+        $writes = $commands | ForEach-Object { $_.GetCommandName() } | Where-Object {
+            $_ -and (($_ -split "-", 2)[0] -in $floor.mutating_verbs) -and
+            -not $defined[$_] -and ($_ -notin $local) } | Sort-Object -Unique
         if ($writes) {
             Write-Error "write path in $($file.Name): $writes"; exit 1
         }
+        foreach ($call in @($commands | Where-Object { $_.GetCommandName() -in $floor.rest_commands })) {
+            $elements = @($call.CommandElements)
+            $method = $null
+            for ($k = 1; $k -lt $elements.Count; $k++) {
+                $e = $elements[$k]
+                if ($e -is [System.Management.Automation.Language.CommandParameterAst] -and
+                    $e.ParameterName -eq "Method") {
+                    $arg = if ($e.Argument) { $e.Argument }
+                           elseif ($k + 1 -lt $elements.Count) { $elements[$k + 1] }
+                           else { $null }
+                    if ($arg -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $method = $arg.Value
+                    }
+                }
+            }
+            if ($method -ne "GET") {
+                Write-Error "a REST call in $($file.Name) does not name -Method GET: $($call.Extent.Text)"
+                exit 1
+            }
+        }
     }
-    Write-Host "  ✓ $($files.Count) files, no write path"'
+    Write-Host "  ✓ $($files.Count) files, no write path, every REST call a GET"'
+
 
   # The coverage matrix is derived, never maintained. This is what stops it
   # rotting: a rule, collector, fixture or article added without regenerating

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import DATA
+from conftest import DATA, ROOT
 
 COLLECTORS = DATA / "collectors"
 COLLECTOR = COLLECTORS / "powershell" / "sharepoint" / "Get-SpoEvidence.ps1"
@@ -29,13 +29,26 @@ COLLECTOR = COLLECTORS / "powershell" / "sharepoint" / "Get-SpoEvidence.ps1"
 #: on every machine.
 POWERSHELL = sorted(p for p in COLLECTORS.rglob("*") if p.suffix in {".ps1", ".psm1"})
 
-#: Verb-Noun forms that change something. Matched on the PnP and Graph command
-#: surfaces, where a mutation is always one of these verbs.
-MUTATING = re.compile(
-    r"\b(Set|New|Remove|Add|Update|Grant|Revoke|Reset|Restore|Move|Rename|"
-    r"Disable|Enable|Submit|Publish)-(PnP|Mg|SPO)\w+",
-    re.IGNORECASE,
+#: The read-only floor, written once (tools/read-only-surface.json): the verbs
+#: that change something, the commands with such a verb that act only on this
+#: machine, and the commands whose method decides whether they write. The
+#: release gate walks each file's syntax tree against the same file.
+READ_ONLY = json.loads(
+    (ROOT / "tools" / "read-only-surface.json").read_text(encoding="utf-8")
 )
+#: Any noun. Matched on the PnP and Graph prefixes alone, the pattern would not
+#: have seen `Set-Mailbox` in the Exchange collector, or any command of a
+#: surface added later.
+MUTATING = re.compile(r"\b(" + "|".join(READ_ONLY["mutating_verbs"]) + r")-([A-Z]\w*)")
+#: Every function the collectors define. Each is checked here in turn, so
+#: calling one is not a way round this floor.
+DEFINED = {
+    name
+    for path in POWERSHELL
+    for name in re.findall(
+        r"^function\s+([A-Za-z]+-\w+)", path.read_text(encoding="utf-8"), re.M
+    )
+}
 
 #: Fields that presume a rule. A collector that returns any of these has moved
 #: the judgement out of a reviewable diff and into code.
@@ -77,8 +90,48 @@ def test_every_powershell_file_is_checked():
 
 @pytest.mark.parametrize("path", POWERSHELL, ids=lambda p: p.name)
 def test_no_powershell_file_has_a_write_path(path):
-    found = MUTATING.findall(path.read_text(encoding="utf-8"))
+    found = sorted(
+        {
+            f"{verb}-{noun}"
+            for verb, noun in MUTATING.findall(path.read_text(encoding="utf-8"))
+        }
+        - DEFINED
+        - set(READ_ONLY["local_commands"])
+    )
     assert not found, f"mutating cmdlet in a read-only collector: {found}"
+
+
+@pytest.mark.parametrize("path", POWERSHELL, ids=lambda p: p.name)
+def test_every_rest_call_names_get(path):
+    """A REST call writes or reads by its method, so no verb list sees a write
+    made through one. Every call of these commands names `-Method GET`."""
+    # One command per logical line: a backtick at the end continues it.
+    text = re.sub(r"`\r?\n\s*", " ", path.read_text(encoding="utf-8"))
+    wrong = [
+        line.strip()
+        for line in text.splitlines()
+        if not line.lstrip().startswith("#")
+        for command in READ_ONLY["rest_commands"]
+        if re.search(rf"\b{command}\b", line)
+        and not re.search(rf"\b{command}\b.*-Method\s+GET\b", line)
+    ]
+    assert not wrong, f"a REST call that does not name -Method GET: {wrong}"
+
+
+def test_the_read_only_floor_is_one_list_with_a_reason_for_each_exception():
+    """The release gate and this file read one list. Each local command says
+    what it acts on, and none of them is a command of a Microsoft 365 surface."""
+    gate = (ROOT / "tools" / "release-check.sh").read_text(encoding="utf-8")
+    assert "tools/read-only-surface.json" in gate, (
+        "the release gate keeps a verb list of its own"
+    )
+    assert not re.search(r"\(Set\|New\|Remove", gate), (
+        "the release gate still spells its own verb list"
+    )
+    for command, reason in READ_ONLY["local_commands"].items():
+        assert reason.strip(), f"{command} is allowed with no reason"
+        assert "this machine" in reason or "session" in reason, (command, reason)
+        assert not re.search(r"-(PnP|Mg|SPO|Cs|Exo)", command), command
 
 
 @pytest.mark.parametrize("path", POWERSHELL, ids=lambda p: p.name)

@@ -16,6 +16,16 @@ ships in a release of its own.
 
 ### Fixed
 
+- **The read-only floor was two lists, and the gate held the shorter one.** The
+  release gate refused seven verbs, and the test fifteen, and both only on
+  PnP, Graph and SPO commands. An Exchange or Teams collector could therefore
+  have called `Set-Mailbox` or `Grant-CsTeamsMeetingPolicy` and passed both.
+  Nothing checked the method of a REST call either. Both now read one list,
+  `tools/read-only-surface.json`: forty verbs, refused on every surface. The
+  four local commands the collectors use (`New-Item`, `Remove-Item`,
+  `Set-Content`, `Set-StrictMode`) are named in it with what each touches on
+  this machine, and every REST call must name `-Method GET`. No collector
+  changed: all 20 files already passed the stricter floor.
 - **A refused tenant read was recorded as a read the run never made.** The
   customization mode caught a failed `Get-PnPTenantSite`, dropped its error
   and declared the facet completed. `custom_script_denied` then said the run

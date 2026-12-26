@@ -153,8 +153,8 @@ the directory:
 | Gate | What it establishes |
 |---|---|
 | `Parser::ParseFile` on every file | It is analysable PowerShell, not text that happens to be in a `.ps1` |
-| AST command-name walk over the tree | No command in any file begins with a mutating verb on the PnP, Graph or SPO surface |
-| Regex over every file | The same claim by a second, independent method |
+| AST command-name walk over the tree | No command in any file begins with a verb on the list in `tools/read-only-surface.json`, on any surface, unless the tree defines it or the list names it as a local command with what it touches on this machine; every REST call names `-Method GET` |
+| Regex over every file | The same claims by a second, independent method, read from the same list |
 | Module import test | Every `.psm1` loads standalone and exports exactly what it declares |
 | Approved-verb test | Every exported function's verb is in `Get-Verb` |
 | Every entry-point call resolves | No function is called that no module defines — the failure mode a refactor produces |

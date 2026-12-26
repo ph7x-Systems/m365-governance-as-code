@@ -1,0 +1,24 @@
+{
+  "about": "The read-only floor under every collector, written once. No collector may call a command whose verb is listed in mutating_verbs, on any surface, unless the collectors define that function themselves (it is then checked here in turn) or local_commands names it with what it acts on, which is only the machine that runs the collection. Every call of a command in rest_commands names -Method GET, because the method and not the verb decides whether it writes. tests/test_collector.py checks this with a regex over the text of every file, and tools/release-check.sh with a walk of each file's syntax tree: two methods, one list. They used two lists, of 15 and 7 verbs, and both matched only the PnP, Graph and SPO nouns, so neither would have seen Set-Mailbox in the Exchange collector. Neither check runs anything, and neither sees a write reached through a variable: this is a floor under review, not a substitute for it.",
+  "mutating_verbs": [
+    "Add", "Approve", "Block", "Clear", "Copy", "Deny", "Disable", "Edit",
+    "Enable", "Grant", "Install", "Lock", "Merge", "Move", "New", "Protect",
+    "Publish", "Register", "Remove", "Rename", "Repair", "Reset", "Restart",
+    "Restore", "Resume", "Revoke", "Send", "Set", "Start", "Stop", "Submit",
+    "Suspend", "Sync", "Unblock", "Uninstall", "Unlock", "Unprotect",
+    "Unpublish", "Unregister", "Update"
+  ],
+  "local_commands": {
+    "New-Item": "creates the evidence directory on this machine",
+    "Remove-Item": "deletes the usage report the licensing collector downloaded to this machine",
+    "Set-Content": "writes an evidence document on this machine",
+    "Set-StrictMode": "the session's own error handling"
+  },
+  "rest_commands": [
+    "Invoke-MgGraphRequest",
+    "Invoke-PnPGraphMethod",
+    "Invoke-PnPSPRestMethod",
+    "Invoke-RestMethod",
+    "Invoke-WebRequest"
+  ]
+}
