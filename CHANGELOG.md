@@ -10,9 +10,20 @@ Rules carry their own versions, independently of this file. See
 
 ## Unreleased
 
-Work merged after `1.0.0b10` is recorded here and is not published, not
+Work merged after `1.0.0b11` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
+
+## 1.0.0b11 — 2026-12-26
+
+A review of the failures an organisation has accepted, what each kind of
+sign-in needs for every collection, and the defects found by running the
+command line against its own fixtures, contracts and records. Four paths
+refuse with exit 2 where they exited as a result, and `--fail-on unresolved`
+exits 1 for what was asked for and not read. No collection was run against a
+tenant for this release and the proof registry gained no record:
+where a record said more about a sign-in than its run kept, it says less now,
+and every read named as proved was read on the dates its record gives.
 
 ### Added
 
