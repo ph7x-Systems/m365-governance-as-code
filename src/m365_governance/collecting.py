@@ -848,6 +848,10 @@ SLICES = {
             needs_site=False,
             needs_tenant=True,
             profile="default",
+            # ITS OWN DOMAIN, NOT THE DEFAULT ONE. Left to the default, this
+            # surface was filed under SharePoint and the Brand Center domain
+            # said this engine had no acquisition surface there at all.
+            domain="brand-center",
             produces_findings=False,
             # THE THIRD RECORDED EXCEPTION, and the narrowest of them. Microsoft
             # publishes no conclusion about whether an organisation should

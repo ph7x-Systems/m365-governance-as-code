@@ -125,8 +125,15 @@ DOMAINS: tuple[Domain, ...] = (
             "and images, and how far does what it publishes actually reach"
         ),
         acquisition=(
-            "the organisation asset libraries and the site that owns them; the "
-            "distribution boundary has no read established"
+            "the organisation asset libraries and the site that owns them, and "
+            "the Office 365 CDN origins and policies their assets are published "
+            "through"
+        ),
+        authority=(
+            "Microsoft publishes no conclusion about whether an organisation "
+            "should publish its brand assets anonymously, and a logo on a public "
+            "CDN is the intended design, so the libraries and the boundary they "
+            "are published across are collected and no rule decides from them"
         ),
     ),
     Domain(

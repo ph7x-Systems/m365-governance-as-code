@@ -121,6 +121,16 @@ paths was a refusal that exited as a result.
   one site in five that disagreed in the dangerous direction. Both are printed
   now, in the capability map's words, and the JSON adds them as `runs` and
   `validation` beside the fields it had.
+- **The Brand Center domain said this engine could not read it.** Its
+  collector took the default domain, SharePoint, so `m365g capabilities
+  --domains` and the capability manifest listed Brand Center and organisation
+  assets as `not-started`, with no acquisition surface, beside a collector that
+  had read a directory. The collector is filed under its own domain now, and
+  `collector list` groups it there. The domain says what it withholds and why,
+  in the words of the exception the collector already recorded, and its
+  description of what acquisition needs no longer says the publishing boundary
+  has no read: the collector reads the CDN origins and policies its assets are
+  published through.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
