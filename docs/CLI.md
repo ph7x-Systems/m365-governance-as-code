@@ -256,8 +256,10 @@ cannot be read.
 
 `m365g collector list` shows every collector with the command that runs it
 and whether it has read a directory. `m365g collector describe NAME` adds what
-it reads, the permissions recorded for it, the rules it feeds and what its
-proof did not cover. `m365g collector test NAME` is a contract test: it
+it reads, the permissions recorded for it, the rules it feeds, the second
+surface the same facts could be read from and what comparing the two found,
+and what each recorded run did not cover, under that run's date and the stage
+it reached, newest first. `m365g collector test NAME` is a contract test: it
 holds the collector's packaged fixtures to the evidence contract and names each
 with its origin, which is `synthetic`. Whether a directory has answered the
 collector is printed on a separate line, from the proof registry, and the test

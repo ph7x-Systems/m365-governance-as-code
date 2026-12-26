@@ -2598,9 +2598,44 @@ def _collectors(rules: Path | None = None) -> list[dict]:
                     for record in live_proof.records(name)
                     for limit in record.get("limitations", [])
                 ],
+                # EACH RUN'S LIMITS UNDER THAT RUN. The list above merges every
+                # record, so a limit an early run wrote, which a later run
+                # discharged, read as a limit of the proof that stands. It stays
+                # as it was for a reader of this JSON; the text reads these.
+                "runs": [
+                    {
+                        "observed_at": record.get("observed_at", ""),
+                        "reached": _reached(record.get("stages") or {}),
+                        "limitations": list(record.get("limitations", [])),
+                    }
+                    for record in sorted(
+                        live_proof.records(name),
+                        key=lambda r: str(r.get("observed_at", "")),
+                        reverse=True,
+                    )
+                ],
+                "validation": dict(collector.get("validation") or {}),
             }
         )
     return sorted(out, key=lambda c: (str(c["service"]), c["name"]))
+
+
+def _reached(stages: dict) -> str:
+    """How far one recorded run got, in the proof registry's own words.
+
+    The last stage proven before the first one that was not, walking through a
+    stage that does not exist for the capability rather than stopping at it."""
+    reach = None
+    for stage in live_proof.STAGES:
+        state = stages.get(stage, "not-attempted")
+        if state == "proven":
+            reach = stage
+        elif state != "not-applicable":
+            break
+    if reach:
+        return f"proven through {reach}"
+    first = live_proof.STAGES[0]
+    return f"{first} {stages.get(first, 'not-attempted')}"
 
 
 def _acquisition_lines(
@@ -2739,9 +2774,28 @@ def _cmd_collector(args) -> int:
             ],
         ),
     ]
-    if chosen["limitations"]:
-        lines += ["", "  What its proof did not cover:"]
-        lines += [f"    - {limit}" for limit in dict.fromkeys(chosen["limitations"])]
+    # THE SECOND SURFACE, in the capability map's words, so the two never say
+    # it differently: what the same facts could be read from, whether they
+    # were compared, and what a comparison found.
+    validation = chosen["validation"]
+    lines += [
+        "",
+        f"  Second surface: {validation.get('second_surface') or 'none named'} "
+        f"({validation.get('second_surface_state') or 'not-yet-established'}).",
+    ]
+    for label, key in (
+        ("Where the two disagreed", "divergence"),
+        ("Representation checked", "representation_checked"),
+        ("Known limitation", "limitation"),
+    ):
+        if validation.get(key):
+            lines.append(f"  {label}: {validation[key]}.")
+    if chosen["runs"]:
+        lines += ["", "  What each run did not cover, newest first:"]
+        for run in chosen["runs"]:
+            heading = f"    {run['observed_at'] or 'undated'}, {run['reached']}"
+            lines.append(heading if run["limitations"] else f"{heading}: none named")
+            lines += [f"      - {limit}" for limit in dict.fromkeys(run["limitations"])]
     elif not chosen["tenant_verified"]:
         lines += ["", "  No directory has answered this read."]
     print("\n".join(lines))

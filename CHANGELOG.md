@@ -110,6 +110,17 @@ paths was a refusal that exited as a result.
   workload, type and `native_id` rather than `id`. It prints the `native_id`
   and the workload now, and an archived 1.x or 2.x document is still named by
   its `id`.
+- **`m365g collector describe` printed every run's limits as the proof's.**
+  It merged the limits of every recorded run under one heading, so a limit an
+  early run wrote, which a later run discharged, read as a limit of the proof
+  that stands: Conditional Access said its path was still unproved beside the
+  run that proved it. Each run's limits are printed under that run's date and
+  the stage it reached, newest first. It also printed no collector's second
+  surface, although every one records it: what the same facts could be read
+  from, whether the two were compared, and what a comparison found, such as the
+  one site in five that disagreed in the dangerous direction. Both are printed
+  now, in the capability map's words, and the JSON adds them as `runs` and
+  `validation` beside the fields it had.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
