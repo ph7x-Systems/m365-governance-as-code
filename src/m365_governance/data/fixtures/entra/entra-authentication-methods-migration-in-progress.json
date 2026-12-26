@@ -19,9 +19,13 @@
   },
   "coverage": {
     "requested": [
-      "authentication_methods_policy"
+      "authentication_methods_policy",
+      "authorization_policy",
+      "global_administrators"
     ],
     "completed": [
+      "global_administrators",
+      "authorization_policy",
       "authentication_methods_policy"
     ],
     "unavailable": {}
@@ -35,12 +39,12 @@
       "host": "contoso.sharepoint.com"
     },
     "scope": "tenant",
-    "display_name": "Authentication methods policy",
     "parent": {
       "workload": "entra",
       "type": "tenant",
       "native_id": "contoso.sharepoint.com"
-    }
+    },
+    "display_name": "Authentication methods policy"
   },
   "facts": {
     "authentication_methods_policy": {

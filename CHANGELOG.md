@@ -176,6 +176,12 @@ paths was a refusal that exited as a result.
   shown as one. Every word now stays whole, a word wider than the line stands
   on a line of its own, and each paragraph is shown as its own. A test holds
   every rule in the catalogue to both.
+- **The packaged tenant-governance fixtures described a collector that no
+  longer exists.** When the collector began reading the authentication methods
+  policy, the generator that writes these fixtures stopped running, and the
+  fixtures written by hand beside it recorded one or two areas where every
+  collection records three. The generator writes all of them now, and the
+  suite fails when what any generator writes differs from what is committed.
 
 ## 1.0.0b10 — 2026-11-12
 

@@ -24,6 +24,7 @@ import base64
 import json
 import pathlib
 import sys
+from dataclasses import dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
@@ -40,6 +41,7 @@ OBSERVED_AT = "2026-08-23T09:00:00Z"
 
 ROLES = "roleAssignments"
 POLICY = "authorizationPolicy"
+METHODS = "authenticationMethodsPolicy"
 
 
 #: The authorization policy as Microsoft's reference documents it, with the
@@ -76,6 +78,58 @@ def policy(**over):
     return body
 
 
+#: A property the service did not send. Removed rather than set to `None`,
+#: because a JSON `null` and an absent property are different answers.
+ABSENT = object()
+
+
+def configurations(*, sms="disabled", voice="disabled"):
+    """The two method configurations a rule reads, as the service expands them."""
+    return [
+        {
+            "@odata.type": "#microsoft.graph.smsAuthenticationMethodConfiguration",
+            "id": "Sms",
+            "state": sms,
+        },
+        {
+            "@odata.type": "#microsoft.graph.voiceAuthenticationMethodConfiguration",
+            "id": "Voice",
+            "state": voice,
+        },
+    ]
+
+
+#: The authentication methods policy as Microsoft's reference documents it,
+#: with the configurations the service expands on the same read. The cases that
+#: keep the methods document vary it; every other case answers it unchanged,
+#: because the collector reads it and a run reports the whole of what it read
+#: in every document's coverage.
+def methods_policy(**over):
+    body = {
+        "id": "authenticationMethodsPolicy",
+        "displayName": "Authentication Methods Policy",
+        "description": "The tenant-wide policy that controls authentication methods.",
+        "lastModifiedDateTime": "2026-08-01T09:00:00Z",
+        "policyVersion": "1.5",
+        "policyMigrationState": "migrationComplete",
+        "registrationEnforcement": {
+            "authenticationMethodsRegistrationCampaign": {
+                "snoozeDurationInDays": 1,
+                "state": "default",
+                "excludeTargets": [],
+                "includeTargets": [],
+            }
+        },
+        "authenticationMethodConfigurations": configurations(),
+    }
+    for name, value in over.items():
+        if value is ABSENT:
+            body.pop(name, None)
+        else:
+            body[name] = value
+    return body
+
+
 def assignment(n: int, *, synced=None, service_principal=False):
     """One role assignment, and the principal it points at.
 
@@ -104,14 +158,15 @@ def token() -> str:
     return f"header.{payload}.signature"
 
 
-def routed(*, roles, authorization):
-    """A transport that answers the three shapes this collector asks for.
+def routed(*, roles, authorization, methods=None):
+    """A transport that answers the four shapes this collector asks for.
 
     The principal probe is the interesting one: it answers `404` for anything
     that is not a user, which is how the collector tells a service principal
     from a person without ever asking what either is called.
     """
     accounts = {a["principalId"]: synced for a, synced in roles}
+    methods = methods_policy() if methods is None else methods
 
     def transport(url, _token):
         if ROLES in url:
@@ -125,6 +180,8 @@ def routed(*, roles, authorization):
             if accounts[principal] is not ...:
                 body["onPremisesSyncEnabled"] = accounts[principal]
             return (200, json.dumps(body), {})
+        if METHODS in url:
+            return (200, json.dumps(methods), {})
         if POLICY in url:
             return (200, json.dumps(authorization), {})
         raise AssertionError(f"nothing was configured for {url}")
@@ -132,15 +189,45 @@ def routed(*, roles, authorization):
     return transport
 
 
-#: name -> (role assignments, authorization policy). Each entry exists to put
-#: at least one rule on a side of its condition it is not otherwise on.
+#: The document each kind of fixture keeps. A collection produces one document
+#: per area; a fixture is one document, and its case says which one.
+POLICY_DOCUMENT = "authorization-policy"
+ROLES_DOCUMENT = "privileged-role-summary"
+METHODS_DOCUMENT = "authentication-methods-policy"
+
+#: The guest role templates Microsoft publishes, by what they let a guest do.
+RESTRICTED_GUEST = "2af84b1e-32c8-42b7-82bc-daa82404023b"
+MEMBER_USER = "a0b1b346-4d3e-4e8b-98f8-753987be4970"
+
+#: When the methods cases were first written down. Kept, because the date is
+#: part of the document and nothing about the methods changed since.
+METHODS_OBSERVED_AT = "2026-08-24T10:00:00Z"
+
+TWO_ADMINISTRATORS = [assignment(1, synced=None), assignment(2, synced=None)]
+
+
+@dataclass(frozen=True)
+class Case:
+    """One fixture: what the transport answers, and which document is kept."""
+
+    keeps: str
+    roles: list
+    authorization: dict
+    methods: dict | None = None
+    observed_at: str = OBSERVED_AT
+
+
+#: Each entry exists to put at least one rule on a side of its condition it is
+#: not otherwise on.
 CASES = {
-    "entra-authorization-policy-open-defaults": (
-        [assignment(1, synced=None), assignment(2, synced=None)],
+    "entra-authorization-policy-open-defaults": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
         policy(allowUserConsentForRiskyApps=True),
     ),
-    "entra-authorization-policy-restrained": (
-        [assignment(1, synced=None), assignment(2, synced=None)],
+    "entra-authorization-policy-restrained": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
         policy(
             allowInvitesFrom="adminsAndGuestInviters",
             allowUserConsentForRiskyApps=False,
@@ -152,8 +239,9 @@ CASES = {
         ),
     ),
     # Microsoft's own reference says, in capitals, do not set this to false.
-    "entra-authorization-policy-directory-unreadable": (
-        [assignment(1, synced=None), assignment(2, synced=None)],
+    "entra-authorization-policy-directory-unreadable": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
         policy(
             allowInvitesFrom="adminsAndGuestInviters",
             defaultUserRolePermissions={
@@ -164,19 +252,38 @@ CASES = {
             },
         ),
     ),
-    "entra-global-administrators-too-many": (
+    "entra-authorization-policy-closed-defaults": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(
+            allowEmailVerifiedUsersToJoinOrganization=False,
+            allowUserConsentForRiskyApps=True,
+            blockMsolPowerShell=True,
+            guestUserRoleId=RESTRICTED_GUEST,
+        ),
+    ),
+    "entra-authorization-policy-guests-as-members": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(allowUserConsentForRiskyApps=True, guestUserRoleId=MEMBER_USER),
+    ),
+    "entra-global-administrators-too-many": Case(
+        ROLES_DOCUMENT,
         [assignment(n, synced=None) for n in range(1, 8)],
         policy(allowInvitesFrom="adminsAndGuestInviters"),
     ),
-    "entra-global-administrators-single-account": (
+    "entra-global-administrators-single-account": Case(
+        ROLES_DOCUMENT,
         [assignment(1, synced=None)],
         policy(allowInvitesFrom="adminsAndGuestInviters"),
     ),
-    "entra-global-administrators-all-synced": (
+    "entra-global-administrators-all-synced": Case(
+        ROLES_DOCUMENT,
         [assignment(n, synced=True) for n in range(1, 4)],
         policy(allowInvitesFrom="adminsAndGuestInviters"),
     ),
-    "entra-global-administrators-healthy": (
+    "entra-global-administrators-healthy": Case(
+        ROLES_DOCUMENT,
         [
             assignment(1, synced=None),
             assignment(2, synced=None),
@@ -185,40 +292,99 @@ CASES = {
         ],
         policy(allowInvitesFrom="adminsAndGuestInviters"),
     ),
+    "entra-authentication-methods-telephony-off": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authentication-methods-sms-enabled": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(
+            authenticationMethodConfigurations=configurations(sms="enabled")
+        ),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authentication-methods-voice-enabled": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(
+            authenticationMethodConfigurations=configurations(voice="enabled")
+        ),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authentication-methods-premigration": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(
+            policyMigrationState="premigration",
+            authenticationMethodConfigurations=configurations(
+                sms="enabled", voice="enabled"
+            ),
+        ),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authentication-methods-migration-in-progress": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(policyMigrationState="migrationInProgress"),
+        METHODS_OBSERVED_AT,
+    ),
+    # The service expands every configuration on this read, so an empty list
+    # is a response that did not say what was expected, never a tenant with
+    # every method off.
+    "entra-authentication-methods-states-absent": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(authenticationMethodConfigurations=[]),
+        METHODS_OBSERVED_AT,
+    ),
+    "entra-authentication-methods-migration-state-absent": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        methods_policy(
+            policyMigrationState=ABSENT, authenticationMethodConfigurations=[]
+        ),
+        METHODS_OBSERVED_AT,
+    ),
 }
 
-#: Which area's document each fixture keeps. A collection produces one document
-#: per area; a fixture is one document, and the name says which one it is.
-KEEPS = {
-    "privileged-role-summary": "global-administrators",
-    "authorization-policy": "authorization-policy",
-}
+
+def documents() -> dict[str, dict]:
+    """Every fixture this generator owns, by name, as the collector writes it."""
+    out = {}
+    for name, case in CASES.items():
+        reader = GraphReader(
+            token(),
+            transport=routed(
+                roles=case.roles,
+                authorization=case.authorization,
+                methods=case.methods,
+            ),
+            sleep=lambda _: None,
+        )
+        collected = tenant_governance.collect(reader, TENANT, case.observed_at)
+        out[name] = next(
+            d for d in collected.documents if d["resource"]["type"] == case.keeps
+        )
+    return out
 
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    written = []
-    for name, (roles, authorization) in CASES.items():
-        reader = GraphReader(
-            token(),
-            transport=routed(roles=roles, authorization=authorization),
-            sleep=lambda _: None,
-        )
-        collected = tenant_governance.collect(reader, TENANT, OBSERVED_AT)
-        wanted = (
-            "privileged-role-summary"
-            if "global-administrators" in name
-            else "authorization-policy"
-        )
-        document = next(
-            d for d in collected.documents if d["resource"]["type"] == wanted
-        )
-        path = OUT / f"{name}.json"
-        path.write_text(
+    for name, document in sorted(documents().items()):
+        (OUT / f"{name}.json").write_text(
             json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
-        written.append(path.name)
-    print("\n".join(sorted(written)))
+        print(name)
     return 0
 
 
