@@ -243,6 +243,36 @@ def test_a_missing_collector_is_not_a_failure(tmp_path):
     assert all(not c.required for c in checks if not c.ok)
 
 
+def test_doctor_checks_every_module_a_collector_needs():
+    """The Exchange collector checked for ExchangeOnlineManagement and recorded
+    its absence as evidence, and doctor never named it, so a clean machine
+    learnt what to install from a run. Every module a packaged collector
+    imports or checks for is one doctor checks."""
+    named: set[str] = set()
+    for script in (DATA / "collectors").rglob("*.ps*1"):
+        text = script.read_text(encoding="utf-8")
+        named |= set(
+            re.findall(
+                r"Import-Module\s+(?:-Name\s+)?'?([A-Za-z][\w.]*)'?(?=\s|$)", text
+            )
+        )
+        named |= set(
+            re.findall(r"Get-Module\s+-ListAvailable\s+-Name\s+'([\w.]+)'", text)
+        )
+        # A list checked one name at a time: the list piped into the check.
+        for listed in re.findall(
+            r"(\$[\w:]+)\s*\|\s*Where-Object\s*\{\s*-not\s*"
+            r"\(Get-Module\s+-ListAvailable\s+-Name\s+\$_\)",
+            text,
+        ):
+            block = re.search(re.escape(listed) + r"\s*=\s*@\(([^)]*)\)", text)
+            assert block, f"{script.name}: {listed} is checked and never assigned"
+            named |= set(re.findall(r"'([\w.]+)'", block.group(1)))
+    assert {"ExchangeOnlineManagement", "Microsoft.Graph.Users"} <= named
+    checked = {name for name, _, _ in doctor.COLLECTOR_MODULES}
+    assert named <= checked, sorted(named - checked)
+
+
 def test_doctor_catches_a_profile_selecting_a_rule_that_does_not_exist(tmp_path):
     import shutil
 

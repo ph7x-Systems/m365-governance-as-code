@@ -206,6 +206,13 @@ COLLECTOR_MODULES = (
         "licensing: usage reports",
         "Install-Module Microsoft.Graph.Reports -Scope CurrentUser",
     ),
+    # The Exchange collector checks for this module and records its absence
+    # as evidence; doctor did not, so a clean machine learnt it from a run.
+    (
+        "ExchangeOnlineManagement",
+        "Exchange collection: forwarding",
+        "Install-Module ExchangeOnlineManagement -Scope CurrentUser",
+    ),
 )
 
 

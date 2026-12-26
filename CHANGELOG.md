@@ -131,6 +131,12 @@ paths was a refusal that exited as a result.
   description of what acquisition needs no longer says the publishing boundary
   has no read: the collector reads the CDN origins and policies its assets are
   published through.
+- **`m365g doctor` did not check the module the Exchange collector needs.**
+  The forwarding collector checks for `ExchangeOnlineManagement` and records
+  its absence as evidence, so a clean machine learnt what to install from a
+  run. `doctor` names it now with the command that installs it, as it does for
+  the SharePoint and licensing modules, and a test holds every module a
+  packaged collector imports or checks for to one `doctor` checks.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
