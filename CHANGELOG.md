@@ -159,6 +159,18 @@ paths was a refusal that exited as a result.
   without PowerShell, although it starts no process; it now prints the command
   and the identity, says why it would not run here, and exits 2, as the run
   would.
+- **Licensing asked a person for `Organization.Read.All` on every run**, a
+  broader grant than any read the run makes needs. Microsoft documents
+  `LicenseAssignment.Read.All` as the least privileged permission for the
+  subscribed SKUs, and `Organization.Read.All` as the least only for
+  `/directory/subscriptions`, which the collector reads with
+  `-IncludeSubscriptions` alone and this engine never asks for. A delegated
+  licensing sign-in now asks for `LicenseAssignment.Read.All`, `User.Read.All`,
+  `Reports.Read.All` and `ReportSettings.Read.All`, and adds
+  `Organization.Read.All` only when the subscriptions are read; the declared
+  permissions, the capability map and the command reference say the same, and
+  a test reads the scopes from the collector and holds the declaration to
+  them. No delegated licensing run has been observed under either list.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

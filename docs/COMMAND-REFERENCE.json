@@ -236,7 +236,7 @@
     "GET /v1.0/reports/getOffice365ActiveUserDetail"
    ],
    "permissions": [
-    "Organization.Read.All",
+    "LicenseAssignment.Read.All",
     "User.Read.All",
     "Reports.Read.All",
     "ReportSettings.Read.All"

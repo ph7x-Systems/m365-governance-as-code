@@ -1050,8 +1050,11 @@ SLICES = {
                 "GET /v1.0/admin/reportSettings",
                 "GET /v1.0/reports/getOffice365ActiveUserDetail",
             ),
+            # What the collector asks a person for, and the test holds the two
+            # equal. `Organization.Read.All` is added by the script only for
+            # `-IncludeSubscriptions`, which this engine does not pass.
             permissions=(
-                "Organization.Read.All",
+                "LicenseAssignment.Read.All",
                 "User.Read.All",
                 "Reports.Read.All",
                 "ReportSettings.Read.All",

@@ -369,6 +369,59 @@ def test_a_dry_run_names_the_application_a_person_signs_in_through(
     assert f"--client-id {CLIENT} is not used" in said
 
 
+def _scopes_asked_for(script: Path) -> tuple[list[str], list[str]]:
+    """The scopes a script asks a person for: always, and only when opted in.
+
+    Read from the script rather than restated, so a permission added there and
+    not declared here, or declared here and not asked for, fails.
+    """
+    text = script.read_text(encoding="utf-8")
+    code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+    always = re.search(r"\$scopes = @\(([^)]*)\)", code)
+    added = re.findall(r"\$scopes \+= '([^']+)'", code)
+    assert always, script
+    return re.findall(r"'([^']+)'", always.group(1)), added
+
+
+def test_licensing_declares_the_permissions_it_asks_a_person_for():
+    """`Organization.Read.All` was asked for on every run, for a read none made.
+
+    Microsoft documents `LicenseAssignment.Read.All` as the least privileged
+    permission for subscribedSkus; `Organization.Read.All` is the least only for
+    `/directory/subscriptions`, which the collector reads with
+    `-IncludeSubscriptions` alone.
+    """
+    from m365_governance import collecting
+
+    chosen = collecting.SLICES["licensing"]
+    always, added = _scopes_asked_for(chosen.collector)
+
+    assert always == list(chosen.permissions)
+    assert "Organization.Read.All" not in always
+    assert added == ["Organization.Read.All"]
+    # Added under the opt-in switch, and under nothing else.
+    text = chosen.collector.read_text(encoding="utf-8")
+    assert re.search(
+        r"if \(\$Subscriptions\) \{\s*\$scopes \+= 'Organization\.Read\.All'", text
+    )
+
+
+def test_the_engine_does_not_opt_licensing_into_the_subscriptions():
+    """So the declared permissions are the whole of what a person is asked."""
+    from m365_governance import collecting
+
+    argv = collecting.run_slice(
+        "licensing",
+        client_id=CLIENT,
+        output=Path("/nowhere"),
+        tenant_url="contoso.onmicrosoft.com",
+        period="D30",
+        dry_run=True,
+    ).stdout.split()
+
+    assert "-IncludeSubscriptions" not in argv
+
+
 def test_a_dry_run_without_powershell_still_says_what_it_would_run(
     capsys, tmp_path, monkeypatch
 ):

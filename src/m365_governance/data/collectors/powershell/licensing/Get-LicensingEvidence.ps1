@@ -108,13 +108,26 @@ function Test-GraphAvailable {
 }
 
 function Connect-Directory {
-    param([string] $Tenant, [string] $App, [string] $Thumbprint, [switch] $Device)
+    param([string] $Tenant, [string] $App, [string] $Thumbprint, [switch] $Device,
+        [switch] $Subscriptions)
 
-    # LEAST PRIVILEGE, AND STATED. `Reports.Read.All` is what Microsoft
-    # documents as the least privileged permission for the usage reports;
-    # `Organization.Read.All` and `User.Read.All` are the directory half.
-    $scopes = @('Organization.Read.All', 'User.Read.All', 'Reports.Read.All',
+    # LEAST PRIVILEGE, PER READ, AS MICROSOFT DOCUMENTS IT. Each scope is the
+    # one the Graph reference names as least privileged for a read this run
+    # makes: `LicenseAssignment.Read.All` for subscribedSkus, `User.Read.All`
+    # for the users' assignedLicenses, `ReportSettings.Read.All` for the report
+    # settings and `Reports.Read.All` for the usage reports.
+    # https://learn.microsoft.com/graph/api/subscribedsku-list
+    $scopes = @('LicenseAssignment.Read.All', 'User.Read.All', 'Reports.Read.All',
         'ReportSettings.Read.All')
+
+    # THE COMMERCIAL SURFACE ASKS FOR MORE, AND ONLY WHEN IT IS READ.
+    # `/directory/subscriptions` documents `Organization.Read.All` as its least
+    # privileged permission. Asking for it on every run would hold a broader
+    # grant for a read the run does not make.
+    # https://learn.microsoft.com/graph/api/directory-list-subscriptions
+    if ($Subscriptions) {
+        $scopes += 'Organization.Read.All'
+    }
 
     if ($Thumbprint) {
         Connect-MgGraph -TenantId $Tenant -ClientId $App `
@@ -214,7 +227,8 @@ if ($absent.Count -gt 0) {
 }
 
 Connect-Directory -Tenant $TenantId -App $ClientId `
-    -Thumbprint $CertificateThumbprint -Device:$DeviceLogin
+    -Thumbprint $CertificateThumbprint -Device:$DeviceLogin `
+    -Subscriptions:$IncludeSubscriptions
 
 # WHAT THE SESSION TURNED OUT TO BE, from the session. A delegated sign-in here
 # uses the Graph SDK's own registration, not the client id this script was
