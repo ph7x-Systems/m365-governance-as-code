@@ -163,6 +163,80 @@ def test_a_mixed_run_set_discloses_every_identity_it_holds():
         assert reporting.IDENTITY["application"].label in rendered
 
 
+def _composed_finance_site() -> Run:
+    """One site read twice: its agents by a person, its owners by an application.
+
+    Two real fixtures describe `contoso,site,finance`, and they compose into one
+    run whose provenance is the first document's.
+    """
+    from conftest import DATA, evidence
+    from m365_governance import composing
+    from m365_governance.engine import evaluate
+    from m365_governance.loader import load_rules
+
+    documents = [evidence("site-agents-with-sources"), evidence("site-two-owners")]
+    kinds = [d["provenance"]["identity_kind"] for d in documents]
+    assert kinds == ["delegated", "application"], kinds
+    [(composed, attributed)] = composing.composed(documents)
+    run = evaluate([loaded.data for loaded in load_rules(DATA / "rules")], composed)
+    run.attribution = attributed
+    return run
+
+
+def test_a_run_composed_of_two_reads_discloses_both_identities():
+    """The run's provenance is its first document's, and it was all they read.
+
+    Every renderer disclosed identity from it, so this site was reported as
+    what one person can see while its owners had come from an application
+    that sees the tenant. The other file order reported the reverse. The
+    attribution table records the identity of every document that supplied a
+    fact, and the disclosure is now made from all of them.
+    """
+    run = _composed_finance_site()
+
+    for rendered in (
+        reporting.to_markdown(run),
+        reporting.to_html(run),
+        reporting.many_to_markdown(RunSet(runs=[run])),
+        reporting.many_to_html(RunSet(runs=[run])),
+    ):
+        assert reporting.IDENTITY["delegated"].label in rendered
+        assert reporting.IDENTITY["application"].label in rendered
+
+
+def test_a_composed_run_names_every_document_it_was_read_from():
+    """`Collected ... by` described the first document as if it were the run.
+
+    A report of a composed run now says how many documents it was composed
+    from, and names each one with its collector, its moment and who read it.
+    """
+    run = _composed_finance_site()
+
+    for rendered in (reporting.to_markdown(run), reporting.to_html(run)):
+        assert "Composed from 2 evidence documents" in rendered
+        assert rendered.count("spo-collector") >= 2
+        assert "application" in rendered and "delegated" in rendered
+
+
+def test_a_single_document_run_is_reported_as_it_was():
+    """One document is one read: nothing is added, and nothing is disclosed
+    twice."""
+    run = _run("application")
+    run.attribution = {
+        "owners": {
+            "document": "sha256:0123456789abcdef",
+            "collector": "spo-collector",
+            "collected_at": "2026-08-23T09:00:00Z",
+            "identity_kind": "application",
+        }
+    }
+
+    rendered = reporting.to_markdown(run)
+
+    assert "Composed from" not in rendered
+    assert rendered.count("Identity:") == 1
+
+
 def test_imported_evidence_still_says_who_observed_it():
     """The disclosure sat on the `elif` of the import branch.
 

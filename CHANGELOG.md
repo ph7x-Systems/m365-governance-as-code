@@ -88,6 +88,14 @@ paths was a refusal that exited as a result.
   to repeat. `Retry-After` is read as seconds or as an HTTP date, and without
   one the wait grows from one second to two and four instead of staying at
   one.
+- **A report named only the first reader of a resource.** Documents that
+  describe one resource are composed into one run, which keeps the first
+  document's provenance. Every report disclosed identity from it alone, so a
+  site whose owners came from an application read was reported as what one
+  person can see, and the other file order said the reverse. Reports now
+  disclose the identity of every document that supplied a fact, as the run's
+  attribution records it. A report of a composed run also says how many
+  documents it came from and names each one.
 - **`governance run --profile NAME` planned every collector.** It read the
   name as a path, did not find it, and planned the whole collection for a
   selection of two rules. The plan now resolves the profile the way the

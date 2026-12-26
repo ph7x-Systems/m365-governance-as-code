@@ -198,16 +198,75 @@ def _provenance_lines(run: Run) -> list[str]:
         stale = _export_gap(prov)
         if stale:
             lines.append(f"- **{stale}**")
+    composed = _composed_from(run)
+    if composed:
+        lines.append(
+            f"- **Composed from {len(composed)} evidence documents.** The "
+            "collection line above describes the first. Each one, as the run "
+            "records it:"
+        )
+        lines.extend(f"  - {_document_line(entry, '`')}" for entry in composed)
     # DISCLOSED WHETHER OR NOT THE EVIDENCE WAS IMPORTED. This sat on the
     # `elif` of the import branch, so imported evidence carried an import
     # notice and no identity at all -- and imported evidence is exactly where
     # the identity that produced it is least likely to be known.
-    for disclosure in disclosures([prov]):
+    for disclosure in disclosures(_read_by(run)):
         lines.append(f"- **Identity: {disclosure.label}.** {disclosure.sentence}")
     scopes = ", ".join(prov.get("scopes", []))
     if scopes:
-        lines.append(f"- Scopes: {scopes}")
+        # The run carries the first document's scopes and no other's.
+        label = "Scopes of the first document" if composed else "Scopes"
+        lines.append(f"- {label}: {scopes}")
     return lines
+
+
+def _read_by(run: Run) -> list[dict]:
+    """The provenance of every document behind one run, its own first.
+
+    THE RUN'S PROVENANCE IS ITS FIRST DOCUMENT'S. Documents describing one
+    resource are composed into one run, and the composition keeps the first
+    one's provenance whole. Disclosing identity from that alone disclosed the
+    identity of whichever file was read first: a site whose owners came from
+    an application read beside a delegated one was reported as one person's
+    view, and the other file order reported the reverse.
+
+    The attribution table names the document behind every fact block, with its
+    identity kind, and it is the record this reads. A document that recorded
+    no identity is `not-established`, and is disclosed as that.
+    """
+    supplied = [a for a in (run.attribution or {}).values() if isinstance(a, dict)]
+    return [run.provenance or {}, *supplied]
+
+
+def _composed_from(run: Run) -> list[dict]:
+    """Each document that supplied this run's facts, when there is more than one.
+
+    One entry per document, by its digest, in the order they were read. Empty
+    for a run read from one document, so that a report of one read says
+    nothing it did not say before.
+    """
+    documents: dict[str, dict] = {}
+    for entry in (run.attribution or {}).values():
+        if isinstance(entry, dict) and entry.get("document"):
+            documents.setdefault(entry["document"], entry)
+    if len(documents) < 2:
+        return []
+    return sorted(
+        documents.values(),
+        key=lambda e: (str(e.get("collected_at", "")), e["document"]),
+    )
+
+
+def _document_line(entry: dict, mark: str) -> str:
+    """One composed document: who read it, when, from what, and its digest."""
+    parts = [
+        f"{mark}{entry.get('collector', 'not-established')}{mark} at "
+        f"{entry.get('collected_at', 'not-established')}",
+        entry.get("identity_kind") or "identity not established",
+    ]
+    if entry.get("source_system"):
+        parts.append(f"from {entry['source_system']}")
+    return ", ".join(parts) + f" ({mark}{entry['document']}{mark})"
 
 
 @dataclass(frozen=True)
@@ -539,6 +598,15 @@ def to_html(run: Run) -> str:
             f"{_esc(prov.get('collector_version', ''))}, from "
             f"{_esc(prov.get('source_system', '?'))}.</p>"
         )
+        composed = _composed_from(run)
+        if composed:
+            parts.append(
+                f'<p class="meta">Composed from {len(composed)} evidence '
+                "documents. The line above describes the first. Each one, as "
+                "the run records it: "
+                + "; ".join(_esc(_document_line(entry, "")) for entry in composed)
+                + ".</p>"
+            )
         if prov.get("acquisition") == "imported":
             source = prov.get("import_source", {})
             exported = ", ".join(
@@ -562,7 +630,7 @@ def to_html(run: Run) -> str:
             gap = _export_gap(prov)
             if gap:
                 parts.append(f'<p class="warn"><strong>{_esc(gap)}</strong></p>')
-        for disclosure in disclosures([prov]):
+        for disclosure in disclosures(_read_by(run)):
             parts.append(
                 f'<p class="warn"><strong>Identity: {_esc(disclosure.label)}.'
                 f"</strong> {_esc(disclosure.sentence)}</p>"
@@ -815,7 +883,7 @@ def many_to_markdown(value: list[Run] | RunSet) -> str:
         )
     lines.append("")
 
-    for disclosure in disclosures([run.provenance for run in runs]):
+    for disclosure in disclosures([p for run in runs for p in _read_by(run)]):
         lines.append(f"> **Identity: {disclosure.label}.** {disclosure.sentence}")
         lines.append("")
 
@@ -966,7 +1034,7 @@ def many_to_html(value: list[Run] | RunSet) -> str:
             "expected resources are stored.</p>"
         )
 
-    for disclosure in disclosures([run.provenance for run in runs]):
+    for disclosure in disclosures([p for run in runs for p in _read_by(run)]):
         parts.append(
             f'<p class="warn"><strong>Identity: {_esc(disclosure.label)}.'
             f"</strong> {_esc(disclosure.sentence)}</p>"
