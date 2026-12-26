@@ -932,7 +932,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "samples and a manifest",
     )
     contracts.add_argument(
-        "--out", required=True, type=Path, help="a directory to write into"
+        "--out",
+        required=True,
+        type=Path,
+        help="a directory to write into: a new or empty one, or one an earlier "
+        "`contracts --out` wrote, whose bundle is replaced",
     )
 
     # ONE NAME FOR THE FORMAT, ON EVERY COMMAND THAT HAS ONE. `--format` stays;
@@ -3501,31 +3505,100 @@ def _cmd_contracts(args) -> int:
     """
     root = packaged("generated")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-
     out = args.out
-    out.mkdir(parents=True, exist_ok=True)
-    for sub in ("schemas", "csharp"):
-        target = out / sub
-        if target.exists():
-            shutil.rmtree(target)
-        target.mkdir(parents=True)
+
+    # WHAT THIS COMMAND REMOVES IS WHAT IT WROTE, AND NOTHING ELSE. It used to
+    # delete `schemas/` and `csharp/` under the directory it was given before
+    # writing, whatever they held, so naming a project's own root deleted two
+    # of its folders. A bundle written here before is replaced, file by file,
+    # as its own manifest lists them; anything else in the way is refused.
+    if out.exists() and not out.is_dir():
+        print(
+            f"refusing to write the bundle: {out} is not a directory", file=sys.stderr
+        )
+        return 2
+    previous = _bundle_written_in(out)
+    if previous is None:
+        held = [n for n in ("manifest.json", "schemas", "csharp") if (out / n).exists()]
+        if held:
+            print(
+                f"refusing to write the bundle into {out}: {', '.join(held)} "
+                "is already there and no bundle manifest says this command "
+                "wrote it. Name an empty directory, or one an earlier "
+                "`contracts --out` wrote.",
+                file=sys.stderr,
+            )
+            return 2
+        previous = set()
 
     data = packaged("schemas").parent
-    for entry in manifest["schemas"].values():
-        source = data / entry["path"]
-        target = out / entry["path"]
+    copies = [(data / e["path"], out / e["path"]) for e in manifest["schemas"].values()]
+    copies += [
+        (model, out / "csharp" / model.name)
+        for model in sorted((root / "csharp").glob("*.g.cs"))
+    ]
+    copies.append((root / "manifest.json", out / "manifest.json"))
+    foreign = sorted(
+        str(target.relative_to(out))
+        for _, target in copies
+        if (target.exists() or target.is_symlink()) and target not in previous
+    )
+    if foreign:
+        print(
+            f"refusing to write the bundle into {out}: {', '.join(foreign)} "
+            "would be overwritten and the bundle manifest there does not list it.",
+            file=sys.stderr,
+        )
+        return 2
+
+    for path in previous:
+        if path.is_file() or path.is_symlink():
+            path.unlink()
+    for sub in ("schemas", "csharp"):
+        # Deepest first, and only a folder left empty: one holding anything
+        # the earlier bundle did not write keeps it.
+        for folder, _, _ in os.walk(out / sub, topdown=False):
+            with contextlib.suppress(OSError):
+                Path(folder).rmdir()
+
+    for source, target in copies:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-
-    for model in sorted((root / "csharp").glob("*.g.cs")):
-        shutil.copy2(model, out / "csharp" / model.name)
-    shutil.copy2(root / "manifest.json", out / "manifest.json")
 
     print(
         f"contract {manifest['contract_version']} written to {out}: "
         f"{len(manifest['schemas'])} schemas, {len(manifest['generated'])} models"
     )
     return 0
+
+
+def _bundle_written_in(out: Path) -> set[Path] | None:
+    """The files an earlier `contracts --out` wrote in OUT, as its manifest lists them.
+
+    `None` when OUT holds no manifest this command could have written. A
+    manifest is read here, never obeyed: a path that would leave OUT, or land
+    anywhere but the two folders this command writes, means the manifest is not
+    one this command wrote, and nothing it names is removed.
+    """
+    try:
+        earlier = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        named = [e["path"] for e in earlier["schemas"].values()]
+        named += [f"csharp/{model}" for model in earlier["generated"]]
+        earlier["contract_version"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    inside = out.resolve()
+    files = {out / "manifest.json"}
+    for name in named:
+        if not isinstance(name, str):
+            return None
+        resolved = (out / name).resolve()
+        if not resolved.is_relative_to(inside):
+            return None
+        if resolved.relative_to(inside).parts[:1] not in (("schemas",), ("csharp",)):
+            return None
+        files.add(out / name)
+    return files
 
 
 def _connection_row(found: sessions.Connection, active: str | None) -> dict:

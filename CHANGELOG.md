@@ -92,6 +92,14 @@ paths was a refusal that exited as a result.
   runs that concluded v1.0. The product path reported beside the gate is read
   the same way: a rule crossed the bundle and a consumer only where the record
   that names it says its run did.
+- **`m365g contracts --out` deleted folders it had not written.** It removed
+  `schemas/` and `csharp/` under the directory it was given before writing,
+  whatever they held, so naming a project's own root deleted two of its
+  folders. It now replaces a bundle an earlier run wrote, removing only the
+  files that run's manifest lists, and exits 2 without touching anything when
+  a `manifest.json`, `schemas/` or `csharp/` is there that no bundle manifest
+  accounts for, when it would overwrite a file that manifest does not list, or
+  when the manifest names a path outside the two folders the command writes.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
