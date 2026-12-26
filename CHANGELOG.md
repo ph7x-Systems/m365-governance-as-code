@@ -63,10 +63,12 @@ ships in a release of its own.
   archived unchanged and both digests are in the ledger.
 - **The run plan names the cell for the sign-in that run makes**, as a person
   or as the application, and both for a Graph token handed in through the
-  environment, whose kind the engine cannot know. A run reads Microsoft Graph
-  only with that token or as the application, and the plan never says a
-  person signs in to it. `collector describe`, `rule show` and the help of
-  each grouped read print both cells, and `collector describe` their runs,
+  environment, whose kind the engine cannot know. A run reads a collection the
+  engine reads from Microsoft Graph itself only with that token or as the
+  application, and the plan never says a person signs in for one; `licensing`
+  reads Graph through its own PowerShell module and signs a person in like the
+  other PowerShell collections. `collector describe`, `rule show` and the help
+  of each grouped read print both cells, and `collector describe` their runs,
   the sources and what they leave open. The capability map has a column for
   each.
 
@@ -118,6 +120,10 @@ This one changes no exit code.
 
 ### Fixed
 
+- **The CLI guide named five of the six Microsoft Graph collections** where it
+  says how they sign in: `service-principals` arrived after the sentence was
+  written. It names all six now, says that `collect` may sign a person in for
+  them and a `run` never does, and a test holds the list to the catalogue.
 - **`capabilities --questions --format json` declared the capability
   manifest's contract.** A document of its shape lacks five of the seven
   fields the manifest requires and carries one it forbids, so a consumer that

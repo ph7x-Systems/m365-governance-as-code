@@ -152,11 +152,16 @@ def test_a_token_from_the_environment_is_shown_as_either_kind():
     assert "can be either kind" in said
 
 
-def test_a_run_never_signs_a_person_in_to_microsoft_graph():
-    """`run` reads Microsoft Graph with the token in the environment or one it
-    mints from the certificate, and never acquires a delegated one, so the plan
-    shows no person's cell for a Graph collection unless a token of unknown
-    kind was handed in."""
+def test_a_run_never_signs_a_person_in_for_a_graph_collection():
+    """`run` reads a collection the engine reads from Microsoft Graph itself with
+    the token in the environment or one it mints from the certificate, and never
+    acquires a delegated one, so the plan shows no person's cell for one unless
+    a token of unknown kind was handed in.
+
+    The plan said a person never signs in to Microsoft Graph, and listed a
+    person's Microsoft Graph permissions for `licensing` a few lines below it:
+    that collector reads Graph through its own PowerShell module and signs a
+    person in like the other PowerShell collections."""
     steps = running.plan(
         site_url=None, tenant_url=TENANT, has_graph_token=True, certificate=True
     )
@@ -173,7 +178,16 @@ def test_a_run_never_signs_a_person_in_to_microsoft_graph():
                 "application",
             )
     said = running.describe(steps, certificate=True)
-    assert "never to Microsoft Graph" in said
+    assert "except for a collection the engine reads from Microsoft Graph" in said
+    assert "never to Microsoft Graph" not in said
+
+    licensing = running.plan(
+        site_url=None, tenant_url=TENANT, has_graph_token=False, only={"licensing"}
+    )
+    (step,) = running.attempted(licensing)
+    assert step.slice.source == "powershell"
+    assert running.signing_in(step, certificate=False, token=False) == ("delegated",)
+    assert "as a person: Microsoft Graph" in running.describe(licensing)
 
 
 def test_a_plan_that_runs_nothing_names_no_permission():

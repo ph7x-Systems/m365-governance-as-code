@@ -192,11 +192,13 @@ def signing_in(step: Step, *, certificate: bool, token: bool) -> tuple[str, ...]
     """Which kinds of sign-in one step can make in this run.
 
     A PowerShell collection signs in as the application when a certificate is
-    given, and signs a person in otherwise. A Microsoft Graph collection never
-    signs a person in during a run: its token is the one handed in through the
-    environment, spent first and either kind, because the engine did not mint
-    it and cannot say whose it is, or one minted from the certificate, as the
-    application. With neither, the plan does not attempt it."""
+    given, and signs a person in otherwise, `licensing` included, which reads
+    Microsoft Graph through its own PowerShell module. A collection the engine
+    reads from Microsoft Graph itself never signs a person in during a run: its
+    token is the one handed in through the environment, spent first and either
+    kind, because the engine did not mint it and cannot say whose it is, or one
+    minted from the certificate, as the application. With neither, the plan
+    does not attempt it."""
     if step.slice.source == "graph":
         return access.KINDS if token else ("application",)
     return ("application",) if certificate else ("delegated",)
@@ -234,8 +236,9 @@ def describe(
             "recorded for it",
             "  (`collector describe NAME`). A person signs in unless a "
             "certificate is given,",
-            "  and never to Microsoft Graph, which a run reads with the token in the",
-            "  environment or as the application.",
+            "  except for a collection the engine reads from Microsoft Graph "
+            "itself: a run",
+            "  reads those with the token in the environment or as the application.",
             *(
                 [
                     "  A token in the environment can be either kind, so both "

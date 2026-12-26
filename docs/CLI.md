@@ -52,10 +52,14 @@ on the command line, then a project file, then the active connection.
 
 Every SharePoint collection signs in through PnP.PowerShell and reuses a
 persisted session; `m365g engine capabilities` lists them, and no count is
-kept here to go stale. The Microsoft Graph reads (`conditional-access`, `tenant-governance`,
-`guests`, `applications`, `groups`) sign in as the same person through the same
-registration, for the scopes their collector declares, unless a certificate
-or a token in the environment says otherwise. `licensing` signs in through the
+kept here to go stale. The Microsoft Graph reads (`conditional-access`,
+`tenant-governance`, `guests`, `applications`, `service-principals`, `groups`)
+spend a token in the environment first. Without one, `collect` signs in as the
+same person through the same registration, for the scopes their collector
+declares, or as the application when it is given the registration's
+certificate. A `run` never signs a person in for them: it reads them with that
+token or with one minted from the certificate, and lists them as not run when
+it has neither. `licensing` signs in through the
 Microsoft Graph PowerShell SDK, whose own persisted context is shared with
 everything else the operator does with that SDK: the collector confines its
 sign-in to its own process, so it neither leaves that context behind nor uses

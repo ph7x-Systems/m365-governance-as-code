@@ -265,6 +265,31 @@ def test_every_collection_after_one_login_does_not_ask_again(machine, monkeypatc
 
 
 @needs_protected_storage
+def test_the_guide_names_every_collection_that_reads_microsoft_graph():
+    """The guide says how the Microsoft Graph reads sign in, by name.
+
+    It named five of six: `service-principals` arrived an hour and a half after
+    the sentence was written, and nothing compared the two. Read from the
+    catalogue, so the next Graph collection is named the day it exists.
+    """
+    import re
+
+    guide = Path(__file__).resolve().parents[1] / "docs" / "CLI.md"
+    section = (
+        guide.read_text(encoding="utf-8")
+        .split("## What a session does not cover", 1)[1]
+        .split("\n## ", 1)[0]
+    )
+    listed = re.search(r"The Microsoft Graph reads \(([^)]*)\)", section)
+    assert listed, "the guide no longer says how the Microsoft Graph reads sign in"
+    named = re.findall(r"`([a-z-]+)`", listed.group(1))
+    graph = {
+        name for name, chosen in collecting.SLICES.items() if chosen.source == "graph"
+    }
+    assert len(named) == len(set(named))
+    assert set(named) == graph
+
+
 def test_login_reports_authentication_and_authorization_apart(machine):
     out = _login(machine, "--format", "json")
     assert out.returncode == 0, out.stderr
