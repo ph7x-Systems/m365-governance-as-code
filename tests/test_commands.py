@@ -1577,8 +1577,70 @@ def test_every_help_text_reaches_the_manual(capsys):
     ][0].choices
 
     assert DOCS in parser.format_help()
-    for name, sub in subcommands.items():
+    for name, sub in _every_parser(subcommands):
         assert DOCS in sub.format_help(), f"{name} --help names no documentation"
+
+
+def _every_parser(choices, above=()):
+    """Every parser under these, nested ones included, with the path to it.
+
+    The nested ones are the ones that were missed: `collector list` and
+    `connection use` printed no manual, because only the top-level parsers
+    were wrapped.
+    """
+    for name, sub in choices.items():
+        path = (*above, name)
+        yield " ".join(path), sub
+        for action in sub._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                yield from _every_parser(action.choices, path)
+
+
+def test_the_list_of_reads_reaches_the_manual(capsys):
+    from m365_governance.cli import DOCS
+
+    code, out, _ = run(capsys, "collect", "--help")
+
+    assert code == 0
+    assert DOCS in out
+
+
+def test_every_usage_line_can_be_pasted_back(capsys):
+    """`usage: m365g [--version] COMMAND ... list-rules` is not a command.
+
+    The root usage string became every subcommand's prog, so no usage line
+    under it could be run as printed.
+    """
+    from m365_governance.cli import _build_parser
+
+    parser = _build_parser()
+    (action,) = [
+        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+    ]
+    for path, sub in _every_parser(action.choices):
+        usage = sub.format_usage()
+        assert usage.startswith(f"usage: m365g {path}"), usage
+        assert "COMMAND ..." not in usage, usage
+
+
+def test_a_mistake_under_a_grouped_read_is_reported_under_that_name(capsys):
+    with pytest.raises(SystemExit) as exited:
+        main(["spo", "site", "list", "--period", "D1"])
+    err = capsys.readouterr().err
+
+    assert exited.value.code == 2
+    assert "m365g spo site list: error:" in err
+    # The read's name already says which collection; a usage line asking for
+    # it again could not be pasted back.
+    assert "usage: m365g spo site list [options]" in err
+
+
+def test_a_mistake_under_a_grouped_command_is_still_reported_under_it(capsys):
+    with pytest.raises(SystemExit) as exited:
+        main(["governance", "diff", "a"])
+
+    assert exited.value.code == 2
+    assert "m365g governance diff: error:" in capsys.readouterr().err
 
 
 def test_doctor_says_what_to_do_about_a_missing_powershell():

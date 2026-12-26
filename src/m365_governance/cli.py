@@ -168,6 +168,25 @@ rules evaluate) is kept only where --evidence-out says.
 command. The earlier flat names (collect, list-rules, run, ...) still work."""
 
 
+def _documented(sub, prog: str | None = None):
+    """Make every parser this subparsers action creates name the manual.
+
+    With `prog`, each is also named `PROG NAME`. Without it argparse derives
+    the name from the parent's, which is right once the parent's is.
+    """
+    add_parser = sub.add_parser
+
+    def _with_docs(name, **kwargs):
+        kwargs.setdefault("epilog", DOCS)
+        kwargs.setdefault("formatter_class", argparse.RawDescriptionHelpFormatter)
+        if prog is not None:
+            kwargs.setdefault("prog", f"{prog} {name}")
+        return add_parser(name, **kwargs)
+
+    sub.add_parser = _with_docs
+    return sub
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=_invoked_as(),
@@ -186,15 +205,11 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # Wrapped so that every parser created below carries the manual without
     # each of sixteen call sites remembering to. One that forgot would be the
-    # command whose reader most needed it.
-    add_parser = sub.add_parser
-
-    def _with_docs(name, **kwargs):
-        kwargs.setdefault("epilog", DOCS)
-        kwargs.setdefault("formatter_class", argparse.RawDescriptionHelpFormatter)
-        return add_parser(name, **kwargs)
-
-    sub.add_parser = _with_docs
+    # command whose reader most needed it. The nested ones are wrapped too:
+    # `collector list` and `connection use` printed no manual while only these
+    # were. The name is given as well, because a prog derived from the custom
+    # usage above read `m365g [--version] COMMAND ... list-rules`.
+    _documented(sub, prog=_invoked_as())
 
     listing = sub.add_parser(
         "list-rules", help="every rule, with the kind of claim it makes"
@@ -757,7 +772,9 @@ def _build_parser() -> argparse.ArgumentParser:
             "collector declares and what the proof registry records."
         ),
     )
-    collector_sub = collectors.add_subparsers(dest="collector_command", required=True)
+    collector_sub = _documented(
+        collectors.add_subparsers(dest="collector_command", required=True)
+    )
     collector_list = collector_sub.add_parser(
         "list", help="every collector, with its command, service and state"
     )
@@ -916,7 +933,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "connection",
         help="the stored connections: list them, choose one, remove one",
     )
-    connection_sub = connection.add_subparsers(dest="connection_command", required=True)
+    connection_sub = _documented(
+        connection.add_subparsers(dest="connection_command", required=True)
+    )
     connection_list = connection_sub.add_parser(
         "list", help="every stored connection. Reaches no tenant"
     )
@@ -4298,7 +4317,7 @@ def _what_can_be_read() -> str:
         for path, name in reads:
             command = f"{_invoked_as()} {group.name} {' '.join(path)}"
             lines.append(f"  {command.ljust(36)}  {collecting.SLICES[name].describes}")
-    lines += ["", "Add --help to any of them for what it needs."]
+    lines += ["", "Add --help to any of them for what it needs.", "", DOCS]
     return "\n".join(lines)
 
 
@@ -4482,12 +4501,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         print(_what_can_be_read(), file=sys.stderr)
         return 2
-    if flat != given and flat[0] != "collect":
-        # A mistake made under a grouped name is reported under that name.
+    named = grouping.grouped_name(given)
+    if named is not None:
+        # A mistake made under a grouped name is reported under that name. A
+        # read was left out, so `spo site list --period D1` was reported as an
+        # error of `m365g [--version] COMMAND ... collect`.
         subs = argparse._SubParsersAction
         action = next(a for a in parser._actions if isinstance(a, subs))
-        path = given[: len(given) - len(flat) + 1]
-        action.choices[flat[0]].prog = f"{_invoked_as()} {' '.join(path)}"
+        target = action.choices[flat[0]]
+        target.prog = f"{_invoked_as()} {' '.join(named)}"
+        if flat[0] == "collect":
+            # The read's name already says which collection: a usage line
+            # asking for SLICE again could not be pasted back.
+            target.usage = "%(prog)s [options]"
     try:
         given = _uniform_output(parser, grouping.regroup(given))
     except _Refused as refusal:

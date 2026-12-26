@@ -30,6 +30,16 @@ ships in a release of its own.
   an older assessment reviewed against a current register read the opposite of
   what had happened. It names both versions and claims no direction. Observed
   in the same tenant test, and the disposition was right both times.
+- **No usage line could be pasted back into a shell.** Every command's usage
+  read `usage: m365g [--version] COMMAND ... list-rules`, because the overview's
+  usage became each command's name. Each reads `usage: m365g list-rules` now,
+  nested commands included. A mistake under a grouped read, such as `m365g spo
+  site list --period D1`, is reported under that name and not as one of `m365g
+  [--version] COMMAND ... collect`, as other grouped commands already were.
+- **Seven help texts did not name the manual**, which every `--help` is meant
+  to: `collector list`, `describe` and `test`, `connection list`, `use` and
+  `remove`, and the list of reads `collect --help` prints. They do now, and a
+  test walks every parser, nested ones included.
 
 ### Changed
 

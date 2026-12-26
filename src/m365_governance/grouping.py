@@ -163,6 +163,21 @@ def regroup(argv: list[str]) -> list[str]:
     return argv
 
 
+def grouped_name(argv: list[str]) -> list[str] | None:
+    """The words of `argv` that name a grouped path, or None if none does.
+
+    `regroup` replaces them, and how many it replaced is not readable from
+    what it returns: a read stands for two words, `collect SLICE`, and a
+    command for one.
+    """
+    if not argv or argv[0] not in BY_NAME:
+        return None
+    for path in sorted(BY_NAME[argv[0]].paths, key=len, reverse=True):
+        if tuple(argv[1 : 1 + len(path)]) == path:
+            return argv[: 1 + len(path)]
+    return None
+
+
 def listing(group: Group, command: str, describe) -> str:
     """What a group contains, for a person. `describe` says what a flat command does."""
     rows = [
