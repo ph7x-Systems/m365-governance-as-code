@@ -264,7 +264,6 @@ def test_every_collection_after_one_login_does_not_ask_again(machine, monkeypatc
     ]
 
 
-@needs_protected_storage
 def test_the_guide_names_every_collection_that_reads_microsoft_graph():
     """The guide says how the Microsoft Graph reads sign in, by name.
 
@@ -290,6 +289,7 @@ def test_the_guide_names_every_collection_that_reads_microsoft_graph():
     assert set(named) == graph
 
 
+@needs_protected_storage
 def test_login_reports_authentication_and_authorization_apart(machine):
     out = _login(machine, "--format", "json")
     assert out.returncode == 0, out.stderr
