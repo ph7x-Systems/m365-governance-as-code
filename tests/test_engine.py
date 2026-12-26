@@ -1144,6 +1144,7 @@ def test_a_tenant_with_one_global_administrator_has_no_way_back(fixture, outcome
     [
         ("entra-global-administrators-all-synced", Outcome.FAIL),
         ("entra-global-administrators-healthy", Outcome.PASS),
+        ("entra-global-administrators-principal-refused", Outcome.UNKNOWN),
     ],
 )
 def test_every_administrator_synced_from_on_premises_shares_one_dependency(
@@ -1160,6 +1161,8 @@ def test_every_administrator_synced_from_on_premises_shares_one_dependency(
 
     Zero cloud-only out of zero users is not the same sentence as zero out of
     three, so the rule only asks where a user assignment was actually observed.
+    And one synchronised account read beside one that was refused is not
+    every account: the count is a lower bound, and the rule does not fail.
     """
     from conftest import rule
 

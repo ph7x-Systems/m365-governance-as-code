@@ -32,7 +32,7 @@ from typing import Any
 
 from . import collecting, graph_slice
 from .connecting import tenant_host
-from .graph import GLOBAL, GraphReader, Read, Transport
+from .graph import GLOBAL, GraphReader, Read, Transport, least_privilege
 from .graph_slice import HOW, TOKEN_VARIABLE, Origin  # noqa: F401  (re-exported)
 
 #: The role whose assignments this counts, by the template identifier Microsoft
@@ -188,14 +188,30 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
         *((area, reader.one(path)) for area, path in SINGLE.items()),
     ]
 
+    # THE PRINCIPALS ARE PART OF THE AREA, SO THEY ARE READ BEFORE ITS COVERAGE
+    # IS WRITTEN. The role assignments arriving is half of the global
+    # administrators area; the other half is one read per principal, and an
+    # area whose second half was refused was recorded as completed.
+    summaries = {
+        area: _privileged_summary(read.items, reader)
+        for area, read in reads
+        if area == "global-administrators" and read.unavailable is None
+    }
+
     for area, read in reads:
-        if read.unavailable is None:
-            outcome.completed.append(area)
+        if read.unavailable is not None:
+            outcome.unavailable[area] = {
+                "state": graph_slice.coverage_state(read.unavailable.state),
+                "detail": read.unavailable.detail,
+            }
             continue
-        outcome.unavailable[area] = {
-            "state": graph_slice.coverage_state(read.unavailable.state),
-            "detail": read.unavailable.detail,
-        }
+        _facts, in_part = summaries.get(area, (None, None))
+        if in_part is not None:
+            # Read in part is never completed: the same account a paged read
+            # that stopped early gives of itself.
+            outcome.unavailable[area] = in_part
+            continue
+        outcome.completed.append(area)
 
     coverage = {
         "requested": [graph_slice.key(area) for area in outcome.requested],
@@ -223,7 +239,15 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
             )
             continue
         outcome.documents.append(
-            _document_for(area, read, reader, host, observed_at, coverage)
+            _document_for(
+                area,
+                read,
+                host,
+                observed_at,
+                coverage,
+                reader=reader,
+                summary=summaries.get(area, (None, None))[0],
+            )
         )
 
     return outcome
@@ -232,10 +256,12 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
 def _document_for(
     area: str,
     read: Read,
-    reader: GraphReader,
     host: str,
     observed_at: str,
     coverage: dict[str, Any],
+    *,
+    reader: GraphReader,
+    summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One document per AREA, and never one per principal.
 
@@ -247,7 +273,8 @@ def _document_for(
     """
     family = graph_slice.key(area)
     if area == "global-administrators":
-        facts = {family: _privileged_summary(read.items, reader)}
+        assert summary is not None, "the principals are read before the document"
+        facts = {family: summary}
         display = DISPLAY[area]
     elif area == "authentication-methods-policy":
         item = read.items[0] if read.items else {}
@@ -377,8 +404,11 @@ def _consent_policies(item: dict[str, Any]) -> dict[str, Any]:
 
 def _privileged_summary(
     items: list[dict[str, Any]], reader: GraphReader
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, str] | None]:
     """Role assignments counted, with no name ever received.
+
+    Returns the facts, and the reason the area was read only in part, or
+    `None` when every principal answered.
 
     ONE SMALL READ PER PRINCIPAL, AND NOT ONE LARGE ONE. Asking the directory
     for each account by the identifier the assignment already gave, selecting
@@ -395,27 +425,39 @@ def _privileged_summary(
     `users`. The local reading is written down rather than pushed into the
     reader, whose general mapping is correct as it stands.
 
-    FOUR COUNTS AND NOT THREE. A principal the directory would not answer
-    about is neither cloud-only nor synchronised: it is a reading that did not
-    happen, and folding it into either count would let a rule conclude from
-    evidence nobody collected. Microsoft documents `onPremisesSyncEnabled` as
-    `true` when the object is synced from an on-premises directory, so
-    anything else that was actually returned is not currently synced.
+    FIVE COUNTS, AND A PRINCIPAL NOBODY READ IS ONE OF THEM. A principal whose
+    read was refused is neither a user nor anything else, and it was dropped:
+    counted nowhere, so one refused read among synchronised accounts made
+    `cloud_only` an exact zero and a rule concluded that every administrator
+    was synchronised, and refusing them all made the tenant one with no user
+    administrators to judge. It is counted as not read, and every count it
+    could have changed is published as `partial`, which the engine reads as a
+    lower bound: a cloud-only account that was read still settles the
+    question, and none being read settles nothing. A user whose
+    `onPremisesSyncEnabled` was not returned does the same to the two origin
+    counts. Microsoft documents the property as `true` when the object is
+    synced from an on-premises directory, so anything else that was actually
+    returned is not currently synced.
     """
+    principals = sorted({str(item.get("principalId") or "") for item in items} - {""})
     users = 0
     others = 0
     synced = 0
     established = 0
+    refused: dict[str, int] = {}
 
-    for principal in sorted(
-        {str(item.get("principalId") or "") for item in items} - {""}
-    ):
+    for principal in principals:
         read = reader.one(PRINCIPAL.format(id=principal))
         if read.unavailable is not None:
             if read.unavailable.state == "not-supported":
                 # Not in `users`: a service principal, a group, or an object
                 # this directory no longer holds. Not a person either way.
                 others += 1
+            else:
+                # Counted by state and never by detail: the detail names the
+                # principal's path, and no principal is written down here.
+                state = graph_slice.coverage_state(read.unavailable.state)
+                refused[state] = refused.get(state, 0) + 1
             continue
         users += 1
         account = read.items[0] if read.items else {}
@@ -425,9 +467,20 @@ def _privileged_summary(
         if account["onPremisesSyncEnabled"] is True:
             synced += 1
 
-    def observed(value: int, field_name: str) -> dict[str, Any]:
-        return {
-            "state": "observed",
+    unread = sum(refused.values())
+    origin_unread = unread + users - established
+    who = (
+        f"{unread} of the {len(principals)} principals holding the role "
+        f"{'was' if unread == 1 else 'were'} not read, so this is a lower bound"
+    )
+    origin = (
+        f"the origin of {origin_unread} of the {len(principals)} principals "
+        "holding the role was not read, so this is a lower bound"
+    )
+
+    def counted(value: int, field_name: str, unsettled: str | None) -> dict[str, Any]:
+        fact: dict[str, Any] = {
+            "state": "observed" if unsettled is None else "partial",
             "value": value,
             # THE RAW PROVENANCE IS THE COUNT, NOT THE ROWS. Every other fact in
             # this engine carries what it read; this one carries what it counted
@@ -435,27 +488,53 @@ def _privileged_summary(
             # in this shape the rows were never received to carry.
             "raw": {"field": field_name, "value": value},
         }
+        if unsettled is not None:
+            fact["detail"] = unsettled
+        return fact
 
-    return {
-        "assignments": observed(len(items), "roleAssignments (count)"),
-        "user_assignments": observed(users, "principals answering in users (count)"),
-        "service_principal_assignments": observed(
-            others, "principals not answering in users (count)"
+    facts = {
+        "assignments": counted(len(items), "roleAssignments (count)", None),
+        "user_assignments": counted(
+            users, "principals answering in users (count)", who if unread else None
         ),
-        "synced_from_on_premises": observed(
-            synced, "onPremisesSyncEnabled true (count)"
+        "service_principal_assignments": counted(
+            others,
+            "principals not answering in users (count)",
+            who if unread else None,
         ),
-        "cloud_only": observed(
-            established - synced, "onPremisesSyncEnabled returned and not true (count)"
+        "synced_from_on_premises": counted(
+            synced,
+            "onPremisesSyncEnabled true (count)",
+            origin if origin_unread else None,
         ),
-        "principals_not_established": observed(
-            users - established, "onPremisesSyncEnabled not returned (count)"
+        "cloud_only": counted(
+            established - synced,
+            "onPremisesSyncEnabled returned and not true (count)",
+            origin if origin_unread else None,
+        ),
+        "principals_not_established": counted(
+            users - established, "onPremisesSyncEnabled not returned (count)", None
+        ),
+        "principals_not_read": counted(
+            unread, "principals the directory did not answer about (count)", None
         ),
         "role_definition_id": {
             "state": "observed",
             "value": GLOBAL_ADMINISTRATOR,
             "raw": {"field": "roleDefinitionId", "value": GLOBAL_ADMINISTRATOR},
         },
+    }
+    if not unread:
+        return facts, None
+    scope, _role = least_privilege(PRINCIPAL) or ("not established", None)
+    states = ", ".join(f"{n} {state}" for state, n in sorted(refused.items()))
+    return facts, {
+        "state": "partial",
+        "detail": (
+            f"{unread} of the {len(principals)} principals holding the role could "
+            f"not be read ({states}), so who they are is counted in part and "
+            f"every count of them is a lower bound. Reading them needs {scope}."
+        ),
     }
 
 

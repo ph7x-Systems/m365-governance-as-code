@@ -396,6 +396,16 @@ CASES = {
         policy(allowInvitesFrom="adminsAndGuestInviters"),
         refuses=(ROLES,),
     ),
+    # ONE PRINCIPAL REFUSED. The assignments arrive and one of the two accounts
+    # holding the role is refused when it is asked about, so the area is read
+    # in part and every count of who they are is a lower bound: the account
+    # that was read is synchronised, and nothing says the other one is.
+    "entra-global-administrators-principal-refused": Case(
+        ROLES_DOCUMENT,
+        [assignment(1, synced=True), assignment(2, synced=None)],
+        policy(allowInvitesFrom="adminsAndGuestInviters"),
+        refuses=("user-0002",),
+    ),
     "entra-authentication-methods-refused": Case(
         METHODS_DOCUMENT,
         TWO_ADMINISTRATORS,

@@ -98,6 +98,14 @@
           "value": 0
         }
       },
+      "principals_not_read": {
+        "state": "observed",
+        "value": 0,
+        "raw": {
+          "field": "principals the directory did not answer about (count)",
+          "value": 0
+        }
+      },
       "role_definition_id": {
         "state": "observed",
         "value": "62e90394-69f5-4237-9190-012177145e10",

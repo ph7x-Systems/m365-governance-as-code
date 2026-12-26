@@ -221,6 +221,20 @@ paths was a refusal that exited as a result.
   writes them now. A refused Conditional Access read is still a fact about the
   tenant, because its policies are a population and a refusal names none of
   them.
+- **`ENTRA-ROLE-003` concluded about accounts nobody read.** The collector
+  reads each Global Administrator once to learn where the account originates,
+  and a principal whose read was refused was counted nowhere. One refused read
+  beside synchronised accounts made the cloud-only count an exact zero, and the
+  rule failed, saying every administrator is synchronised; every read refused
+  made a tenant with no user administrators, and the rule was not applicable.
+  A refused principal is now counted as not read, the area is recorded as read
+  in part with the scope reading them needs, and every count it could change
+  is published as a lower bound, as are the origin counts when a user's
+  `onPremisesSyncEnabled` was not returned. The rule moves to v2.0 and fails
+  on a cloud-only count below one rather than equal to zero, so one cloud-only
+  account that was read still passes, and with none read it answers
+  `unknown`. The assignments the other two role rules count were read whole,
+  and those rules still decide.
 
 ## 1.0.0b10 — 2026-11-12
 
