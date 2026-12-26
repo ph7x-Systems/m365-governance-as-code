@@ -340,9 +340,12 @@ if (-not $OutputPath) {
     throw "Mode $Mode writes evidence and needs -OutputPath."
 }
 
+# The session is open by now, so every document says what it was granted, read
+# from the session's own token by the same function the connect check uses.
 Initialize-Evidence -CollectorName $CollectorName `
     -CollectorVersion $CollectorVersion -TenantHost $TenantHost `
-    -IdentityKind $identityKind -IdentityMethod $identityMethod -ClientId $ClientId
+    -IdentityKind $identityKind -IdentityMethod $identityMethod -ClientId $ClientId `
+    -Scopes (Get-SessionGrant).scopes
 
 
 # --- collect -----------------------------------------------------------------

@@ -24,6 +24,18 @@ $script:TenantHost = $null
 $script:IdentityKind = 'delegated'
 $script:IdentityMethod = 'interactive'
 $script:ClientId = $null
+# $null until a session reports its grants. An empty list is an observation,
+# that the session held none, and is kept apart from a grant nobody read.
+$script:Scopes = $null
+
+function ConvertTo-GrantList {
+    # One spelling of a grant list for every caller: no empty entries, each
+    # name once, in a stable order so that the same session writes the same
+    # bytes. $null stays $null: nothing reported is not an empty report.
+    param([string[]] $Scopes)
+    if ($null -eq $Scopes) { return $null }
+    , @($Scopes | Where-Object { $_ } | ForEach-Object { [string] $_ } | Sort-Object -Unique)
+}
 
 function Initialize-Evidence {
     <#
@@ -53,15 +65,55 @@ function Initialize-Evidence {
         [Parameter()] [ValidateSet('interactive', 'device-code', 'certificate')] [string] $IdentityMethod = 'interactive',
         # The application the run authenticated as. Never the certificate,
         # never the key, never the token: a client id names a registration an
-        # administrator can look up, and the rest is a credential.
-        [Parameter()] [string] $ClientId
+        # administrator can look up, and the rest is a credential. Passed only
+        # by a caller that signs in AS that application; a sign-in that uses a
+        # module's own registration records the one the session reports, with
+        # Set-EvidenceSession, or none.
+        [Parameter()] [string] $ClientId,
+        # WHAT THE SESSION WAS GRANTED, as the session itself reports it. Left
+        # out, or $null, when nothing has read it, and the document then says
+        # `not-established`: a list of grants that nobody read is a claim, not
+        # provenance. An empty list says the session held none.
+        [Parameter()] [string[]] $Scopes
     )
     $script:CollectorName = $CollectorName
     $script:CollectorVersion = $CollectorVersion
     $script:TenantHost = $TenantHost
     $script:IdentityKind = $IdentityKind
     $script:IdentityMethod = $IdentityMethod
-    $script:ClientId = $ClientId
+    # An unbound [string] parameter is '' rather than $null, and '' written
+    # into a document is a client id that names nothing.
+    $script:ClientId = if ($ClientId) { $ClientId } else { $null }
+    $script:Scopes = ConvertTo-GrantList $Scopes
+}
+
+function Set-EvidenceSession {
+    <#
+        .SYNOPSIS
+        Records what the open session turned out to be, for every later
+        envelope.
+
+        .DESCRIPTION
+        A collector learns what it was granted only once it has connected, and
+        it must be able to write a document before that: the one that says a
+        prerequisite is missing is written without any sign-in. So provenance
+        is initialized first and completed here, from the session.
+
+        Only what is passed changes. Scopes passed as $null are what a session
+        that reports no grants says, and they stay unestablished. A client id
+        is replaced only when the session reported one, because a session that
+        does not say which application it is has not said that there is none.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter()] [string[]] $Scopes,
+        [Parameter()] [string] $ClientId
+    )
+    if (-not $script:CollectorName) {
+        throw 'Initialize-Evidence was not called: there is no provenance to complete.'
+    }
+    if ($PSBoundParameters.ContainsKey('Scopes')) { $script:Scopes = ConvertTo-GrantList $Scopes }
+    if ($ClientId) { $script:ClientId = $ClientId }
 }
 
 function New-Unavailable {
@@ -195,7 +247,15 @@ function New-Evidence {
             client_id         = $script:ClientId
             # How it got here, which is a different question from who read it.
             acquisition       = 'collected'
-            scopes            = @('AllSites.Read')
+            # WHAT THE SESSION HELD, AS IT REPORTED IT. This was the constant
+            # `AllSites.Read`, on every document from every collector here:
+            # the Exchange and licensing documents claimed a SharePoint grant
+            # neither had asked for, and a SharePoint run holding
+            # Sites.FullControl.All claimed the narrower one. A grant nobody
+            # read is `not-established`, the contract's word for unknown, and
+            # never `[]`, which docs/EVIDENCE-SCHEMA.md reads as "no
+            # permissions were needed".
+            scopes            = @(if ($null -eq $script:Scopes) { 'not-established' } else { $script:Scopes })
         }
         coverage       = [ordered]@{
             requested   = $Requested
@@ -283,4 +343,4 @@ function Get-SafeName {
     return ($Value -replace '^https?://', '' -replace '[^A-Za-z0-9._-]', '-').Trim('-')
 }
 
-Export-ModuleMember -Function New-Unavailable, New-TenantIdentity, New-ScalarFact, New-AbsentFact, Resolve-FailureState, New-Evidence, Write-Evidence, Get-SafeName, Initialize-Evidence
+Export-ModuleMember -Function New-Unavailable, New-TenantIdentity, New-ScalarFact, New-AbsentFact, Resolve-FailureState, New-Evidence, Write-Evidence, Get-SafeName, Initialize-Evidence, Set-EvidenceSession

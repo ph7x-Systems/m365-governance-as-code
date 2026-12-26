@@ -76,6 +76,12 @@ seen. A delegated run sees what one person sees, and a report built from it
 must not be read as a tenant-wide statement. This field is the difference
 between a partial audit and a misleading one.
 
+`scopes` are the grants the session reported, read from its own token or its
+own context, and never the ones a collector expects to hold. A session that
+reports none it can be read for says `scopes: [not-established]`: Exchange
+Online exposes no grant on its connection. That is never written `[]`, which
+says the session was read and held no grant, a different claim.
+
 `not-established` is the third identity, and it means the evidence does not say
 who observed it. Common in an import, and an honest answer rather than a
 missing one.

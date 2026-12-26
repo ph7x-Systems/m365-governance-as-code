@@ -26,6 +26,8 @@
         # New-AbsentFact and New-Evidence, all in Evidence.psm1, and all of
         # them build a hashtable in memory. `New` is the approved verb for
         # constructing an object; the rule reads it as constructing a resource.
+        # The fifth is Set-EvidenceSession, beside them, which records what a
+        # session was granted in that module's own variables and nowhere else.
         # Nothing here changes anything a -WhatIf could decline. The one
         # function that touches a disk is Write-Evidence, which is named for it
         # and is the collector's entire purpose.

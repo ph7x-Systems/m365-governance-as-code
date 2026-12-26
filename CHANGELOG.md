@@ -119,6 +119,19 @@ paths was a refusal that exited as a result.
   assessment is refused, naming both. Evidence from before this version filed
   Exchange and licensing documents under the address it was given, so a mix
   of those and Graph evidence is refused until they are collected again.
+- **Every PowerShell document claimed the grant `AllSites.Read`.** The scope
+  was a constant in the shared evidence module. Exchange and licensing
+  documents claimed a SharePoint grant neither collector asks for, a SharePoint
+  run holding `Sites.FullControl.All` claimed the narrower one, and Exchange
+  documents also named SharePoint Online as their source. A document now
+  records the grants its session reports: the SharePoint token's `scp` or
+  `roles` claims, or the Graph session's own scopes. A grant nobody read is
+  `not-established`, and never `[]`, which says the session held none; Exchange
+  Online exposes no grant, so its documents say `not-established`. Exchange
+  documents name Exchange Online. A client id is recorded only when the
+  collector signed in as that application, or when the session reports it. An
+  interactive Exchange or licensing sign-in uses the module's own registration,
+  and the id it had been given was recorded anyway.
 - **`governance run --profile NAME` planned every collector.** It read the
   name as a path, did not find it, and planned the whole collection for a
   selection of two rules. The plan now resolves the profile the way the

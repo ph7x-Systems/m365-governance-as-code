@@ -91,9 +91,17 @@ $identityMethod = if ($CertificatePath) { 'certificate' } elseif ($DeviceLogin) 
 if (-not $TenantHost) {
     throw 'Get-ExchangeEvidence needs -TenantHost: evidence that does not say which organisation it is about is not evidence.'
 }
+# THE APPLICATION IS RECORDED ONLY WHEN THIS SCRIPT SIGNS IN AS IT. A
+# certificate sign-in passes -AppId; an interactive or device sign-in passes no
+# application and uses the module's own, and the document named the client id
+# it had been given anyway. Get-ConnectionInformation reports AppId for
+# certificate connections only, and no session property reports the grants,
+# so the grants are left unestablished rather than written from memory.
+# https://learn.microsoft.com/powershell/module/exchangepowershell/get-connectioninformation
 Initialize-Evidence -CollectorName 'exo-collector' -CollectorVersion '0.1.0' `
     -TenantHost $TenantHost -IdentityKind $identityKind `
-    -IdentityMethod $identityMethod -ClientId $ClientId
+    -IdentityMethod $identityMethod `
+    -ClientId $(if ($CertificatePath) { $ClientId } else { $null })
 
 # THE MODULE IS A FACT ABOUT THIS MACHINE, NOT ABOUT THE TENANT. Reported as
 # `not-supported` naming what is missing, so a caller can tell an absent
@@ -127,7 +135,7 @@ if ($missing.Count -gt 0) {
                     detail = "requires $($missing -join ', ')"
                 }
             }) `
-            -SourceApi 'ExchangeOnlineManagement')
+            -SourceApi 'ExchangeOnlineManagement' -SourceSystem 'Exchange Online')
     return
 }
 
@@ -172,7 +180,7 @@ try {
             -Facts (Get-ForwardingFact) `
             -Requested @('forwarding') -Completed @('forwarding') `
             -Unavailable ([ordered]@{}) `
-            -SourceApi 'ExchangeOnlineManagement')
+            -SourceApi 'ExchangeOnlineManagement' -SourceSystem 'Exchange Online')
 }
 finally {
     try { Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null }

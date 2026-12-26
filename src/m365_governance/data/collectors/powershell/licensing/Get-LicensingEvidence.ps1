@@ -148,9 +148,13 @@ $identityKind = if ($CertificateThumbprint) { 'application' } else { 'delegated'
 $identityMethod = if ($CertificateThumbprint) { 'certificate' }
 elseif ($DeviceLogin) { 'device-code' } else { 'interactive' }
 
+# The application is the one given only when this script signs in AS it, with
+# a certificate. A delegated sign-in uses the Graph SDK's own registration,
+# which the session reports once it is open (below).
 Initialize-Evidence -CollectorName 'm365-licensing-collector' `
     -CollectorVersion '0.1.0' -TenantHost $TenantHost `
-    -IdentityKind $identityKind -IdentityMethod $identityMethod -ClientId $ClientId
+    -IdentityKind $identityKind -IdentityMethod $identityMethod `
+    -ClientId $(if ($CertificateThumbprint) { $ClientId } else { $null })
 
 $absent = Test-GraphAvailable
 if ($absent.Count -gt 0) {
@@ -211,6 +215,17 @@ if ($absent.Count -gt 0) {
 
 Connect-Directory -Tenant $TenantId -App $ClientId `
     -Thumbprint $CertificateThumbprint -Device:$DeviceLogin
+
+# WHAT THE SESSION TURNED OUT TO BE, from the session. A delegated sign-in here
+# uses the Graph SDK's own registration, not the client id this script was
+# given, and the document recorded the one it was given. Get-MgContext reports
+# the application that signed in and the permissions it holds, delegated or
+# application. Scopes it reports as null stay `not-established`, and an empty
+# list it reports is recorded as the empty grant it is.
+$session = Get-MgContext
+if ($session) {
+    Set-EvidenceSession -Scopes $session.Scopes -ClientId ([string] $session.ClientId)
+}
 
 if ($Mode -eq 'Connect') {
     $me = Get-MgContext
