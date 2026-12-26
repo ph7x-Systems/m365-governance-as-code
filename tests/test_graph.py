@@ -612,3 +612,25 @@ def test_a_refusal_names_the_permission_of_the_surface_that_refused():
     )
     other = Unavailable.of(403, "security/secureScores").detail
     assert "Policy.Read.All" not in other and "--help" in other
+    methods = Unavailable.of(403, "policies/authenticationMethodsPolicy").detail
+    assert "Policy.Read.AuthenticationMethod" in methods
+    assert "Authentication Policy Administrator" in methods
+    roles = Unavailable.of(
+        403, "roleManagement/directory/roleAssignments?$filter=x"
+    ).detail
+    assert "RoleManagement.Read.Directory" in roles
+    assert "Privileged Role Administrator" in roles
+
+
+def test_a_surface_whose_reference_names_no_role_is_not_given_one():
+    """The Security Defaults reference names a scope and no directory role.
+
+    A neighbour's role would be a claim nobody read, so the refusal says the
+    reference names none.
+    """
+    detail = Unavailable.of(
+        403, "policies/identitySecurityDefaultsEnforcementPolicy"
+    ).detail
+    assert "Policy.Read.All" in detail
+    assert "names no directory role" in detail
+    assert "Global Reader" not in detail

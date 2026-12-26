@@ -191,6 +191,23 @@ paths was a refusal that exited as a result.
   the release check runs, now also puts every string a Graph rule compares with
   an enumerated property to the members the service's schema declares, and names
   the rules it cannot check because they compare a fact the collector derived.
+- **`tenant-governance` never asked for the scope its principal reads need.**
+  It reads each Global Administrator's `onPremisesSyncEnabled`, which takes
+  `User.Read.All` (a basic profile does not carry it), and declared three other
+  scopes. A delegated sign-in requests the scopes a collector declares and no
+  others, so it never asked for this one. The collector declares it now, the
+  dry run, `collector describe` and the capability map say so, and a test holds
+  every Graph collector to asking for each scope its own reads need. The
+  packaged fixtures recorded an identity holding two scopes, one that could not
+  have made those reads, and record the four now.
+- **Three refusals did not say what the refused read needs.** The role
+  assignments and the authentication methods policy that `tenant-governance`
+  reads, and the Security Defaults policy that `conditional-access` reads, had
+  no least privilege recorded, so a refusal of any of them sent its operator to
+  `--help`. Each refusal names its scope now, with the directory role its
+  reference names. The Security Defaults reference names none, and the refusal
+  says so rather than borrowing a role. A test holds every request a Graph
+  collector plans to a recorded least privilege.
 
 ## 1.0.0b10 — 2026-11-12
 

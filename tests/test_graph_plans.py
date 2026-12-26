@@ -19,7 +19,8 @@ from urllib.parse import unquote
 import pytest
 
 from m365_governance.cli import GRAPH_SLICES, main
-from m365_governance.graph import GraphReader
+from m365_governance.collecting import SLICES
+from m365_governance.graph import GraphReader, least_privilege
 
 TENANT = "https://contoso-admin.sharepoint.com"
 AT = "2026-11-12T10:00:00Z"
@@ -118,3 +119,33 @@ def test_the_dry_run_prints_the_plan_and_reaches_nothing(name, capsys, monkeypat
     assert code == 0
     for planned in GRAPH_SLICES[name].PLAN:
         assert f"GET {planned}" in out
+
+
+# ---------------------------------------------------------------------------
+# what each planned read needs, and whether the collector asks for it
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", sorted(GRAPH_SLICES))
+def test_every_planned_read_has_its_least_privilege_recorded(name):
+    """A refused read says what that read needs, so every read has an entry.
+
+    Three planned surfaces had none, and a refusal of any of them sent its
+    operator to `--help` for an answer the table could have given.
+    """
+    for planned in GRAPH_SLICES[name].PLAN:
+        assert least_privilege(planned), f"{name}: nothing recorded for {planned}"
+
+
+@pytest.mark.parametrize("name", sorted(GRAPH_SLICES))
+def test_a_collector_asks_for_every_scope_its_reads_need(name):
+    """A delegated sign-in requests the declared scopes and nothing else.
+
+    `tenant-governance` declared three, and its principal probe needs a fourth,
+    so a person signing in through the engine would have had every probe
+    refused by the scope list the engine itself requested.
+    """
+    declared = set(SLICES[name].permissions)
+    for planned in GRAPH_SLICES[name].PLAN:
+        scope, _role = least_privilege(planned)
+        assert scope in declared, f"{name} reads {planned} and never asks for {scope}"

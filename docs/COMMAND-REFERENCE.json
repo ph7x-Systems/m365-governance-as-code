@@ -308,7 +308,8 @@
    "permissions": [
     "Policy.Read.All",
     "RoleManagement.Read.Directory",
-    "Policy.Read.AuthenticationMethod"
+    "Policy.Read.AuthenticationMethod",
+    "User.Read.All"
    ],
    "needs": [
     "--tenant-url"

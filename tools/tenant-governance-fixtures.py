@@ -29,6 +29,7 @@ from dataclasses import dataclass
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
 from m365_governance import tenant_governance  # noqa: E402
+from m365_governance.collecting import SLICES  # noqa: E402
 from m365_governance.graph import GraphReader  # noqa: E402
 
 OUT = (
@@ -150,9 +151,15 @@ def assignment(n: int, *, synced=None, service_principal=False):
 
 
 def token() -> str:
+    """A stand-in application token holding what the slice declares.
+
+    TAKEN FROM THE SLICE, NOT WRITTEN BESIDE IT. The list here was two of the
+    scopes, so every fixture recorded an identity that could not have made the
+    principal probe its own counts came from: that read needs `User.Read.All`.
+    """
     body = {
         "tid": "c0ffee00-0000-4000-8000-000000000001",
-        "roles": ["Policy.Read.All", "RoleManagement.Read.Directory"],
+        "roles": list(SLICES[tenant_governance.NAME].permissions),
     }
     payload = base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip("=")
     return f"header.{payload}.signature"

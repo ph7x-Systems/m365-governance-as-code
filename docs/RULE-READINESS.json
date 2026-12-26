@@ -145,7 +145,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -187,7 +188,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -229,7 +231,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -271,7 +274,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -313,7 +317,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -355,7 +360,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -397,7 +403,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -439,7 +446,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -481,7 +489,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -523,7 +532,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -565,7 +575,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -607,7 +618,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {
@@ -649,7 +661,8 @@
    "permissions": [
     "Policy.Read.All",
     "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory"
+    "RoleManagement.Read.Directory",
+    "User.Read.All"
    ],
    "permission_established": true,
    "checks": {

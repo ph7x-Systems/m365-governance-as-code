@@ -767,10 +767,16 @@ SLICES = {
                 "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled"
                 " (once per principal, so that no display name is ever received)",
             ),
+            # EVERY READ THE SLICE MAKES, THE PROBE INCLUDED. The per-principal
+            # probe reads `onPremisesSyncEnabled`, which no basic-profile scope
+            # returns, and a delegated sign-in requests these and nothing else:
+            # without `User.Read.All` every probe was refused by the scope list
+            # this engine itself asked for.
             permissions=(
                 "Policy.Read.All",
                 "RoleManagement.Read.Directory",
                 "Policy.Read.AuthenticationMethod",
+                "User.Read.All",
             ),
             # WHAT THE READ CANNOT SEE, said where a reader meets the slice
             # rather than only inside the rules. Eligible assignments under

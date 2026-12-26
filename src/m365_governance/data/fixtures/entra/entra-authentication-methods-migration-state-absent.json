@@ -9,7 +9,9 @@
     "identity_kind": "application",
     "scopes": [
       "Policy.Read.All",
-      "RoleManagement.Read.Directory"
+      "RoleManagement.Read.Directory",
+      "Policy.Read.AuthenticationMethod",
+      "User.Read.All"
     ],
     "acquisition": "collected",
     "tenant": {

@@ -140,12 +140,29 @@ class Identity:
 #: refused read of applications told its operator to request a policy
 #: permission. A surface with no entry is told where the answer is recorded
 #: rather than given somebody else's.
-NEEDS = {
+#:
+#: EVERY SURFACE A GRAPH COLLECTOR PLANS HAS AN ENTRY, and a test holds it.
+#: Three did not -- the role assignments and the authentication methods policy
+#: of `tenant-governance`, and the Security Defaults read of
+#: `conditional-access` -- so a refusal of any of them sent its operator to
+#: `--help` for an answer this table could have given. A role of `None` is a
+#: reference page that names no directory role, and the refusal says so rather
+#: than borrowing a neighbour's.
+NEEDS: dict[str, tuple[str, str | None]] = {
     "identity/conditionalAccess": (
         "Policy.Read.All",
         "Global Reader or Conditional Access Administrator",
     ),
+    "policies/identitySecurityDefaultsEnforcementPolicy": ("Policy.Read.All", None),
     "policies/authorizationPolicy": ("Policy.Read.All", "Global Reader"),
+    "policies/authenticationMethodsPolicy": (
+        "Policy.Read.AuthenticationMethod",
+        "Global Reader or Authentication Policy Administrator",
+    ),
+    "roleManagement/directory/roleAssignments": (
+        "RoleManagement.Read.Directory",
+        "Directory Readers, Global Reader or Privileged Role Administrator",
+    ),
     "applications": ("Application.Read.All", "Global Reader or Directory Readers"),
     "servicePrincipals": (
         "Application.Read.All",
@@ -156,13 +173,28 @@ NEEDS = {
 }
 
 
-def _needs(path: str) -> str:
-    for start, (scope, role) in NEEDS.items():
+def least_privilege(path: str) -> tuple[str, str | None] | None:
+    """The scope and directory role a surface needs, or `None` if unrecorded."""
+    for start, needs in NEEDS.items():
         if path.lstrip("/").startswith(start):
+            return needs
+    return None
+
+
+def _needs(path: str) -> str:
+    needs = least_privilege(path)
+    if needs is not None:
+        scope, role = needs
+        if role is None:
             return (
-                f"Least privilege for this surface is {scope}, and a delegated "
-                f"identity additionally needs a directory role such as {role}."
+                f"Least privilege for this surface is {scope}. Its reference "
+                "names no directory role for a delegated identity, so none is "
+                "named here."
             )
+        return (
+            f"Least privilege for this surface is {scope}, and a delegated "
+            f"identity additionally needs a directory role such as {role}."
+        )
     return (
         "The least privilege this surface needs is recorded with its collector "
         "(the Permissions line of the command's --help); a delegated identity "
