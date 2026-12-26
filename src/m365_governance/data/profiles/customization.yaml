@@ -1,0 +1,19 @@
+# Pairs with `collect customization`.
+#
+# One rule, and the collection reads more than it decides from. The other
+# surfaces this collection records are controls Microsoft documents as reaching
+# less than their names suggest, so they stay inventory; the reason is written
+# beside the slice in `collecting.py`, where the next reader meets it.
+#
+# A PROFILE OF ITS OWN BECAUSE THE DEFAULT IS EVERY RULE. Paired with the
+# default profile, one customization document returned one answer and fifteen
+# `unknown` results from rules that never read it.
+
+name: customization
+description: >
+  Which sites permit custom script, separated from the sites where the run
+  could not read whether they do. Evaluate against evidence collected with
+  `collect customization`.
+
+rules:
+  - SPO-SCRIPT-001

@@ -1382,6 +1382,9 @@ def _cmd_collect(args) -> int:
         if kept
         else tempfile.TemporaryDirectory(prefix="m365g-")
     )
+    # Read by the line that names the next step: a temporary directory is gone
+    # when this command returns, so that line must not send anybody to it.
+    args.evidence_kept = kept is not None
     with holder as where:
         args.output = Path(where)
         started = time.time() - 1
@@ -1858,14 +1861,37 @@ def _report_collection(args, chosen, outcome) -> int:
     else:
         print(f"\n{len(outcome.written)} evidence documents in {outcome.seconds:.1f}s.")
     _report_manifest(outcome)
-    # Named rather than assumed: the pairing between a collection and the
-    # rules that read it is the difference between a report and a wall of
-    # `unknown` for facts nobody requested.
-    print(
-        f"Evaluate with:  {COMMAND} evaluate --profile "
-        f"profiles/{chosen.profile}.yaml --evidence {args.output}"
-    )
+    print(_next_step(args, chosen))
     return 0
+
+
+def _next_step(args, chosen) -> str:
+    """The command that reads what a collection wrote, as it can be run.
+
+    Named rather than assumed: the pairing between a collection and the rules
+    that read it is the difference between a report and a wall of `unknown`
+    for facts nobody requested.
+
+    THREE WAYS THIS LINE WAS WRONG, each proved by running what it printed:
+
+    - the profile was a path, `profiles/<name>.yaml`, which resolves from no
+      installed copy and not from the root of the engine's own checkout, and
+      `evaluate` refuses a profile it cannot resolve with exit 2. The packaged
+      name resolves from anywhere;
+    - a view that kept nothing named the temporary directory its evidence was
+      written to, which is gone by the time anybody reads the line. It names
+      the directory `--evidence-out` would keep, as the line after it says;
+    - a collection no rule reads was told to evaluate against every rule. For
+      the agent inventory that is sixteen `unknown` results, so the line names
+      the slice's consumer instead.
+    """
+    if not chosen.produces_findings:
+        return f"No rule reads this evidence: it is for {chosen.consumed_by}."
+    where = args.output if getattr(args, "evidence_kept", True) else "DIRECTORY"
+    return (
+        f"Evaluate with:  {COMMAND} evaluate --profile {chosen.profile} "
+        f"--evidence {where}"
+    )
 
 
 def _cmd_connect(args) -> int:

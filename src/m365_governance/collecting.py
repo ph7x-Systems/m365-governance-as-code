@@ -471,11 +471,12 @@ SLICES = {
             "Classification",
             needs_site=True,
             needs_tenant=False,
-            # No profile of its own, and that is a decision rather than an
-            # omission. A profile selects rules, and the three classification
-            # rules are the only ones that read this evidence, so a profile
-            # naming them would repeat what the evidence already says.
-            profile="default",
+            # ITS OWN PROFILE, NOT THE DEFAULT. This said a profile naming the
+            # classification rules would repeat what the evidence already
+            # says, while `classification.yaml` named them. The default selects
+            # every rule, and one classification document returned four answers
+            # and twelve `unknown` results from rules that never read it.
+            profile="classification",
             describes="what a site records about the kind of content it holds",
             shaped_like="site-class-group-unlabelled",
             reads=("Get-PnPWeb", "Get-PnPSite"),
@@ -978,7 +979,8 @@ SLICES = {
             "Customization",
             needs_site=True,
             needs_tenant=False,
-            profile="default",
+            # Its own profile, for the reason `classification` has one.
+            profile="customization",
             # IT PRODUCES ONE NOW. `SPO-SCRIPT-001` reads whether the site
             # permits custom script, on Microsoft's documented advice and with
             # the consequence they state: script in a page runs as the person

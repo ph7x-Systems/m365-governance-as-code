@@ -11,6 +11,7 @@ import csv
 import io
 import json
 import os
+import shlex
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -131,6 +132,70 @@ def test_the_earlier_spelling_writes_evidence_and_prints_the_earlier_report(
     assert "evidence documents in" in out.stdout and "Evaluate with:" in out.stdout
     assert "NOT kept" not in out.stderr
     assert any(collecting.is_evidence(p) for p in where.rglob("*.json"))
+
+
+def _next_step(said: str) -> str:
+    return next(line for line in said.splitlines() if line.startswith("Evaluate with:"))
+
+
+def test_the_evaluate_line_after_a_collection_runs_as_printed(run, tmp_path):
+    """The line a collection ends with is a command, so it is run as printed.
+
+    It printed `--profile profiles/ownership.yaml`, a path that resolves from no
+    installed copy and not from the root of the engine's own checkout, and
+    `evaluate` refuses a profile it cannot resolve with exit 2. The step a
+    collection named next was a refusal.
+    """
+    where = tmp_path / "evidence"
+    out = run(
+        "collect",
+        "owners",
+        "--client-id",
+        CLIENT,
+        "--site-url",
+        SITE,
+        "--output",
+        where,
+    )
+    assert out.returncode == 0, out.stderr
+    argv = shlex.split(_next_step(out.stdout).removeprefix("Evaluate with:"))
+    assert argv[0] == cli.COMMAND and "--profile" in argv
+    evaluated = run(*argv[1:])
+    assert evaluated.returncode == 0, evaluated.stderr
+    assert "SPO-SITE-001" in evaluated.stdout
+
+
+def test_a_view_that_kept_nothing_names_no_deleted_directory_to_evaluate(run):
+    """A view's evidence lives in a temporary directory that is gone when the
+    command returns. The evaluate line named it, so the next step pointed at
+    nothing; it names the directory --evidence-out would keep instead."""
+    out = run(*OWNERS)
+    temporary = run.seen[-1][run.seen[-1].index("-OutputPath") + 1]
+    line = _next_step(out.stderr)
+    assert temporary not in line
+    assert line.endswith("--evidence DIRECTORY")
+    assert "--evidence-out DIRECTORY" in out.stderr
+
+
+def test_a_collection_no_rule_reads_names_what_does_instead_of_evaluate(run, tmp_path):
+    """An inventory slice was told to evaluate against every rule. For the
+    agent inventory that is sixteen `unknown` results about facts this
+    collection never asked for, so the line names its consumer instead."""
+    chosen = collecting.SLICES["agents"]
+    assert not chosen.produces_findings
+    out = run(
+        "collect",
+        "agents",
+        "--client-id",
+        CLIENT,
+        "--site-url",
+        SITE,
+        "--output",
+        tmp_path / "agents",
+    )
+    assert out.returncode == 0, out.stderr
+    assert "Evaluate with:" not in out.stdout
+    assert f"No rule reads this evidence: it is for {chosen.consumed_by}." in out.stdout
 
 
 def test_a_directory_given_twice_is_a_refusal(run, tmp_path):

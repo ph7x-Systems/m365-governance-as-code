@@ -14,8 +14,43 @@ Work merged after `1.0.0b11` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
 
+### Added
+
+- **A `customization` profile**, selecting `SPO-SCRIPT-001`, the one rule that
+  reads what `collect customization` records. With it there are ten packaged
+  profiles, and every slice that produces findings is paired with a profile
+  that reads its evidence.
+
 ### Fixed
 
+- **The line a collection ends with could not be run as printed.** It said
+  `m365g evaluate --profile profiles/<name>.yaml`, a path that resolves from
+  no installed copy and not from the root of the engine's own checkout, and
+  `evaluate` refuses a profile it cannot resolve with exit 2. It now names the
+  packaged profile, `--profile ownership`, and a test runs the printed line.
+  A view that kept nothing named the temporary directory its evidence was
+  written to, which is gone when the command returns; it now names
+  `--evidence DIRECTORY`, the directory `--evidence-out` would keep. A
+  collection that no rule reads (`agents`, `applications`, `groups`, `guests`,
+  `service-principals`, `brand-center`, `sites-guests`, `hubs`, `licensing`)
+  was told to evaluate against every rule. It now says what does read it.
+- **Two slices were paired with every rule.** `classification` and
+  `customization` named the default profile, so one classification document
+  returned four answers and twelve `unknown` results from rules that never
+  read it, and one customization document returned one answer and fifteen.
+  The collection manifest's `slice.profile`, "the rule profile that consumes
+  this evidence", said `default` for both. They are now paired with
+  `classification` and `customization`, and a test forbids the cause: every
+  rule a slice's profile selects, if it applies to that slice's evidence, must
+  answer on at least one shape the slice produces.
+- **The product coverage matrix counted a collector under domains it does not
+  feed.** `tools/coverage.py` joined slices to domains through their paired
+  profile, so every slice paired with `default` was a collector for every
+  domain: the Activity row listed six collector modes, five of which no
+  activity rule reads. It now joins through the capability manifest's
+  `consumed_by`, which is established by running the rules against each
+  slice's own shapes, and every SharePoint domain lists the modes that feed
+  it: one each, and three for sharing and for sites and storage.
 - **The read-only floor was two lists, and the gate held the shorter one.** The
   release gate refused seven verbs, and the test fifteen, and both only on
   PnP, Graph and SPO commands. An Exchange or Teams collector could therefore

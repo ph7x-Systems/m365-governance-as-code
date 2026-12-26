@@ -12,14 +12,14 @@ to point at it.
 
 | Domain | Rules | Collector | Profiles | Fixtures | Tests | Knowledge | Guide | Analysis | Compass | Complete |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Activity** (`ACTIVITY`) | 1 | 6 | 2 | 2 | 1 | 1 | 2 | — | — | **no** |
-| **Classification** (`CLASS`) | 4 | 5 | 2 | 8 | 4 | 3 | 3 | — | 1 | yes |
-| **Custom script** (`SCRIPT`) | 1 | 5 | 1 | 3 | 1 | — | — | — | — | **no** |
-| **Modernity** (`MODERN`) | 3 | 6 | 2 | 4 | 3 | 3 | 1 | 2 | — | **no** |
-| **Permissions** (`LIST`) | 3 | 7 | 2 | 14 | 3 | 3 | 4 | — | 1 | yes |
-| **SPFx** (`SPFX`) | 1 | 6 | 2 | 2 | 1 | 1 | 1 | 1 | — | **no** |
-| **Sharing** (`SHARE`) | 5 | 8 | 3 | 11 | 5 | 4 | 3 | — | 4 | yes |
-| **Sites and storage** (`SITE`) | 3 | 9 | 3 | 10 | 3 | 3 | 3 | — | 1 | yes |
+| **Activity** (`ACTIVITY`) | 1 | 1 | 2 | 2 | 1 | 1 | 2 | — | — | **no** |
+| **Classification** (`CLASS`) | 4 | 1 | 2 | 8 | 4 | 3 | 3 | — | 1 | yes |
+| **Custom script** (`SCRIPT`) | 1 | 1 | 2 | 3 | 1 | — | — | — | — | **no** |
+| **Modernity** (`MODERN`) | 3 | 1 | 2 | 4 | 3 | 3 | 1 | 2 | — | **no** |
+| **Permissions** (`LIST`) | 3 | 1 | 2 | 14 | 3 | 3 | 4 | — | 1 | yes |
+| **SPFx** (`SPFX`) | 1 | 1 | 2 | 2 | 1 | 1 | 1 | 1 | — | **no** |
+| **Sharing** (`SHARE`) | 5 | 3 | 3 | 11 | 5 | 4 | 3 | — | 4 | yes |
+| **Sites and storage** (`SITE`) | 3 | 3 | 3 | 10 | 3 | 3 | 3 | — | 1 | yes |
 
 **21 rules across 8 domains.** 4 complete, 4 not.
 

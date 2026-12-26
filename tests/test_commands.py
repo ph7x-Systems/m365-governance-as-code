@@ -1159,6 +1159,41 @@ def test_each_slice_is_paired_with_a_profile_that_can_answer_it():
         )
 
 
+def test_a_slice_profile_selects_no_rule_that_never_reads_its_evidence():
+    """The wall of `unknown`, forbidden by its cause rather than by its size.
+
+    The test above asks only that a profile answer SOMETHING about its slice.
+    Classification passed it paired with the default profile: four answers
+    from the rules that read the evidence, and twelve `unknown` from rules
+    that never do. A rule a profile selects, and that applies to the slice's
+    evidence, has to answer on at least one shape that slice produces.
+    """
+    import yaml
+
+    from m365_governance import collecting
+    from m365_governance.loader import load_rules
+
+    on_disk = {loaded.data["id"]: loaded.data for loaded in load_rules(RULES)}
+    for chosen in collecting.SLICES.values():
+        if not chosen.produces_findings:
+            continue
+        profile = yaml.safe_load(
+            (DATA / "profiles" / f"{chosen.profile}.yaml").read_text()
+        )
+        selected = [on_disk[r] for r in profile.get("rules") or sorted(on_disk)]
+        answered, applied = set(), set()
+        for shape in (chosen.shaped_like, *chosen.also_shaped_like):
+            for result in evaluate(selected, evidence(shape)).results:
+                applied.add(result.rule_id)
+                if result.outcome is not Outcome.UNKNOWN:
+                    answered.add(result.rule_id)
+        assert applied <= answered, (
+            f"slice {chosen.name} is paired with profile {chosen.profile}, which "
+            f"selects rules that never read its evidence: "
+            f"{sorted(applied - answered)}"
+        )
+
+
 def test_a_slice_no_rule_consumes_says_what_does():
     """The twin rule, kept honest for the exception.
 

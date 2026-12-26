@@ -166,20 +166,29 @@ def ids_by_domain(paths, pattern=RULE_ID) -> dict[str, set[str]]:
     return dict(out)
 
 
-def collector_modes() -> dict[str, str]:
-    """Slice name → collector mode, and the profile that consumes it."""
-    sys.path.insert(0, str(ROOT / "src"))
-    from m365_governance import collecting  # noqa: PLC0415
+def collector_modes() -> dict[str, tuple[str, list[str]]]:
+    """Slice name → collector mode, and the rules that read what it collects.
 
-    # A slice that produces no findings feeds no domain, and including it here
-    # counted `agents` as the collector mode for ALL seven: it uses the
-    # `default` profile, which selects every rule, so it belonged to everybody.
-    # A number that rises by seven rows because of a slice that evaluates
-    # nothing is invented coverage.
+    THE JOIN IS THE CAPABILITY MANIFEST'S, ESTABLISHED BY RUNNING. This was the
+    slice's paired profile, so a slice paired with `default`, which selects
+    every rule, was counted as a collector for every domain: Classification,
+    Customization, ConditionalAccess, Forwarding and TenantGovernance each
+    stood in the Activity row, which no rule of theirs reads. The manifest's
+    `consumed_by` is what running the rules against a slice's own shapes
+    answered, and it is the same join a consumer of the published catalogue
+    reads.
+
+    A slice that produces no findings feeds no domain: its `consumed_by` is
+    empty, so it can no longer be counted for all of them, as `agents` once
+    was.
+    """
+    sys.path.insert(0, str(ROOT / "src"))
+    from m365_governance import capabilities, collecting  # noqa: PLC0415
+
+    manifest = {c["name"]: c for c in capabilities.manifest(None)["capabilities"]}
     return {
-        s.name: (s.mode, s.profile)
+        s.name: (s.mode, list(manifest[s.name]["consumed_by"]))
         for s in collecting.SLICES.values()
-        if s.produces_findings
     }
 
 
@@ -187,9 +196,9 @@ def profile_rules(every: list[str]) -> dict[str, list[str]]:
     """Profile name → the rule ids it selects.
 
     A profile with no `rules` key selects everything, which is what `default`
-    is for and what the classification slice is paired with. Recording it as
-    selecting nothing would report classification as having no collector, and
-    a matrix that invents a gap sends somebody to fix what is not broken.
+    is for. Recording it as selecting nothing would report every rule as having
+    no profile, and a matrix that invents a gap sends somebody to fix what is
+    not broken.
     """
     import yaml  # noqa: PLC0415
 
@@ -349,7 +358,11 @@ def build() -> dict:
             if any(r.startswith(f"SPO-{prefix}-") for r in selected)
         )
         modes = sorted(
-            {mode for _, (mode, profile) in slices.items() if profile in owned}
+            {
+                mode
+                for mode, consumed in slices.values()
+                if any(r.startswith(f"SPO-{prefix}-") for r in consumed)
+            }
         )
 
         row = {

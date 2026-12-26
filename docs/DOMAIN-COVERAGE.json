@@ -3,12 +3,7 @@
     "ACTIVITY": {
       "analysis": [],
       "collector_modes": [
-        "Activity",
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "TenantGovernance"
+        "Activity"
       ],
       "compass": [],
       "complete": false,
@@ -41,11 +36,7 @@
     "CLASS": {
       "analysis": [],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "TenantGovernance"
+        "Classification"
       ],
       "compass": [
         "sharepoint/detect-group-connected-sites"
@@ -93,12 +84,6 @@
     "LIST": {
       "analysis": [],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "TenantGovernance",
-        "TenantSites",
         "UniquePermissions"
       ],
       "compass": [
@@ -155,12 +140,7 @@
         "the-end-of-sharepoint-classic-online-and-subscription-edition"
       ],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "Modernity",
-        "TenantGovernance"
+        "Modernity"
       ],
       "compass": [],
       "complete": false,
@@ -200,11 +180,7 @@
     "SCRIPT": {
       "analysis": [],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "TenantGovernance"
+        "Customization"
       ],
       "compass": [],
       "complete": false,
@@ -222,6 +198,7 @@
       ],
       "name": "Custom script",
       "profiles": [
+        "customization",
         "default"
       ],
       "rules": [
@@ -234,13 +211,8 @@
     "SHARE": {
       "analysis": [],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
         "SiteSharing",
         "SiteSharingAll",
-        "TenantGovernance",
         "TenantSharing"
       ],
       "compass": [
@@ -299,15 +271,9 @@
     "SITE": {
       "analysis": [],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
         "SiteOwners",
         "SiteOwnersAll",
-        "TenantGovernance",
-        "TenantSites",
-        "UniquePermissions"
+        "TenantSites"
       ],
       "compass": [
         "sharepoint/get-site-collection-administrators"
@@ -358,12 +324,7 @@
         "spfx-1-23-2-upgrading-is-not-changing-a-number"
       ],
       "collector_modes": [
-        "Classification",
-        "ConditionalAccess",
-        "Customization",
-        "Forwarding",
-        "SpfxCatalog",
-        "TenantGovernance"
+        "SpfxCatalog"
       ],
       "compass": [],
       "complete": false,
