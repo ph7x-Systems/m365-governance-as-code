@@ -40,6 +40,7 @@ import json
 import re
 from pathlib import Path
 
+from . import identity
 from .reporting import to_html, to_json, to_markdown
 from .results import Run
 
@@ -68,9 +69,18 @@ def _stamp(run: Run) -> str:
     return re.sub(r"[-:]", "", str(collected))
 
 
-def _identity(run: Run) -> str | None:
-    resource = run.resource or {}
-    return resource.get("native_id") if isinstance(resource, dict) else None
+def _identity(resource: object) -> tuple:
+    """The key a run and a document are matched on: the whole identity.
+
+    NOT THE NATIVE ID ALONE. Every service names its tenant-level documents by
+    the tenant's host, so an Entra authorization policy, the SharePoint tenant
+    and the Exchange organisation all carry one native id. Matched on that, the
+    folder of each run carried the others' documents as well, evidence the run
+    never read, and every document was written once per service. The runs
+    themselves are composed on the three fields `identity` names, and the folder
+    answers the same question the composition did.
+    """
+    return identity.key(resource) if isinstance(resource, dict) else ()
 
 
 def write(
@@ -83,10 +93,11 @@ def write(
     """Write one folder per run under `root`, and return `root`.
 
     `documents` are the evidence documents as they were collected. Each run
-    receives the ones describing its own resource, matched on `resource.native_id`
-    because that is the identity both halves already carry. A document that
-    matches nothing is not dropped silently: it goes to `evidence/` at the root,
-    where it is still readable and still says what it always said.
+    receives the ones describing its own resource, matched on the resource's
+    workload, type and native id, because that is the identity both halves
+    already carry and the one the run was composed on. A document that matches
+    nothing is not dropped silently: it goes to `evidence/` at the root, where it
+    is still readable and still says what it always said.
     """
     if fmt not in _RENDER:
         raise BundleError(f"unknown report format {fmt!r}")
@@ -94,11 +105,9 @@ def write(
     root = Path(root)
     (root / "runs").mkdir(parents=True, exist_ok=True)
 
-    by_resource: dict[str | None, list[dict]] = {}
+    by_resource: dict[tuple, list[dict]] = {}
     for document in documents:
-        resource = document.get("resource") or {}
-        key = resource.get("native_id") if isinstance(resource, dict) else None
-        by_resource.setdefault(key, []).append(document)
+        by_resource.setdefault(_identity(document.get("resource")), []).append(document)
 
     claimed: set[int] = set()
     written: list[str] = []
@@ -111,8 +120,7 @@ def write(
 
         (folder / "run.json").write_bytes(body)
 
-        identity = _identity(run)
-        matched = by_resource.get(identity, [])
+        matched = by_resource.get(_identity(run.resource), [])
         if matched:
             (folder / "evidence").mkdir(exist_ok=True)
             for index, document in enumerate(matched, start=1):

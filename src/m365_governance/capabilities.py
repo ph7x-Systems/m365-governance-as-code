@@ -26,12 +26,16 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from . import collecting, domains, live_proof, registry
+from . import access, collecting, domains, live_proof, registry
 from .loader import load_rules
 from .resources import packaged
 
 #: The contract this document declares. Consumers read `$schema` and validate.
 CONTRACT = "capability-manifest"
+
+#: The contract `questions()` declares. It declared the manifest's, which a
+#: document of its shape fails on every field the manifest requires.
+QUESTIONS = "capability-questions"
 
 
 def manifest(rules: Path | None = None) -> dict[str, Any]:
@@ -84,9 +88,16 @@ def _capability(
             "kind": chosen.source,
             "mode": chosen.mode,
             "reads": list(chosen.reads),
-            # Empty is a real answer and not an omission: least privilege is
-            # recorded where a source establishes it, and invented nowhere.
-            "permissions": list(chosen.permissions) or ["not-established"],
+            # LEAST PRIVILEGE WHERE A SOURCE ESTABLISHES IT, AND INVENTED
+            # NOWHERE, as it has always meant. Derived from `access`: one list
+            # is that only where every kind of sign-in the engine makes is
+            # documented with the same permissions, and `not-established`
+            # elsewhere, because a list merged from two kinds is held by none.
+            "permissions": access.flat(chosen.name),
+            # PER KIND OF SIGN-IN, because a person and an application need
+            # different things for the same reads, and one list was right for
+            # one of them at best.
+            "access": access.published(chosen.name),
             # TWO FIELDS, ONE OWNER. `live_validation` is the sentence a
             # person reads and `live_validation_state` is the value a consumer
             # derives from; the sentence is rendered from the state plus the
@@ -328,7 +339,7 @@ def questions(rules: Path | None = None) -> dict[str, Any]:
             }
         )
     return {
-        "$schema": registry.contract(CONTRACT),
+        "$schema": registry.contract(QUESTIONS),
         "engine_version": _version(),
         "questions": out,
     }
@@ -567,7 +578,8 @@ def describe(document: dict[str, Any]) -> str:
             f"  {capability['name']}",
             f"    {capability['describes']}",
             f"    reads      {', '.join(collector['reads']) or 'not-established'}",
-            f"    needs      {', '.join(collector['permissions'])}",
+            f"    person     {access.summary(collector['access']['delegated'])}",
+            f"    app        {access.summary(collector['access']['application'])}",
             f"    live       {collector['live_validation']}",
             # THE LADDER, WHERE A PERSON READS IT.
             #

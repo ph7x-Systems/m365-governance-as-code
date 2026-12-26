@@ -6,6 +6,13 @@
 
 > **Identity: Delegated.** This assessment reflects what the signed-in identity was permitted to read, which is what one person sees. Nothing here may be read as a tenant-wide statement.
 
+## Not collected
+
+Asked for and not read. A rule over any of it answers `unknown`, or had nothing to run on, and neither is a pass.
+
+- `sharepoint` · `owners` — partial: 1 administrator group(s) were not expanded, so the number of administrators is a lower bound and who they are is not established. Expanding a group needs a directory read this collector does not perform.
+  In the evidence of 1 resource: All Company.
+
 ## Summary
 
 14 rule evaluations across 1 resource.

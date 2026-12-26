@@ -56,13 +56,29 @@ def test_each_capability_carries_what_its_slice_declares():
 
 
 def test_a_permission_nobody_established_says_so_rather_than_being_empty():
-    """An invented permission is worse than an admitted gap: somebody grants it."""
+    """An invented permission is worse than an admitted gap: somebody grants it.
+
+    The single list is derived from the access record, and names a permission
+    only where every kind of sign-in the engine makes for the collection is
+    documented with the same ones: a list merged from two kinds is held by
+    neither."""
+    from m365_governance import access
+
     for capability in MANIFEST["capabilities"]:
+        name = capability["name"]
         permissions = capability["collector"]["permissions"]
-        assert permissions, capability["name"]
-        chosen = collecting.SLICES[capability["name"]]
-        if not chosen.permissions:
-            assert permissions == ["not-established"]
+        assert permissions == access.flat(name), name
+        if permissions == ["not-established"]:
+            continue
+        made = [
+            access.cell(name, kind)
+            for kind in access.KINDS
+            if access.cell(name, kind)["requirement"] != "not-supported"
+        ]
+        assert made, name
+        for found in made:
+            assert found["requirement"] == "documented", name
+            assert sorted(access.names(found)) == sorted(permissions), name
 
 
 def test_the_rules_a_capability_supports_are_the_ones_that_can_decide():
@@ -197,6 +213,29 @@ def test_the_command_prints_the_same_document_it_publishes(capsys):
     text = capsys.readouterr().out
     for capability in MANIFEST["capabilities"]:
         assert capability["name"] in text
+
+
+def test_the_questions_the_command_prints_are_the_contract_they_declare(capsys):
+    """`--questions --format json` declared the capability manifest's contract.
+
+    A document of its shape lacks five of the seven fields the manifest
+    requires and carries one the manifest forbids, so a consumer that validated
+    what it was told it had been given found six errors and no question. It
+    declares a contract of its own shape now, and what the command prints is
+    held to it.
+    """
+    from m365_governance.cli import main
+
+    assert main(["capabilities", "--questions", "--format", "json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+
+    assert printed["$schema"] == registry.contract("capability-questions")
+    assert printed["$schema"] != MANIFEST["$schema"]
+    assert list(SCHEMAS.validator(printed["$schema"]).iter_errors(printed)) == []
+    assert printed == json.loads(json.dumps(capabilities.questions(None)))
+    assert [entry["id"] for entry in printed["questions"]] == [
+        rule["id"] for rule in MANIFEST["rules"]
+    ]
 
 
 def test_the_command_reaches_no_tenant_and_reads_no_evidence():

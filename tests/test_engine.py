@@ -1144,6 +1144,7 @@ def test_a_tenant_with_one_global_administrator_has_no_way_back(fixture, outcome
     [
         ("entra-global-administrators-all-synced", Outcome.FAIL),
         ("entra-global-administrators-healthy", Outcome.PASS),
+        ("entra-global-administrators-principal-refused", Outcome.UNKNOWN),
     ],
 )
 def test_every_administrator_synced_from_on_premises_shares_one_dependency(
@@ -1160,6 +1161,8 @@ def test_every_administrator_synced_from_on_premises_shares_one_dependency(
 
     Zero cloud-only out of zero users is not the same sentence as zero out of
     three, so the rule only asks where a user assignment was actually observed.
+    And one synchronised account read beside one that was refused is not
+    every account: the count is a lower bound, and the rule does not fail.
     """
     from conftest import rule
 
@@ -1171,6 +1174,7 @@ def test_every_administrator_synced_from_on_premises_shares_one_dependency(
     [
         ("entra-authorization-policy-open-defaults", Outcome.FAIL),
         ("entra-authorization-policy-restrained", Outcome.PASS),
+        ("entra-authorization-policy-future-invitations", Outcome.UNKNOWN),
     ],
 )
 def test_everyone_includes_the_guests_who_were_already_invited(fixture, outcome):
@@ -1178,6 +1182,9 @@ def test_everyone_includes_the_guests_who_were_already_invited(fixture, outcome)
     finding: `everyone` means "Allow everyone in the organization, including
     guests, to invite guests". It is also the default outside US Government, so
     this is a setting nobody chose rather than one somebody chose badly.
+
+    `future-invitations` is a member this read did not ask for: Graph names it
+    `unknownFutureValue`, which is not `everyone` and is not anything else.
     """
     from conftest import rule
 
@@ -1381,6 +1388,7 @@ def test_voice_is_the_other_half_and_answers_separately(fixture, outcome):
         ("entra-authentication-methods-migration-in-progress", Outcome.PASS),
         ("entra-authentication-methods-telephony-off", Outcome.PASS),
         ("entra-authentication-methods-migration-state-absent", Outcome.UNKNOWN),
+        ("entra-authentication-methods-future-migration-state", Outcome.UNKNOWN),
         ("entra-authentication-methods-refused", Outcome.UNKNOWN),
     ],
 )
@@ -1388,14 +1396,22 @@ def test_which_policy_governs_is_a_prior_question_to_what_it_says(fixture, outco
     """`ENTRA-METHOD-003`. A deprecation whose date has already passed.
 
     Microsoft stopped allowing authentication methods to be managed in the
-    legacy MFA and SSPR policies on 30 September 2025, and in `premigration`
+    legacy MFA and SSPR policies on 30 September 2025, and in `preMigration`
     those legacy settings are still what the tenant is governed by. The
     settings are in force and out of reach at the same time.
+
+    `preMigration` as the service's schema declares it. The rule and this
+    fixture both once used `premigration`, the reference page's spelling, so
+    the test passed while the rule could fail no tenant.
 
     `migration-in-progress` passes. The intermediate state applies the
     authentication methods policy to sign-in and password reset while the
     legacy settings are still respected, which is what makes the change safe to
     stage -- so it is a tenant that has started, not one that has not.
+
+    `future-migration-state` is a state added after the ones this read asks
+    for, which Graph names `unknownFutureValue`. It is not `preMigration`, and
+    that settles nothing: it once passed here for exactly that reason.
     """
     from conftest import rule
 

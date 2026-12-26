@@ -187,8 +187,11 @@ def test_the_ladder_would_reach_the_top_if_the_acquisition_were_live(
     # The live run cannot raise `assessment` past `attempted` -- a result
     # cannot be traced back to the collector whose fact it read. A person
     # confirms it from the report, which is the step this rehearsal stands in
-    # for rather than removes.
+    # for rather than removes, and names the rules that decided something from
+    # this slice's facts: a rule is proven by its own run, never by its
+    # collector's.
     raised["stages"]["assessment"] = "proven"
+    raised["rules"] = ["SPO-SITE-001", "SPO-SITE-002"]
 
     # What the consumer returns, having opened a copy and read the identity out
     # of it. The value is repeated, never recomputed: what this establishes is

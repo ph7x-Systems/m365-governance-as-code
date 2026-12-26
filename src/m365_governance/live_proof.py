@@ -172,6 +172,9 @@ def draft_from_run(outcome, *, collector: str, acquisition_method: str) -> dict:
 
     return {
         "stages": stages,
+        # The rules an assessment concluded, named by the person who raises it
+        # to proven. A collection runs none, so the draft starts with none.
+        "rules": [],
         "collector": collector,
         "acquisition_method": acquisition_method,
         "observed_at": getattr(outcome, "started_at", None),
@@ -192,6 +195,31 @@ def draft_from_run(outcome, *, collector: str, acquisition_method: str) -> dict:
         "establishes": None,
         "provenance": EMITTED,
     }
+
+
+def rules_run(collector: str, through: str = "assessment") -> set[str]:
+    """The rules a run of this collector concluded against a directory.
+
+    A COLLECTOR'S PROOF IS NOT ITS RULES' PROOF. A rule added to a collector
+    after the run that proved it has decided nothing against a tenant, and the
+    collector being proven does not change that. So only a record whose
+    acquisition, evidence and assessment were all proven counts, and only for
+    the rules it names.
+
+    `through` is the last stage that same record must have proven: `consumer`
+    asks for the rules whose assessment also crossed the bundle and was read by
+    a consumer. A bundle one run proved is never lent to the rules of another,
+    which is the same mistake one level up.
+    """
+    reach = STAGES[: STAGES.index(through) + 1]
+    if "assessment" not in reach:
+        raise ValueError(f"no rule is concluded before `assessment`: {through}")
+    found: set[str] = set()
+    for record in records(collector):
+        reached = record.get("stages") or {}
+        if all(reached.get(stage) == "proven" for stage in reach):
+            found.update(r for r in record.get("rules") or [] if isinstance(r, str))
+    return found
 
 
 def stages(collector: str) -> dict[str, str]:
@@ -383,6 +411,25 @@ def incoherent(collector: str) -> list[str]:
             )
 
     for record in records(collector):
+        # AN ASSESSMENT PROVEN ABOUT NO RULE IN PARTICULAR proves no rule. The
+        # gate that keeps an unrun rule out of a release reads these names, so
+        # a record that leaves them out would let every rule over the collector
+        # through, the ones added after the run among them.
+        if (record.get("stages") or {}).get("assessment") == "proven":
+            named = record.get("rules")
+            if not (
+                isinstance(named, list)
+                and named
+                and all(isinstance(r, str) for r in named)
+            ):
+                broken.append(
+                    f"{collector}: `assessment` is recorded as proven and the "
+                    "record does not name the rules it concluded. A rule is "
+                    "proven against a tenant by its own run, never by its "
+                    "collector's."
+                )
+
+    for record in records(collector):
         if (record.get("stages") or {}).get("bundle") != "proven":
             continue
         if not record.get("bundle_digest"):
@@ -505,7 +552,9 @@ def upgrade_after_a_run(
     result cannot be traced back to the collector whose fact it read; the
     evidence's own provenance does not close it either, because eleven
     SharePoint slices all publish `spo-collector`. A person confirms from the
-    report whether a rule decided anything from this slice's facts.
+    report whether a rule decided anything from this slice's facts, and names
+    in `rules` each rule that did: a rule is proven against a tenant by its own
+    run, never by its collector's.
 
     Recorded rather than worked around: `charter/IDEAS.md` carries it as the
     same shape the Conditional Access family had, which is evidence not

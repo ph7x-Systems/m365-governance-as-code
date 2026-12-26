@@ -52,14 +52,21 @@ on the command line, then a project file, then the active connection.
 
 Every SharePoint collection signs in through PnP.PowerShell and reuses a
 persisted session; `m365g engine capabilities` lists them, and no count is
-kept here to go stale. The Microsoft Graph reads (`conditional-access`, `tenant-governance`,
-`guests`, `applications`, `groups`) sign in as the same person through the same
-registration, for the scopes their collector declares, unless a certificate
-or a token in the environment says otherwise. `licensing` signs in through the
+kept here to go stale. The Microsoft Graph reads (`conditional-access`,
+`tenant-governance`, `guests`, `applications`, `service-principals`, `groups`)
+spend a token in the environment first. Without one, `collect` signs in as the
+same person through the same registration, for the scopes their collector
+declares, or as the application when it is given the registration's
+certificate. A `run` never signs a person in for them: it reads them with that
+token or with one minted from the certificate, and lists them as not run when
+it has neither. `licensing` signs in through the
 Microsoft Graph PowerShell SDK, whose own persisted context is shared with
 everything else the operator does with that SDK: the collector confines its
 sign-in to its own process, so it neither leaves that context behind nor uses
-one that was already there, and it prompts on every delegated run.
+one that was already there, and it prompts on every delegated run. It takes
+no certificate file, so it never signs in as the application from
+`--certificate-path`: `collect licensing` with one is refused, and a `run`
+with one lists `licensing` as not run rather than signing a person in.
 `forwarding` signs in through Exchange Online PowerShell, which keeps no
 session between processes, and prompts on every delegated run.
 
@@ -129,6 +136,7 @@ does, and takes the same `--output`.
 | `m365g governance verify` | `m365g verify` |
 | `m365g governance report` | `m365g report` |
 | `m365g governance diff` | `m365g diff` |
+| `m365g governance exceptions` | `m365g exceptions` |
 | `m365g rule list` | `m365g list-rules` |
 | `m365g rule show` | `m365g show-rule` |
 | `m365g rule get` | `m365g show-rule` |
@@ -176,17 +184,89 @@ What holds for every one of them:
   evidence was collected, never to the clock.
 - **Every inspection says what it did not establish**, and carries the digest
   of the evidence it read. `--out FILE` keeps it.
+- **An inspection is a contract.** The JSON view and `--out` declare
+  `inspection/1.0.0`, and the schema that holds the shape travels with the
+  engine (`m365g engine contracts`). A value that was not observed is carried
+  as the state of its fact in square brackets, never as a value somebody
+  chose.
 
 `m365g governance inspect-diff BEFORE AFTER` compares two inspections kept
 with `--out`. Only the same scenario with the same parameters is compared. A
 row that is gone has left the evidence; it is not said to have been deleted.
+Each file is held to the inspection contract before anything is compared: a
+file that is not an inspection, or is a comparison, is refused with exit 2.
+
+## Exceptions
+
+`m365g governance exceptions --assessment FILE --register FILE` says which
+failures in an assessment an organisation has accepted, until when, and on
+what record. It reads the two files and reaches no tenant.
+
+**An exception never changes an outcome.** A failure with an exception in
+force is still a failure: the review says it is excepted beside it, and the
+assessment is not touched. A pass needs no exception, and `unknown` is never
+excepted, because accepting it would accept something nobody established.
+
+The register is YAML or JSON and declares `exception-register/1.0.0`:
+
+```yaml
+$schema: https://ph7x.com/schemas/m365-governance/exception-register/1.0.0
+exceptions:
+  - id: EXC-001
+    rule: SPO-CLASS-001
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: contoso,site,group-unlabelled
+    justification: The group is being retired with its site.
+    approved_by: Head of Information Governance
+    reference: RISK-2026-014
+    approved_at: "2026-08-01"
+    expires_at: "2026-12-01"
+```
+
+- **An exception names one failure, exactly**: the rule, the version of the
+  rule it was approved against, and the resource by its three identifying
+  fields. There are no patterns. Which rules run is a profile's decision, not
+  an exception's. One failure has one exception, and a register that names
+  the same rule on the same resource twice is refused.
+- **Every exception expires.** `expires_at` is required and must come after
+  `approved_at`. A date alone is the start of that day in UTC, so an exception
+  that expires on `2026-12-01` no longer applies on that day. A moment carries
+  its offset. Dates are quoted: an unquoted YAML date is refused, so the
+  register says exactly what was written.
+- **A rule whose version has moved** is not covered by an exception approved
+  against the earlier version. A rule's version moves when its meaning does.
+- **The review is measured at the assessment's own time**, never at the
+  clock. `--at MOMENT` names another moment and is recorded as the operator's.
+  The same two files always give the same review.
+
+Each failure gets one disposition: `excepted`, `not-excepted`, `expired`,
+`rule-version-moved` or `not-yet-approved`. Each exception gets one too:
+`applied`, `expired`, `rule-version-moved`, `not-yet-approved`, `not-failing`
+(with the outcome it found) or `unmatched` (no result for that rule on that
+resource). So a register that has outlived its reason says so.
+
+The JSON view and `--out FILE` declare `exception-review/1.0.0`. The review
+names the assessment by identity and the register by a digest of its parsed
+content, so the same register in YAML and in JSON is one register. It also
+says what it did not establish: whether a justification is still true, and
+whether the person who approved an exception could approve it.
+
+Exit 0 means every failure is covered by an exception in force, 1 means at
+least one is not, and 2 is a refusal: an assessment that does not verify, a
+register that breaks its contract or contradicts itself, or a moment that
+cannot be read.
 
 ## Discovering what can be collected
 
 `m365g collector list` shows every collector with the command that runs it
 and whether it has read a directory. `m365g collector describe NAME` adds what
-it reads, the permissions recorded for it, the rules it feeds and what its
-proof did not cover. `m365g collector test NAME` is a contract test: it
+it reads, the permissions recorded for it, the rules it feeds, the second
+surface the same facts could be read from and what comparing the two found,
+and what each recorded run did not cover, under that run's date and the stage
+it reached, newest first. `m365g collector test NAME` is a contract test: it
 holds the collector's packaged fixtures to the evidence contract and names each
 with its origin, which is `synthetic`. Whether a directory has answered the
 collector is printed on a separate line, from the proof registry, and the test

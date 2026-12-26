@@ -66,10 +66,14 @@ def test_the_status_column_is_the_state_the_manifest_publishes(rows):
     A second hand-written table of the same sentences reintroduces exactly what
     that change removed.
     """
+    # EXACTLY, AND NOT AS A SUBSTRING. `live-validated` is inside `not
+    # live-validated`, so three rows that said a slice had never read a tenant
+    # passed beside a manifest saying it had, and `sites` kept a phrase the
+    # enum had already retired.
     wrong = {
         name: (cells[-1], SLICES[name].live.value)
         for name, cells in rows.items()
-        if SLICES[name].live.value not in cells[-1]
+        if cells[-1].replace("*", "").strip() != SLICES[name].live.value
     }
 
     assert not wrong, (
@@ -100,4 +104,44 @@ def test_a_collector_that_feeds_a_rule_does_not_say_none_by_decision(rows):
         f"collectors that feed rules while their row claims none: {lying}. "
         "The matrix answers 'if it fails, what becomes unknown?' and this row "
         "answers it with silence."
+    )
+
+
+def _rules_in(cell: str) -> set[str]:
+    """`SPO-LIST-001/002/003` as the three rules it abbreviates."""
+    import re
+
+    found: set[str] = set()
+    for token in re.findall(r"`([A-Z]+-[A-Z]+-\d{3}(?:/\d{3})*)`", cell):
+        head, _, numbers = token.rpartition("-")
+        found |= {f"{head}-{number}" for number in numbers.split("/")}
+    return found
+
+
+def test_the_rules_column_is_the_rules_the_slice_feeds(rows):
+    """The column answers *if it fails, what becomes unknown?*, so a rule left
+    out of it is a rule that breaks in silence.
+
+    Read against `consumed_by`, which the capability manifest computes by
+    running the rules on each slice's fixtures. Found wrong in four rows at
+    once: `tenant-governance` named seven of its thirteen rules,
+    `classification` three of its four, and `sites` and `permissions` each
+    listed rules the other one feeds.
+    """
+    from m365_governance import capabilities
+
+    feeds = {
+        capability["name"]: set(capability.get("consumed_by") or [])
+        for capability in capabilities.manifest(None)["capabilities"]
+    }
+    RULES = 4  # the `Rules it supports` column
+
+    wrong = {
+        name: (sorted(_rules_in(cells[RULES])), sorted(feeds[name]))
+        for name, cells in rows.items()
+        if _rules_in(cells[RULES]) != feeds[name]
+    }
+
+    assert not wrong, (
+        f"rows whose rules disagree with the manifest (row, manifest): {wrong}"
     )

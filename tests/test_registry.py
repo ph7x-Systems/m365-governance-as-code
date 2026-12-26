@@ -320,6 +320,35 @@ def test_the_collector_declares_the_contract_the_engine_ships():
     assert registry_module.contract("evidence") in collector
 
 
+def test_every_contract_the_engine_declares_is_one_it_holds() -> None:
+    """A `$schema` no schema answers is a promise with no shape behind it.
+
+    The inspection and the command reference each declared a contract from
+    their first release, and no schema held either: a consumer resolving the
+    declaration found nothing, and nothing checked either document against a
+    shape. Read from the source rather than from a list, so the next producer
+    that writes a contract URL is held to it the day it does.
+    """
+    import re
+
+    package = DATA.parent
+    exact = re.compile(r"https://ph7x\.com/schemas/[a-z0-9/.-]+/\d+\.\d+\.\d+")
+    declared: dict[str, set[str]] = {}
+    for path in sorted(package.rglob("*")):
+        if path.suffix not in (".py", ".ps1", ".psm1") or "__pycache__" in path.parts:
+            continue
+        for uri in exact.findall(path.read_text(encoding="utf-8")):
+            declared.setdefault(uri, set()).add(path.name)
+
+    held = {
+        json.loads(path.read_text(encoding="utf-8"))["$id"]
+        for path in SCHEMAS.rglob("*.schema.json")
+    }
+    missing = {uri: sorted(files) for uri, files in declared.items() if uri not in held}
+    assert declared, "the scan found no declared contract, so it is not reading"
+    assert not missing, f"declared and not held: {missing}"
+
+
 def test_a_published_version_still_has_the_shape_it_published() -> None:
     """A version is a promise, and the tree cannot tell a kept one from a broken
     one.

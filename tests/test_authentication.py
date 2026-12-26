@@ -9,6 +9,9 @@ before anything reaches a tenant.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from m365_governance.cli import AmbiguousIdentity, _authentication, main
@@ -150,6 +153,318 @@ def test_no_secret_reaches_the_collector_as_an_argument(tmp_path, monkeypatch):
     )
     assert "M365_TEST_PW" in outcome.stdout
     assert "hunter2" not in outcome.stdout
+
+
+# ---------------------------------------------------------------------------
+# A run that names the application's certificate signs nobody in
+#
+# The licensing collector takes no certificate file, so the certificate was
+# left out of its arguments, and a collector given none signs a person in. A
+# run that named the application's certificate would have opened a sign-in for
+# somebody, read with that person's permissions, and filed the evidence as
+# delegated.
+
+TENANT = "https://contoso-admin.sharepoint.com"
+DIRECTORY = "9a1f0c7e-0000-4000-8000-00000000dead"
+CLIENT = "c0ffee00-0000-4000-8000-000000000001"
+
+
+def _collect_licensing(tmp_path, *identity: str) -> int:
+    return main(
+        [
+            "collect",
+            "licensing",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            *identity,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+
+def test_collect_refuses_a_certificate_its_collector_cannot_sign_in_with(
+    capsys, tmp_path, monkeypatch
+):
+    # Whether this machine has PowerShell is not the question here.
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [])
+    pfx = tmp_path / "app.pfx"
+    pfx.write_bytes(b"not a real certificate")
+
+    code = _collect_licensing(
+        tmp_path, "--tenant-id", DIRECTORY, "--certificate-path", str(pfx)
+    )
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "refusing to run" in err and "signs a person in" in err
+    # It names the command that collects it as a person, which is what works.
+    assert "m365g collect licensing" in err
+    # The refusal is about the certificate, not the collection.
+    assert _collect_licensing(tmp_path) == 0
+
+
+def test_a_certificate_run_plans_no_sign_in_for_a_person():
+    """The run attempts what its plan attempts, so the plan is where it stops:
+    every collector that can sign in as the application is planned as before,
+    and each that cannot is listed as not run, with the reason."""
+    from m365_governance import collecting, running
+
+    def planned(**identity):
+        steps = running.plan(
+            site_url=None, tenant_url=TENANT, has_graph_token=True, **identity
+        )
+        return {step.name: step.planned for step in steps}
+
+    application = planned(tenant_id="contoso.onmicrosoft.com", certificate=True)
+    person = planned()
+
+    cannot = {n for n, s in collecting.SLICES.items() if not s.takes_certificate}
+    assert "licensing" in cannot
+    assert {n for n in application if application[n] != person[n]} == cannot
+    for name in cannot:
+        assert application[name] is running.Planned.NO_APPLICATION_SIGN_IN
+        assert person[name] is running.Planned.ATTEMPT
+    assert "sign a person in" in running.BECAUSE[running.Planned.NO_APPLICATION_SIGN_IN]
+
+
+def test_no_caller_hands_a_collector_a_certificate_it_would_drop(tmp_path, monkeypatch):
+    """Held where the process starts as well as where the commands refuse."""
+    from m365_governance import collecting
+
+    started = []
+    monkeypatch.setattr(collecting, "_run", lambda *args: started.append(args))
+
+    for dry_run in (True, False):
+        with pytest.raises(ValueError) as refusal:
+            collecting.run_slice(
+                "licensing",
+                client_id=CLIENT,
+                output=tmp_path,
+                tenant_url=TENANT,
+                tenant_id=DIRECTORY,
+                certificate_path=tmp_path / "app.pfx",
+                dry_run=dry_run,
+            )
+        assert "signs a person in" in str(refusal.value)
+    assert started == []
+
+
+# ---------------------------------------------------------------------------
+# A dry run says who would sign in, on any machine
+#
+# The Graph dry run named its identity, and the PowerShell one printed only the
+# command, whose arguments decide it for somebody who knows which of them do.
+# It was also refused on a machine without PowerShell, although it starts no
+# process, so somebody finding out whether a machine was ready was told only
+# that it was not.
+
+
+def _dry_run_sites(tmp_path, *identity: str) -> int:
+    return main(
+        [
+            "collect",
+            "sites",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            *identity,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+
+def test_a_powershell_dry_run_names_who_would_sign_in(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [])
+    pfx = tmp_path / "app.pfx"
+    pfx.write_bytes(b"not a real certificate")
+
+    for identity, said in (
+        ((), f"a delegated sign-in, as whoever signs in through application {CLIENT}"),
+        (
+            ("--device-login",),
+            "a delegated sign-in by device code, as whoever signs in through "
+            f"application {CLIENT}",
+        ),
+        (
+            ("--tenant-id", DIRECTORY, "--certificate-path", str(pfx)),
+            f"an application-only sign-in from {pfx} for application {CLIENT} "
+            f"in directory {DIRECTORY}",
+        ),
+    ):
+        code = _dry_run_sites(tmp_path, *identity)
+        out = capsys.readouterr().out
+        assert code == 0, identity
+        assert "-Mode TenantSites" in out
+        assert f"using {said}." in out
+
+
+def _delegated_sign_ins(collector: Path) -> list[str]:
+    """Every sign-in statement under a collector that signs a person in.
+
+    Comments go first, and a statement continued with a backtick is read whole.
+    One that names a certificate or a thumbprint, or passes its parameters
+    splatted, signs in as the application and is left out.
+    """
+    statements = []
+    for path in sorted(collector.rglob("*.ps*1")):
+        text = re.sub(r"<#.*?#>", "", path.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"`\r?\n\s*", " ", text)
+        for line in text.splitlines():
+            code = line.split("#", 1)[0]
+            if not re.match(r"\s*Connect-(PnPOnline|ExchangeOnline|MgGraph)\b", code):
+                continue
+            if "Certificate" in code or "@" in code:
+                continue
+            statements.append(code.strip())
+    return statements
+
+
+def test_each_collector_says_which_application_a_person_signs_in_through():
+    """Read from the collectors, so the declaration cannot drift from them."""
+    from m365_governance import collecting
+
+    for name, chosen in collecting.SLICES.items():
+        if chosen.source != "powershell":
+            continue
+        statements = _delegated_sign_ins(chosen.collector.parent)
+        assert statements, name
+        handed = all(re.search(r"-(ClientId|AppId)\b", s) for s in statements)
+        assert bool(chosen.delegated_through) is not handed, (name, statements)
+
+
+@pytest.mark.parametrize("name", ["forwarding", "licensing"])
+def test_a_dry_run_names_the_application_a_person_signs_in_through(
+    capsys, tmp_path, monkeypatch, name
+):
+    """`--client-id` reaches these collectors and decides nothing there."""
+    from m365_governance import collecting
+
+    monkeypatch.setattr(collecting, "preflight", lambda: [])
+
+    code = main(
+        [
+            "collect",
+            name,
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+    said = capsys.readouterr().out.strip().splitlines()[-1]
+    assert code == 0
+    assert collecting.SLICES[name].delegated_through in said
+    assert f"through application {CLIENT}" not in said
+    assert f"--client-id {CLIENT} is not used" in said
+
+
+def _scopes_asked_for(script: Path) -> tuple[list[str], list[str]]:
+    """The scopes a script asks a person for: always, and only when opted in.
+
+    Read from the script rather than restated, so a permission added there and
+    not declared here, or declared here and not asked for, fails.
+    """
+    text = script.read_text(encoding="utf-8")
+    code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+    always = re.search(r"\$scopes = @\(([^)]*)\)", code)
+    added = re.findall(r"\$scopes \+= '([^']+)'", code)
+    assert always, script
+    return re.findall(r"'([^']+)'", always.group(1)), added
+
+
+def test_licensing_declares_the_permissions_it_asks_a_person_for():
+    """`Organization.Read.All` was asked for on every run, for a read none made.
+
+    Microsoft documents `LicenseAssignment.Read.All` as the least privileged
+    permission for subscribedSkus; `Organization.Read.All` is the least only for
+    `/directory/subscriptions`, which the collector reads with
+    `-IncludeSubscriptions` alone.
+    """
+    from m365_governance import collecting
+
+    chosen = collecting.SLICES["licensing"]
+    always, added = _scopes_asked_for(chosen.collector)
+
+    assert always == list(chosen.permissions)
+    assert "Organization.Read.All" not in always
+    assert added == ["Organization.Read.All"]
+    # Added under the opt-in switch, and under nothing else.
+    text = chosen.collector.read_text(encoding="utf-8")
+    assert re.search(
+        r"if \(\$Subscriptions\) \{\s*\$scopes \+= 'Organization\.Read\.All'", text
+    )
+
+
+def test_the_engine_does_not_opt_licensing_into_the_subscriptions():
+    """So the declared permissions are the whole of what a person is asked."""
+    from m365_governance import collecting
+
+    argv = collecting.run_slice(
+        "licensing",
+        client_id=CLIENT,
+        output=Path("/nowhere"),
+        tenant_url="contoso.onmicrosoft.com",
+        period="D30",
+        dry_run=True,
+    ).stdout.split()
+
+    assert "-IncludeSubscriptions" not in argv
+
+
+def test_a_dry_run_without_powershell_still_says_what_it_would_run(
+    capsys, tmp_path, monkeypatch
+):
+    absent = "PowerShell 7 is not installed."
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [absent])
+
+    code = _dry_run_sites(tmp_path)
+
+    captured = capsys.readouterr()
+    # Exit 2, as the run would: a dry run never promises what the machine
+    # cannot do.
+    assert code == 2
+    assert "-Mode TenantSites" in captured.out
+    assert "using a delegated sign-in" in captured.out
+    assert f"not run here: {absent}" in captured.err
+
+
+def test_without_powershell_the_run_itself_is_refused_before_a_process(
+    capsys, tmp_path, monkeypatch
+):
+    from m365_governance import collecting
+
+    absent = "PowerShell 7 is not installed."
+    monkeypatch.setattr(collecting, "preflight", lambda: [absent])
+    started = []
+    monkeypatch.setattr(collecting, "_run", lambda *args: started.append(args))
+
+    code = main(
+        [
+            "collect",
+            "sites",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            "--output",
+            str(tmp_path / "out"),
+        ]
+    )
+
+    assert code == 2
+    assert absent in capsys.readouterr().err
+    assert started == []
 
 
 # ---------------------------------------------------------------------------

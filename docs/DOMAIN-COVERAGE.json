@@ -150,7 +150,10 @@
       ]
     },
     "MODERN": {
-      "analysis": [],
+      "analysis": [
+        "sharepoint-classic-vs-modern-capabilities-limitations-trade-offs",
+        "the-end-of-sharepoint-classic-online-and-subscription-edition"
+      ],
       "collector_modes": [
         "Classification",
         "ConditionalAccess",

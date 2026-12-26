@@ -61,6 +61,12 @@
       "may_be_presented_as_tenant_observation": false
     },
     {
+      "path": "fixtures/entra/entra-authentication-methods-future-migration-state.json",
+      "origin": "synthetic",
+      "purpose": "the migration state answered with unknownFutureValue, Graph's name for a member added after the ones the read asks for, so the migration rule cannot say which policy governs and answers unknown while the two telephony rules decide",
+      "may_be_presented_as_tenant_observation": false
+    },
+    {
       "path": "fixtures/entra/entra-authentication-methods-migration-in-progress.json",
       "origin": "synthetic",
       "purpose": "migration begun, so the policy governs SSPR too",
@@ -127,6 +133,12 @@
       "may_be_presented_as_tenant_observation": false
     },
     {
+      "path": "fixtures/entra/entra-authorization-policy-future-invitations.json",
+      "origin": "synthetic",
+      "purpose": "who may invite guests answered with unknownFutureValue, Graph's name for a member added after the ones the read asks for, so the invitation rule answers unknown and the other authorization rules decide from the open defaults",
+      "may_be_presented_as_tenant_observation": false
+    },
+    {
       "path": "fixtures/entra/entra-authorization-policy-guests-as-members.json",
       "origin": "synthetic",
       "purpose": "guests granted the full User role template, which Microsoft documents as one of three supported values",
@@ -141,7 +153,7 @@
     {
       "path": "fixtures/entra/entra-authorization-policy-restrained.json",
       "origin": "synthetic",
-      "purpose": "the same policy with guest invitations, application creation, tenant creation and user consent all narrowed, which is the after state for four rules",
+      "purpose": "the same policy with guest invitations, application creation, tenant creation and user consent all narrowed, which is the after state for three rules",
       "may_be_presented_as_tenant_observation": false
     },
     {
@@ -196,6 +208,12 @@
       "path": "fixtures/entra/entra-global-administrators-healthy.json",
       "origin": "synthetic",
       "purpose": "two cloud-only and one synchronised Global Administrator plus a service principal, which is the after state for all three role rules",
+      "may_be_presented_as_tenant_observation": false
+    },
+    {
+      "path": "fixtures/entra/entra-global-administrators-principal-refused.json",
+      "origin": "synthetic",
+      "purpose": "two Global Administrator assignments, one account refused when it was asked about, so every count of who holds the role is a lower bound and the origin rule cannot conclude from the synchronised one it read",
       "may_be_presented_as_tenant_observation": false
     },
     {

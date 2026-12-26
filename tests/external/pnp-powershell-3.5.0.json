@@ -1,13 +1,13 @@
 {
-  "subject": "PnP.PowerShell 3.3.0 loaded assemblies: the properties each type actually exposes",
+  "subject": "PnP.PowerShell 3.5.0 loaded assemblies: the properties each type actually exposes",
   "why_recorded": "Three defects reached a tenant because a property name was plausible and absent. SharingCapability is not a property of a site and Get-PnPSite -Includes rejects it outright. $context.Web.Title returns null unless the property was loaded. This file is the property set as the loaded assembly reports it, so that an -Includes clause naming something absent fails the build instead of a tenant.",
   "source": {
-    "url": "https://www.powershellgallery.com/packages/PnP.PowerShell/3.3.0",
+    "url": "https://www.powershellgallery.com/packages/PnP.PowerShell/3.5.0",
     "kind": "assembly",
     "publisher": "PnP",
-    "checked_at": "2026-08-07",
+    "checked_at": "2026-12-26",
     "read_from": "System.Type.GetProperties() over the assemblies loaded by Import-Module PnP.PowerShell",
-    "module_version": "3.3.0"
+    "module_version": "3.5.0"
   },
   "enums": {
     "Microsoft.SharePoint.Client.Site.properties": {
@@ -33,6 +33,7 @@
         "CompatibilityLevel",
         "ComplianceAttribute",
         "Context",
+        "CopilotSearchOptOut",
         "CurrentChangeToken",
         "CustomizedFormsPages",
         "CustomScriptSafeDomains",
@@ -334,6 +335,7 @@
         "ExcludeFromOfflineClient",
         "ExcludeFromOfflineMode",
         "ExemptFromBlockDownloadOfNonViewableFiles",
+        "ExtendedSharePointPermissionOfflineDaysForLibrary",
         "Fields",
         "FileSavePostProcessingEnabled",
         "FirstUniqueAncestorSecurableObject",
@@ -426,6 +428,7 @@
         "ConditionalAccessPolicy",
         "DefaultLinkPermission",
         "DefaultLinkToExistingAccess",
+        "DefaultMainLinkScope",
         "DefaultShareLinkRole",
         "DefaultShareLinkScope",
         "DefaultSharingLinkType",

@@ -26,6 +26,7 @@ tell".
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from . import assessment as assessment_module
@@ -45,15 +46,18 @@ def _side(document: dict, which: str) -> dict:
             "it describes is not what it says it describes"
         )
 
-    canonical = document["canonical"]
-    manifest = canonical["manifest"]
-    side = {
-        "assessment_id": manifest["assessment_id"],
-        "created_at": manifest["created_at"],
-        "canonical_hash": canonical["hashes"]["canonical_hash"],
-        "tenant": manifest["tenant"],
-    }
-    return side
+    return assessment_module.reference(document)
+
+
+def _moment(text: Any) -> datetime | None:
+    """An assessment's `created_at` as a moment, or None if it is not one."""
+    if not isinstance(text, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _attribution(moved: list[str]) -> dict:
@@ -147,6 +151,26 @@ def build(before: dict, after: dict, *, engine_version: str) -> dict:
             f"({sides['before']['tenant']['host']} and "
             f"{sides['after']['tenant']['host']}), and a comparison relates two "
             "states of one estate"
+        )
+    # BEFORE AND AFTER ARE ROLES WITH A DIRECTION, and the direction is what
+    # a regression is read from: a pair that leaves `pass` going forward is a
+    # pair that reaches it going back. Given in the wrong order, a fix read as
+    # a regression and `--fail-on-regression` stopped a pipeline for the
+    # tenant getting better. The order is read from the assessments, which
+    # carry the moment each was made, and never from the order of arguments.
+    made = {side: _moment(sides[side]["created_at"]) for side in sides}
+    if None in made.values():
+        raise Incomparable(
+            "the moment one of these assessments was made could not be read "
+            f"({sides['before']['created_at']!r} and "
+            f"{sides['after']['created_at']!r}), so which one came first is "
+            "not established"
+        )
+    if made["before"] > made["after"]:
+        raise Incomparable(
+            f"the before assessment was made at {sides['before']['created_at']}, "
+            f"after the after one at {sides['after']['created_at']}. In that "
+            "order a fix reads as a regression; give the older one first"
         )
     # The same assessment twice is deliberately not an error. It is a
     # legitimate question with an empty answer, and producing that answer is

@@ -82,21 +82,34 @@ def _value(raw) -> str:
 
 
 def _wrap(text: str, width: int = 76, indent: str = "  ") -> str:
+    """A rule's prose as the terminal shows it, every word of it whole.
+
+    A rule is folded YAML, which keeps a paragraph break as one newline, so
+    each line of the loaded text is a paragraph; looking for two newlines ran
+    every paragraph of a rule into one. A word is never broken, at a hyphen or
+    at the width: `SPO-SHARE-002` and `allowedToCreateApps` are copied out of
+    the terminal, and half of one names nothing. A word wider than the line
+    stands on a line of its own.
+    """
     import textwrap
 
-    return "\n".join(
+    return "\n\n".join(
         textwrap.fill(
             " ".join(paragraph.split()),
             width=width,
             initial_indent=indent,
             subsequent_indent=indent,
+            break_long_words=False,
+            break_on_hyphens=False,
         )
-        for paragraph in text.strip().split("\n\n")
+        for paragraph in text.strip().splitlines()
         if paragraph.strip()
     )
 
 
-def show_rule(directory: Path, rule_id: str) -> str:
+def show_rule(
+    directory: Path, rule_id: str, acquisition: list[str] | None = None
+) -> str:
     rules = {loaded.data["id"]: loaded for loaded in load_rules(directory)}
     if rule_id not in rules:
         known = ", ".join(sorted(rules)) or "none"
@@ -188,6 +201,12 @@ def show_rule(directory: Path, rule_id: str) -> str:
         out.append("SOURCES     none, and none is required for this basis")
 
     out.append("")
+    if acquisition is not None:
+        # Rendered by the caller from the collector catalogue: this module
+        # reads rules and never the engine, so what acquires the evidence is
+        # handed in rather than derived here.
+        out.append("ACQUIRED    what reads the facts this rule decides from")
+        out += acquisition
     out.append(f"FILE        {loaded.path}")
     return "\n".join(line for line in out).replace("\n\n\n", "\n\n").rstrip() + "\n"
 
@@ -219,7 +238,13 @@ def stats(path: Path) -> str:
 
     out: list[str] = []
     out.append("EVIDENCE")
-    out.append(f"  resource          {resource.get('id', '<unknown>')}")
+    # THE RESOURCE'S NAME MOVED IN EVIDENCE 3.0.0, from `id` to a workload,
+    # a type and a `native_id`. Reading only `id` printed `<unknown>` for every
+    # document written since; an archived 1.x or 2.x document still says `id`.
+    named = resource.get("native_id") or resource.get("id") or "<unknown>"
+    out.append(f"  resource          {named}")
+    if resource.get("workload"):
+        out.append(f"  workload          {resource['workload']}")
     out.append(f"  type              {resource.get('type', '?')}")
     out.append(f"  collected         {provenance.get('collected_at', '?')}")
     out.append(

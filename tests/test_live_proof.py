@@ -105,6 +105,102 @@ def test_the_migrated_set_is_closed(registry):
     assert "THE SET IS CLOSED" in registry["_on_migration"]
 
 
+#: The commit that gave the SharePoint collector a certificate sign-in, and its
+#: date. A PnP record before it that names a certificate names a sign-in the
+#: collector could not make.
+CERTIFICATE_SIGN_IN = ("b7041c6", "2026-08-18")
+
+
+def test_no_pnp_record_signs_in_with_a_certificate_before_the_collector_could(
+    registry,
+):
+    """The migration wrote `certificate credential` on ten August records.
+
+    The matrix they transcribe recorded browser prompts and a device login, and
+    never a certificate. A record of that kind is held to the date its sign-in
+    became possible, so the same transcription cannot return.
+    """
+    commit, since = CERTIFICATE_SIGN_IN
+    impossible = [
+        (r["collector"], r["observed_at"])
+        for r in registry["records"]
+        if r["acquisition_method"] == "pnp-powershell"
+        and r["observed_at"] < since
+        and not str(r["identity_kind"]).startswith("delegated")
+    ]
+
+    assert not impossible, (
+        f"PnP records naming an application sign-in before {commit} "
+        f"({since}), when the collector first took a certificate: {impossible}"
+    )
+
+
+def test_a_corrected_identity_says_what_it_replaced_and_why(registry):
+    corrected = [r for r in registry["records"] if "identity_corrected" in r]
+
+    assert len(corrected) == 11
+    for record in corrected:
+        note = record["identity_corrected"]
+        assert set(note) == {"on", "was", "because"}, record["collector"]
+        assert note["was"] != record["identity_kind"]
+        assert record["provenance"] == live_proof.MIGRATED
+    assert "CORRECTED ON 2026-12-26" in registry["_on_migration"]
+
+
+def test_the_licensing_run_of_august_is_the_sign_in_its_observations_record(
+    registry,
+):
+    """The migration wrote a certificate for it. The sanitized observations of
+    the evening before record a person signing in, which the collector wrote
+    only when it was given no thumbprint, and the engine has never handed this
+    collector one."""
+    from m365_governance.loader import load_json
+    from m365_governance.resources import packaged
+
+    (record,) = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "licensing" and r["observed_at"] == "2026-08-22"
+    ]
+    assert record["identity_kind"].startswith("delegated")
+    assert "identity_corrected" in record
+    for name in ("tenant-graph-modules-absent.json", "tenant-assignment-observed.json"):
+        provenance = load_json(packaged("fixtures") / "licensing" / name)["provenance"]
+        assert provenance["identity_kind"] == "delegated", name
+        assert provenance["client_id"] == "", name
+    assert SLICES["licensing"].takes_certificate is False
+
+
+def test_the_spfx_refusal_of_august_is_not_counted_as_this_collectors(registry):
+    """It was `Get-PnPEntraIDAppPermission`, a read the collector never made."""
+    august = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "spfx" and r["observed_at"] == "2026-08-08"
+    ]
+
+    assert len(august) == 1
+    assert "Get-PnPEntraIDAppPermission" in august[0]["contradiction"]
+    collector = SLICES["spfx"].collector.parent / "modules" / "Spfx.psm1"
+    assert "Get-PnPEntraIDAppPermission" not in collector.read_text(encoding="utf-8")
+    # The stronger record decides the state, so the transcription lowers nothing.
+    assert live_proof.established_state("spfx") == "partial"
+
+
+def test_the_spfx_note_observes_no_catalog_the_records_do_not_hold(registry):
+    """It said a site catalog of one had been observed, and no record holds one."""
+    site_catalog_read = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "spfx"
+        and "site catalog" in str(r.get("coverage"))
+        and "was not" not in str(r.get("coverage"))
+    ]
+
+    if not site_catalog_read:
+        assert "No recorded run has read a site catalog" in SLICES["spfx"].live_note
+
+
 def test_every_record_declares_a_known_provenance(registry):
     unknown = {
         r["collector"]: r.get("provenance")
@@ -153,6 +249,36 @@ def test_a_population_is_a_count_or_a_shape_and_never_a_list(registry):
 # ---------------------------------------------------------------------------
 # the digest, and exactly how much it proves
 # ---------------------------------------------------------------------------
+
+
+RULE_ID = re.compile(r"^[A-Z]+(-[A-Z]+)*-\d{3}$")
+
+
+def test_a_proven_assessment_names_the_rules_it_concluded(registry):
+    """And names only rules that read the collector it proves.
+
+    A name here is what lets a rule through the tenant gate, so a record naming
+    a rule its collector does not feed would prove that rule by somebody
+    else's run. A name the catalogue no longer holds is history and stays.
+    """
+    from m365_governance import capabilities
+    from m365_governance.resources import packaged
+
+    feeds = {
+        c["name"]: set(c.get("consumed_by", []))
+        for c in capabilities.manifest(packaged("rules"))["capabilities"]
+    }
+    catalogue = set().union(*feeds.values())
+    for record in registry["records"]:
+        if (record.get("stages") or {}).get("assessment") != "proven":
+            continue
+        named = record.get("rules")
+        collector = record["collector"]
+        assert named, f"{collector}: a proven assessment that names no rule"
+        assert named == sorted(set(named)), f"{collector}: not one sorted set"
+        assert all(RULE_ID.match(n) for n in named), collector
+        foreign = {n for n in named if n in catalogue} - feeds[collector]
+        assert not foreign, f"{collector} names rules it does not feed: {foreign}"
 
 
 def test_a_record_without_a_digest_says_what_happened_to_the_artefact(registry):
@@ -452,6 +578,17 @@ def test_a_collection_records_only_what_a_collection_did(tmp_path):
     assert stages["consumer"] == "not-attempted"
 
 
+def test_a_collection_concludes_no_rule():
+    """The rules a run concluded are named by the person who raises its
+    assessment to proven. A collection evaluates nothing, so it names none."""
+    draft = live_proof.draft_from_run(
+        _FakeOutcome(), collector="customization", acquisition_method="pnp-powershell"
+    )
+
+    assert draft["rules"] == []
+    assert draft["stages"]["assessment"] != "proven"
+
+
 def test_a_collection_that_wrote_nothing_acquired_nothing():
     """Whatever it returned. A run that produced no document is not a read."""
 
@@ -651,6 +788,9 @@ def _register(monkeypatch, stages, **extra):
         "provenance": live_proof.EMITTED,
         "establishes": "full",
         "stages": stages,
+        # A proven assessment names what it concluded; these records are about
+        # the stages, so they name one rule and leave that question alone.
+        "rules": ["ENTRA-AUTH-001"],
         **extra,
     }
     monkeypatch.setattr(live_proof, "records", lambda name: [record])
@@ -715,6 +855,54 @@ def test_an_impossible_record_is_reported_rather_than_quietly_weakening_a_state(
 
     assert problems, "an impossible record passed without a word"
     assert "consumer" in problems[0] and "bundle" in problems[0]
+
+
+def test_an_assessment_proven_about_no_rule_in_particular_is_reported(monkeypatch):
+    """Without the names, every rule over the collector would pass the tenant
+    gate on this record, the ones added after it among them."""
+    from m365_governance import live_proof
+
+    proven = {"acquisition": "proven", "evidence": "proven", "assessment": "proven"}
+    for missing in ({"rules": []}, {"rules": None}, {"rules": [7]}):
+        _register(
+            monkeypatch,
+            {**proven, "bundle": "not-attempted", "consumer": "not-attempted"},
+            **missing,
+        )
+
+        problems = live_proof.incoherent("tenant-governance")
+
+        assert any("does not name the rules" in p for p in problems), missing
+
+
+def test_a_bundle_one_run_proved_is_not_lent_to_the_rules_of_another(monkeypatch):
+    """A rule one run concluded, beside a bundle and a consumer that another
+    run proved, has crossed neither: the artefact was never made from its
+    assessment. And no stage before `assessment` concludes a rule at all."""
+    from m365_governance import live_proof
+
+    proven = {"acquisition": "proven", "evidence": "proven", "assessment": "proven"}
+    concluded = {
+        "collector": "tenant-governance",
+        "stages": {**proven, "bundle": "not-attempted", "consumer": "not-attempted"},
+        "rules": ["ENTRA-AUTH-001"],
+    }
+    carried = {
+        "collector": "tenant-governance",
+        "stages": {**proven, "bundle": "proven", "consumer": "proven"},
+        "rules": ["ENTRA-AUTH-002"],
+    }
+    monkeypatch.setattr(live_proof, "records", lambda name: [concluded, carried])
+
+    assert live_proof.rules_run("tenant-governance") == {
+        "ENTRA-AUTH-001",
+        "ENTRA-AUTH-002",
+    }
+    assert live_proof.rules_run("tenant-governance", through="consumer") == {
+        "ENTRA-AUTH-002"
+    }
+    with pytest.raises(ValueError):
+        live_proof.rules_run("tenant-governance", through="evidence")
 
 
 def test_a_stage_that_does_not_exist_is_walked_through_and_never_treated_as_a_gap(
@@ -799,6 +987,7 @@ def _claiming(monkeypatch, consumer_proof, *, produced="sha256:aaaa", **stages):
         "provenance": live_proof.EMITTED,
         "establishes": "full",
         "bundle_digest": produced,
+        "rules": ["SPO-SCRIPT-001"],
         "stages": {
             "acquisition": "proven",
             "evidence": "proven",

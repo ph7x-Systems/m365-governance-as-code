@@ -1,14 +1,20 @@
 {
   "_readme": "THE PROOF REGISTRY. A collector's live state is DERIVED from these records and is no longer declared beside the collector. Without a record a collector is `none`, whatever anybody believes about it.\n\nThe direction is the whole point: a real execution produces a record, the record is validated, and the state follows. Never a state written first and a record produced to agree with it.\n\nNO TENANT DATA REACHES THIS FILE. No hostname, no tenant identifier, no user principal name, no resource name, and no evidence content. A population is a count or a shape, never a list.",
   "_on_the_digest": "`artifact_digest` proves CONTINUITY with the artefact observed at that moment. It does not permit revalidating an artefact that no longer exists, and every record here carries `artifact_disposition` saying so plainly. A digest whose artefact was deleted under the tenant-data rule is a fingerprint of something nobody can produce again, and claiming more for it would be the same overreach this registry exists to remove.",
-  "_on_migration": "`migrated-from-the-collector-live-matrix` records transcribe what was recorded contemporaneously in docs/COLLECTOR-LIVE-MATRIX.md on the dates they carry. They are not fabricated and they are not as strong as a record an execution emitted: the artefact digests are gone, and several fields were never captured. THE SET IS CLOSED. No new record may carry this provenance, so the only way to raise a state from here on is to run.",
+  "_on_migration": "`migrated-from-the-collector-live-matrix` records transcribe what was recorded contemporaneously in docs/COLLECTOR-LIVE-MATRIX.md on the dates they carry. They are not fabricated and they are not as strong as a record an execution emitted: the artefact digests are gone, and several fields were never captured. THE SET IS CLOSED. No new record may carry this provenance, so the only way to raise a state from here on is to run.\n\nCORRECTED ON 2026-12-26, AND EACH CORRECTION SAYS WHAT IT REPLACED. The ten SharePoint records dated 2026-08-08 to 2026-08-17 were transcribed as an application sign-in, nine of them with a certificate. The matrix never recorded one, the records of those runs say a person signed in, and the SharePoint collector could not take a certificate until 2026-08-18. Each now carries the sign-in its source records, with the value it replaced in `identity_corrected`. The licensing record of 2026-08-22 was transcribed with a certificate as well, while the observations of that collector from the evening before record a person's sign-in and the collector then said it had never been run with a thumbprint, and it is corrected the same way.",
   "_on_quarantine": "QUARANTINED EVIDENCE IS NOT A RECORD, AND IT IS NOT A GAP EITHER. A run writes a draft beside its evidence; promoting that draft into `records` is a separate act performed by a person who can say what ran. One draft is currently held and deliberately unpromoted: a licensing run dated 2026-08-24 with `bundle: proven`, for which no record exists here.\n\nIT IS LABELLED `provenance-not-established` AND IT STAYS THAT WAY. It is not deleted, not registered retroactively, not counted as live proof, and not reconciled by inferring which identity or session produced it - inference is the failure this registry exists to refuse, and it does not become acceptable because the subject is our own history. It is held outside every repository with the raw acquisitions. Only the owner naming the run can move it, and until then the honest state of licensing's `bundle` stage for a live acquisition is the one recorded on the record: `not-attempted`.",
+  "_on_rules": "WHICH RULES A RUN CONCLUDED, BY NAME. A collector proved against a tenant does not prove a rule added to it afterwards: that rule has decided nothing against a directory, and counting it as run would let the catalogue grow past the gate that exists to stop exactly that. So a record whose assessment is proven names the rules it concluded, and a rule is tenant-proven only where a record names it.\n\nFor the records made before this field existed, the names are established from the repository and not remembered: they are the rules that fed the collector at the commit that recorded the run, and for the records migrated from the matrix, on the day of the observation. Where a record counts the rules it concluded, the count is the same. From now on the person who raises an assessment to proven names them from the report, which is the confirmation that stage already asks of them.",
   "records": [
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -35,7 +41,12 @@
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -56,13 +67,22 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-SITE-001",
+        "SPO-SITE-002"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -83,13 +103,23 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-MODERN-001",
+        "SPO-MODERN-003",
+        "SPO-MODERN-004"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -110,13 +140,24 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-CLASS-001",
+        "SPO-CLASS-002",
+        "SPO-CLASS-003",
+        "SPO-CLASS-004"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -135,13 +176,23 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-SHARE-001",
+        "SPO-SHARE-002",
+        "SPO-SHARE-005"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -160,13 +211,21 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-ACTIVITY-001"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in, one per collection",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix this record transcribes said on this date that these collectors were proved at the cost of one browser prompt each (docs/COLLECTOR-LIVE-MATRIX.md at 21169f8), and it never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -185,13 +244,23 @@
         "assessment": "proven",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "rules": [
+        "SPO-LIST-001",
+        "SPO-LIST-002",
+        "SPO-LIST-003"
+      ]
     },
     {
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: device login",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. docs/SANDBOX-AGENTS.md records this run as a device login, and the matrix this record transcribes never named a certificate. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -218,7 +287,12 @@
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: interactive sign-in",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE AN APPLICATION SIGN-IN NOBODY RECORDED. docs/SANDBOX-RESULTS.md records the run of this date as interactive, and the matrix this record transcribes never named a certificate or a permission set. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -243,7 +317,12 @@
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration with a reduced permission set",
+      "identity_kind": "delegated: interactive sign-in",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration with a reduced permission set",
+        "because": "THE MIGRATION WROTE AN APPLICATION SIGN-IN NOBODY RECORDED. docs/SANDBOX-RESULTS.md records the run of this date as interactive, and the matrix this record transcribes never named a certificate or a permission set. The SharePoint collector could not sign in with a certificate until b7041c6, on 2026-08-18. The kind is restored to what the source records. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -264,7 +343,8 @@
         "assessment": "not-attempted",
         "bundle": "not-attempted",
         "consumer": "not-attempted"
-      }
+      },
+      "contradiction": "THE REFUSAL WAS NOT OF THIS COLLECTOR'S READ. The 403 of this date came from Get-PnPEntraIDAppPermission, section 4 of tools/validate-sandbox.ps1, which reads the grants of the SPFx service principal (docs/SANDBOX-RESULTS.md, section 4). The spfx collector read Get-PnPApp, Get-PnPPage and Get-PnPPageComponent at the time and never called it, and the sandbox run did not run the collector. The matrix this record transcribes attributed the refusal to spfx, and the migration carried it over. The record is kept because the migrated set is closed, and it establishes nothing about this collector's own read: no refusal of that read has been observed. The state is decided by the 2026-11-11 run, which is stronger."
     },
     {
       "artifact_digest": null,
@@ -297,7 +377,12 @@
       "artifact_digest": null,
       "artifact_disposition": "deleted-under-the-tenant-data-rule",
       "provenance": "migrated-from-the-collector-live-matrix",
-      "identity_kind": "application registration, certificate credential",
+      "identity_kind": "delegated: a person's sign-in through Microsoft Graph PowerShell's own application",
+      "identity_corrected": {
+        "on": "2026-12-26",
+        "was": "application registration, certificate credential",
+        "because": "THE MIGRATION WROTE A CERTIFICATE NOBODY RECORDED. The matrix row this record transcribes names no sign-in (docs/COLLECTOR-LIVE-MATRIX.md at 786bdec, the commit that wrote the row and reports the usage read). The two sanitized observations of this collector from the evening before, fixtures/licensing/tenant-graph-modules-absent.json and fixtures/licensing/tenant-assignment-observed.json, record each run's sign-in as delegated and interactive, with no client identifier, which the collector wrote only when it was given no certificate thumbprint. The account record Microsoft Graph PowerShell kept from a sign-in that evening, written 2026-08-21 22:46 and the means by which a later connect resumes without asking, stayed on the machine until c237527 removed it. And the collector's own declaration said it had never been run with a thumbprint, at 2b221dd and still at 786bdec. The kind is restored to what the sources record. The grant and the role the sign-in held were not recorded, and are not inferred."
+      },
       "contract_versions": {
         "evidence": "not recorded at the time"
       },
@@ -373,6 +458,21 @@
         "bundle": "proven",
         "consumer": "proven"
       },
+      "rules": [
+        "ENTRA-AUTH-001",
+        "ENTRA-AUTH-002",
+        "ENTRA-AUTH-003",
+        "ENTRA-AUTH-004",
+        "ENTRA-AUTH-005",
+        "ENTRA-AUTH-006",
+        "ENTRA-GUEST-001",
+        "ENTRA-METHOD-001",
+        "ENTRA-METHOD-002",
+        "ENTRA-METHOD-003",
+        "ENTRA-ROLE-001",
+        "ENTRA-ROLE-002",
+        "ENTRA-ROLE-003"
+      ],
       "population": {
         "areas": {
           "authorization_policy": "completed",
@@ -426,6 +526,11 @@
         "bundle": "proven",
         "consumer": "proven"
       },
+      "rules": [
+        "CA-RECOVERY-001",
+        "CA-SCOPE-001",
+        "CA-STATE-001"
+      ],
       "population": {
         "areas": {
           "conditional_access_policies": "completed",
@@ -486,6 +591,10 @@
         "bundle": "proven",
         "consumer": "proven"
       },
+      "rules": [
+        "SPO-SHARE-003",
+        "SPO-SHARE-004"
+      ],
       "population": {
         "documents": 1,
         "rules_concluded": 2,
@@ -563,6 +672,9 @@
         "bundle": "proven",
         "consumer": "not-attempted"
       },
+      "rules": [
+        "SPO-SCRIPT-001"
+      ],
       "population": {
         "documents": 1,
         "facts_observed": 8,
@@ -603,6 +715,9 @@
         "bundle": "proven",
         "consumer": "not-attempted"
       },
+      "rules": [
+        "SPO-SITE-003"
+      ],
       "population": {
         "documents": 53,
         "enumeration": "partial",
@@ -643,6 +758,9 @@
         "bundle": "proven",
         "consumer": "not-attempted"
       },
+      "rules": [
+        "SPO-SPFX-001"
+      ],
       "population": {
         "documents": 1,
         "catalog_scope": "tenant",
@@ -980,6 +1098,10 @@
         "bundle": "not-attempted",
         "consumer": "not-attempted"
       },
+      "rules": [
+        "EXO-FORWARD-001",
+        "EXO-FORWARD-002"
+      ],
       "population": {
         "documents": 1,
         "outbound_policies": 1,

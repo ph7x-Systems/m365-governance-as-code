@@ -201,7 +201,7 @@
     "GET /v1.0/users?$filter=userType eq 'Guest' ($select of six properties, none of which names a person)"
    ],
    "permissions": [
-    "User.Read.All"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -236,7 +236,7 @@
     "GET /v1.0/reports/getOffice365ActiveUserDetail"
    ],
    "permissions": [
-    "Organization.Read.All",
+    "LicenseAssignment.Read.All",
     "User.Read.All",
     "Reports.Read.All",
     "ReportSettings.Read.All"
@@ -306,9 +306,7 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "RoleManagement.Read.Directory",
-    "Policy.Read.AuthenticationMethod"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -373,7 +371,7 @@
     "Get-RemoteDomain"
    ],
    "permissions": [
-    "Exchange.ManageAsApp"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -406,6 +404,12 @@
   {
    "command": "m365g governance diff",
    "earlier_name": "m365g diff",
+   "kind": "command",
+   "service": "governance"
+  },
+  {
+   "command": "m365g governance exceptions",
+   "earlier_name": "m365g exceptions",
    "kind": "command",
    "service": "governance"
   },
@@ -657,7 +661,7 @@
     "Get-PnPCopilotAgent"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -692,7 +696,7 @@
     "Get-PnPTenantCdnPolicies -CdnType Public"
    ],
    "permissions": [
-    "Sites.FullControl.All"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -725,7 +729,7 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -761,10 +765,11 @@
    "reads": [
     "Get-PnPWeb -Includes EffectiveBasePermissions",
     "Get-PnPFeature -Scope Web",
-    "Get-PnPList -Identity SitePages"
+    "Get-PnPList -Identity SitePages",
+    "Get-PnPTenantSite -Identity"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -833,7 +838,7 @@
     "Get-PnPPage"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -870,7 +875,7 @@
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -906,7 +911,7 @@
     "Get-PnPListItem"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -939,9 +944,7 @@
    "describes": "what one site permits, and its default link",
    "collection": "sharing",
    "reads": [
-    "Get-PnPWeb",
-    "Get-PnPSite",
-    "Get-PnPTenantSite"
+    "Get-PnPTenantSite -Identity"
    ],
    "permissions": [
     "not-established"
@@ -1016,6 +1019,7 @@
    "collection": "sites-owners",
    "reads": [
     "Get-PnPTenantSite",
+    "Get-PnPTenantId -TenantUrl",
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
@@ -1052,6 +1056,7 @@
    "collection": "sites-guests",
    "reads": [
     "Get-PnPTenantSite",
+    "Get-PnPTenantId -TenantUrl",
     "Get-PnPUser"
    ],
    "permissions": [
@@ -1118,10 +1123,11 @@
    "describes": "a site's app catalog: which solutions lag their version",
    "collection": "spfx",
    "reads": [
+    "Get-PnPWeb",
     "Get-PnPApp"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"

@@ -202,7 +202,7 @@ def test_every_included_property_exists_on_the_type(cmdlet, properties):
     project can be on the type and still be refused. That gap is recorded in
     the file rather than papered over here.
     """
-    recorded = load(EXTERNAL / "pnp-powershell-3.3.0.json")
+    recorded = load(EXTERNAL / "pnp-powershell-3.5.0.json")
     key = RETURNS.get(cmdlet)
     assert key, f"{cmdlet} returns a type this recording does not cover"
     known = set(recorded["enums"][key]["values"])

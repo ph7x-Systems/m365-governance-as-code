@@ -36,6 +36,19 @@ def test_every_slice_belongs_to_a_declared_domain():
     assert not undeclared, f"slices name domains nothing declares: {undeclared}"
 
 
+def test_a_surface_named_after_a_domain_is_filed_under_it(matrix):
+    """The Brand Center collector took the default domain, SharePoint, and the
+    Brand Center domain published `not-started`: no acquisition surface in
+    this engine, beside a collector that had read a directory. A surface that
+    bears a domain's name answers that domain's question, so it is filed
+    there, and that domain reports it."""
+    for name, chosen in collecting.SLICES.items():
+        if name in domains.BY_KEY:
+            assert chosen.domain == name, name
+            assert name in [s["name"] for s in matrix[name]["surfaces"]], name
+            assert matrix[name].get("state") != domains.NOT_STARTED, name
+
+
 def test_every_capability_appears_on_the_matrix_exactly_once(matrix):
     placed = [s["name"] for entry in matrix.values() for s in entry["surfaces"]]
     assert sorted(placed) == sorted(collecting.SLICES)
@@ -127,5 +140,5 @@ def test_the_matrix_reaches_a_consumer_through_the_published_command():
         check=True,
     )
     document = json.loads(result.stdout)
-    assert document["$schema"].endswith("/capability-manifest/1.5.0")
+    assert document["$schema"].endswith("/capability-manifest/1.6.0")
     assert len(document["domains"]) == len(domains.DOMAINS)

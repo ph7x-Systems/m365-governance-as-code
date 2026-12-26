@@ -337,6 +337,55 @@ function Resolve-TenantAddress {
     }
 }
 
+function Get-SessionGrant {
+    <#
+        .SYNOPSIS
+        What the open SharePoint session was granted, and in which directory.
+
+        .DESCRIPTION
+        Read from the claims of the session's own SharePoint token. The
+        connection object carried a Scopes property once and has none in
+        PnP.PowerShell 3.4.1: reading it under strict mode ended the first live
+        login on that version. Three claims are read by name -- `scp` on a
+        delegated token, `roles` on an application one, and `tid` -- and the
+        token itself is never written, returned or logged. When the token
+        cannot be decoded both answers stay unestablished, both $null, which
+        is a true answer and never a reason to fail a session that worked. An
+        empty list is different: the token was read and named no grant.
+
+        ONE READER, FOR THE CONNECT CHECK AND FOR EVERY DOCUMENT. The evidence
+        used to say `AllSites.Read` instead, written as a constant: a statement
+        about the grant that no step had read, on every document from every
+        PowerShell collector, Exchange and licensing included.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $scopes = $null
+    $observedTenantId = $null
+    try {
+        $token = Get-PnPAccessToken -ResourceTypeName SharePoint -Decoded -ErrorAction Stop
+        $claims = @($token.Claims)
+        $delegated = @($claims | Where-Object { $_.Type -eq 'scp' } |
+                ForEach-Object { ([string] $_.Value) -split ' ' })
+        $application = @($claims | Where-Object { $_.Type -eq 'roles' } |
+                ForEach-Object { [string] $_.Value })
+        $scopes = @(@($delegated) + @($application) | Where-Object { $_ } | Sort-Object -Unique)
+        $tid = @($claims | Where-Object { $_.Type -eq 'tid' } | Select-Object -First 1)
+        if ($tid.Count -gt 0 -and $tid[0].Value) { $observedTenantId = [string] $tid[0].Value }
+    }
+    catch {
+        $scopes = $null
+        $observedTenantId = $null
+    }
+    $token = $null
+
+    [ordered]@{
+        scopes             = $scopes
+        observed_tenant_id = $observedTenantId
+    }
+}
+
 function Get-ConnectionFacts {
     <#
         .SYNOPSIS
@@ -377,32 +426,7 @@ function Get-ConnectionFacts {
     )
 
     $connection = Get-PnPConnection
-
-    # WHAT THE SESSION WAS GRANTED AND WHERE, read from the claims of its own
-    # SharePoint token. The connection object carried a Scopes property once
-    # and has none in PnP.PowerShell 3.4.1: reading it under strict mode ended
-    # the first live login on that version. Three claims are read by name --
-    # `scp`, `roles`, `tid` -- and the token itself is never written, returned
-    # or logged. When the token cannot be decoded both stay unestablished,
-    # which is a true answer and never a reason to fail a sign-in that worked.
-    $scopes = @()
-    $observedTenantId = $null
-    try {
-        $token = Get-PnPAccessToken -ResourceTypeName SharePoint -Decoded -ErrorAction Stop
-        $claims = @($token.Claims)
-        $delegated = @($claims | Where-Object { $_.Type -eq 'scp' } |
-                ForEach-Object { ([string] $_.Value) -split ' ' })
-        $application = @($claims | Where-Object { $_.Type -eq 'roles' } |
-                ForEach-Object { [string] $_.Value })
-        $scopes = @(@($delegated) + @($application) | Where-Object { $_ } | Sort-Object -Unique)
-        $tid = @($claims | Where-Object { $_.Type -eq 'tid' } | Select-Object -First 1)
-        if ($tid.Count -gt 0 -and $tid[0].Value) { $observedTenantId = [string] $tid[0].Value }
-    }
-    catch {
-        $scopes = @()
-        $observedTenantId = $null
-    }
-    $token = $null
+    $grant = Get-SessionGrant
 
     # Interactive and device sign-in are both delegated: the session sees what
     # one person sees. Recording the flow separately from the identity kind
@@ -415,13 +439,15 @@ function Get-ConnectionFacts {
         identity_kind    = $IdentityKind
         identity_method  = $IdentityMethod
         connection_type  = [string] $connection.ConnectionType
-        scopes           = @($scopes)
+        # A list here, empty when nothing was read: the connect check says
+        # `none reported by the connection` for both, which is its own word.
+        scopes           = @($grant.scopes | Where-Object { $_ })
         # WHICH DIRECTORY THIS SESSION IS OPERATING IN: the `tid` claim of the
         # session's own token, and null when that could not be read.
         # Deliberately NOT the value that resolving the address returns: that
         # one is authoritative about the address and says nothing about who
         # signed in.
-        observed_tenant_id = $observedTenantId
+        observed_tenant_id = $grant.observed_tenant_id
     }
 }
 
@@ -476,4 +502,4 @@ function Test-CollectorAuthorization {
     }
 }
 
-Export-ModuleMember -Function Read-CertificatePassword, Connect-Collector, Connect-CollectorSite, Get-TenantHost, Get-ConnectionFacts, Resolve-TenantAddress, Test-CollectorAuthorization, Assert-AddressIsResolvable
+Export-ModuleMember -Function Read-CertificatePassword, Connect-Collector, Connect-CollectorSite, Get-TenantHost, Get-SessionGrant, Get-ConnectionFacts, Resolve-TenantAddress, Test-CollectorAuthorization, Assert-AddressIsResolvable

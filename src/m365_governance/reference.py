@@ -15,9 +15,11 @@ a published version shipped.
 
 from __future__ import annotations
 
-from . import capabilities, collecting, grouping, scenarios
+from . import capabilities, collecting, grouping, registry, scenarios
 
-SCHEMA = "https://ph7x.com/schemas/m365-governance/command-reference/1.0.0"
+#: Read from the schema's own `$id`, which this reference declared before any
+#: schema held it.
+SCHEMA = registry.contract("command-reference")
 COMMAND = "m365g"
 FORMATS = ["text", "json", "csv", "md"]
 

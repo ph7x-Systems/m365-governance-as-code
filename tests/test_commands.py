@@ -18,6 +18,7 @@ from conftest import DATA, FIXTURES, ROOT, evidence
 from m365_governance import doctor, inspect, registry
 from m365_governance.cli import main
 from m365_governance.engine import evaluate
+from m365_governance.loader import load_rules
 from m365_governance.reporting import to_html, to_markdown
 from m365_governance.results import Outcome, Run
 
@@ -34,8 +35,6 @@ def _run_for(fixture: str) -> Run:
     """Every rule on disk, not a hand-picked pair. The pair went stale the
     first time a rule was added, which is the same way the default profile
     went stale."""
-    from m365_governance.loader import load_rules
-
     return evaluate([loaded.data for loaded in load_rules(RULES)], evidence(fixture))
 
 
@@ -97,6 +96,57 @@ def test_show_rule_renders_yaml_booleans_not_python_ones(capsys):
     assert "False" not in out
 
 
+def _prose(rule: dict) -> list[str]:
+    """Every text of a rule that `show-rule` prints as running prose."""
+    limitations = rule["limitations"]
+    return [
+        rule["description"],
+        rule["basis"].get("rationale", ""),
+        rule["severity"]["rationale"],
+        *(outcome["message"] for outcome in rule["outcomes"].values()),
+        limitations["passes_without_resolving"],
+        *(limitations.get("other") or []),
+        rule.get("remediation", ""),
+    ]
+
+
+CATALOGUE = sorted(load_rules(RULES), key=lambda loaded: loaded.data["id"])
+
+
+@pytest.mark.parametrize(
+    "loaded", CATALOGUE, ids=[loaded.data["id"] for loaded in CATALOGUE]
+)
+def test_show_rule_keeps_every_word_of_a_rule_whole(capsys, loaded):
+    """A word in a rule is something a reader copies, so it is never broken.
+
+    The wrapper broke `SPO-SHARE-002`, `cross-tenant` and `sign-in` at their
+    hyphens, and cut `allowedToCreateApps` off its property path at the width.
+    In six rules, what a reader copied out of the terminal was not what the
+    rule said. A word wider than its line stands on a line of its own.
+    """
+    rule = loaded.data
+    _, out, _ = run(capsys, "show-rule", rule["id"], "--rules", str(RULES))
+    written = {word for text in _prose(rule) for word in text.split()}
+    assert sorted(written - set(out.split())) == []
+
+
+@pytest.mark.parametrize(
+    "loaded", CATALOGUE, ids=[loaded.data["id"] for loaded in CATALOGUE]
+)
+def test_show_rule_keeps_the_paragraphs_a_rule_was_written_in(capsys, loaded):
+    """A folded YAML string keeps a paragraph break as one newline. The
+    wrapper looked for two, so every rule written in paragraphs was shown as
+    one block, and the second half of an argument read as part of the first.
+    """
+    rule = loaded.data
+    _, out, _ = run(capsys, "show-rule", rule["id"], "--rules", str(RULES))
+    blocks = [" ".join(block.split()) for block in out.split("\n\n")]
+    for text in _prose(rule):
+        for paragraph in [line for line in text.splitlines() if line.strip()][1:]:
+            opening = " ".join(paragraph.split())
+            assert any(block.startswith(opening) for block in blocks), opening
+
+
 def test_show_rule_says_which_ids_exist_when_asked_for_one_that_does_not(capsys):
     code, _, err = run(capsys, "show-rule", "SPO-NOPE-999", "--rules", str(RULES))
     assert code == 2
@@ -107,6 +157,51 @@ def test_show_rule_says_when_no_source_is_required(capsys):
     """A convention with `sources: []` is not a rule missing its evidence."""
     _, out, _ = run(capsys, "show-rule", "SPO-SITE-001", "--rules", str(RULES))
     assert "none is required for this basis" in out
+
+
+def test_show_rule_names_what_acquires_its_evidence(capsys):
+    """The permission a rule needs is the collector's, printed where the rule
+    is read. An operator deciding whether to grant a scope reads it here."""
+    _, out, _ = run(capsys, "show-rule", "ENTRA-AUTH-002", "--rules", str(RULES))
+    section = out.split("ACQUIRED", 1)[1]
+    assert "tenant-governance" in section
+    assert "Policy.Read.All" in section
+    assert "GET /v1.0/policies/authorizationPolicy" in section
+
+
+def test_show_rule_prints_the_collector_permissions_and_not_its_own(capsys):
+    """Derived, never typed: the rule and the collector cannot disagree."""
+    from m365_governance.cli import _collectors
+
+    feeding = [c for c in _collectors(RULES) if "SPO-SHARE-003" in c["feeds_rules"]]
+    assert feeding
+    _, out, _ = run(capsys, "show-rule", "SPO-SHARE-003", "--rules", str(RULES))
+    section = out.split("ACQUIRED", 1)[1]
+    from m365_governance import access
+
+    for chosen in feeding:
+        for label, kind in (("Person", "delegated"), ("Application", "application")):
+            summary = access.summary(chosen["access"][kind])
+            assert f"{label:<12} {summary}" in section
+
+
+def test_show_rule_says_when_no_collector_produces_the_evidence(capsys, tmp_path):
+    """A rule read from another directory may need facts nothing here
+    collects. That is said, not left blank."""
+    import yaml
+
+    rule = yaml.safe_load((RULES / "sharepoint" / "SPO-SITE-001.yaml").read_text())
+    rule["id"] = "LOCAL-ORPHAN-001"
+    rule["evidence_requirements"] = [
+        {"path": "nothing.collects_this", "type": "integer", "required": True}
+    ]
+    rule["condition"]["evidence"] = "nothing.collects_this"
+    (tmp_path / "LOCAL-ORPHAN-001.yaml").write_text(yaml.safe_dump(rule))
+    code, out, _ = run(
+        capsys, "show-rule", "LOCAL-ORPHAN-001", "--rules", str(tmp_path)
+    )
+    assert code == 0
+    assert "No collector in this engine produces the facts this rule needs" in out
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +247,36 @@ def test_a_missing_collector_is_not_a_failure(tmp_path):
     assert all(not c.required for c in checks if not c.ok)
 
 
+def test_doctor_checks_every_module_a_collector_needs():
+    """The Exchange collector checked for ExchangeOnlineManagement and recorded
+    its absence as evidence, and doctor never named it, so a clean machine
+    learnt what to install from a run. Every module a packaged collector
+    imports or checks for is one doctor checks."""
+    named: set[str] = set()
+    for script in (DATA / "collectors").rglob("*.ps*1"):
+        text = script.read_text(encoding="utf-8")
+        named |= set(
+            re.findall(
+                r"Import-Module\s+(?:-Name\s+)?'?([A-Za-z][\w.]*)'?(?=\s|$)", text
+            )
+        )
+        named |= set(
+            re.findall(r"Get-Module\s+-ListAvailable\s+-Name\s+'([\w.]+)'", text)
+        )
+        # A list checked one name at a time: the list piped into the check.
+        for listed in re.findall(
+            r"(\$[\w:]+)\s*\|\s*Where-Object\s*\{\s*-not\s*"
+            r"\(Get-Module\s+-ListAvailable\s+-Name\s+\$_\)",
+            text,
+        ):
+            block = re.search(re.escape(listed) + r"\s*=\s*@\(([^)]*)\)", text)
+            assert block, f"{script.name}: {listed} is checked and never assigned"
+            named |= set(re.findall(r"'([\w.]+)'", block.group(1)))
+    assert {"ExchangeOnlineManagement", "Microsoft.Graph.Users"} <= named
+    checked = {name for name, _, _ in doctor.COLLECTOR_MODULES}
+    assert named <= checked, sorted(named - checked)
+
+
 def test_doctor_catches_a_profile_selecting_a_rule_that_does_not_exist(tmp_path):
     import shutil
 
@@ -177,6 +302,21 @@ def test_stats_shows_a_bound_as_a_bound(capsys):
     assert "at least        3" in out
     assert "complete        no" in out
     assert "can never prove a fail" in out
+
+
+def test_stats_names_the_resource_it_describes(capsys):
+    """It read `id`, which evidence stopped carrying in 3.0.0, and printed
+    `<unknown>` for every document written since. An archived document that
+    still says `id` is named by it."""
+    _, out, _ = run(capsys, "stats", str(FIXTURES / "site-two-owners.json"))
+    assert "resource          contoso,site,finance" in out
+    assert "workload          sharepoint" in out
+    assert "<unknown>" not in out
+
+    archived = DATA / "fixtures" / "archive" / "evidence-1.2.0-site.json"
+    _, out, _ = run(capsys, "stats", str(archived))
+    assert "resource          contoso,site,finance" in out
+    assert "workload" not in out
 
 
 def test_stats_warns_that_a_delegated_run_sees_one_person(capsys):
@@ -418,15 +558,62 @@ def test_diff_refuses_a_stored_run(capsys, tmp_path):
 
 def test_a_regression_fails_a_pipeline(capsys, tmp_path):
     """Leaving `pass` is the definition, and the engine's own outcomes decide
-    it: nothing re-reads evidence to form a second opinion."""
-    before, after = sharing_pair(tmp_path)
+    it: nothing re-reads evidence to form a second opinion.
 
-    # Mitigated to permissive is the direction that matters.
-    code, _, _ = run(capsys, "diff", str(after), str(before), "--fail-on-regression")
+    IN THE ORDER THE TENANT LIVED IT. The regression used to be produced by
+    handing the mitigated August assessment in as `before`, and a comparison
+    whose before was made after its after is refused now: reported, it would
+    say the tenant regressed when it improved."""
+    # Mitigated in July, Anyone links back on in August: the direction that
+    # matters.
+    mitigated = assessment_of(
+        tmp_path / "reopened", "tenant-sharing-mitigated", "2026-07-01T09:00:00Z"
+    )
+    reopened = assessment_of(
+        tmp_path / "reopened",
+        "tenant-sharing-default-anyone-and-edit",
+        "2026-08-01T09:00:00Z",
+    )
+    code, _, _ = run(
+        capsys, "diff", str(mitigated), str(reopened), "--fail-on-regression"
+    )
     assert code == 1
 
+    before, after = sharing_pair(tmp_path)
     code, _, _ = run(capsys, "diff", str(before), str(after), "--fail-on-regression")
     assert code == 0
+
+    # And the same two the wrong way round are refused, not reported.
+    code, _, _ = run(capsys, "diff", str(after), str(before), "--fail-on-regression")
+    assert code == 2
+
+
+def test_a_regression_names_each_result_it_stops_on(capsys, tmp_path):
+    """Exit 1 said a rule left `pass` and not which one. A pipeline is read
+    from its log, so each result is named on standard error, and the report on
+    standard output is the same with the flag as without it."""
+    mitigated = assessment_of(
+        tmp_path / "named", "tenant-sharing-mitigated", "2026-07-01T09:00:00Z"
+    )
+    reopened = assessment_of(
+        tmp_path / "named",
+        "tenant-sharing-default-anyone-and-edit",
+        "2026-08-01T09:00:00Z",
+    )
+    argv = ("diff", str(mitigated), str(reopened), "--format", "json")
+
+    code, out, err = run(capsys, *argv, "--fail-on-regression")
+
+    assert code == 1
+    left = sorted(
+        change["rule"]
+        for change in json.loads(out)["diff"]["changes"]
+        if change["before"] == "pass" and change["after"] != "pass"
+    )
+    assert left
+    assert sorted(re.findall(r"^regressed: (\S+) on ", err, re.M)) == left
+    assert f"{len(left)} result(s) left `pass`" in err
+    assert run(capsys, *argv)[1] == out
 
 
 def test_the_markdown_says_what_it_does_not_say(capsys, tmp_path):

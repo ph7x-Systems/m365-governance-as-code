@@ -8,7 +8,7 @@
     "source_api": "Microsoft Graph v1.0",
     "tenant": {
       "id": null,
-      "host": "contoso.onmicrosoft.com",
+      "host": "contoso.sharepoint.com",
       "how": "requested"
     },
     "identity_kind": "application",
@@ -44,10 +44,10 @@
   "resource": {
     "workload": "microsoft-365",
     "type": "tenant",
-    "native_id": "contoso.onmicrosoft.com",
+    "native_id": "contoso.sharepoint.com",
     "tenant": {
       "id": null,
-      "host": "contoso.onmicrosoft.com"
+      "host": "contoso.sharepoint.com"
     },
     "scope": "tenant",
     "parent": null,

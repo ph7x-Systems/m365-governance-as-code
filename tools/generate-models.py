@@ -158,6 +158,9 @@ CONSTRAINT = {
     # to list. `maximum` arriving is what exposed it.
     "minimum",
     "maximum",
+    # A list that must be empty in one branch: the access record lists no
+    # permission where none is established, and a C# list cannot say so.
+    "maxItems",
 }
 
 PRIMITIVE = {
@@ -557,6 +560,22 @@ def check_closure(schemas: dict) -> None:
             # reference points the other way and the closure check sees a
             # resource with no parent.
             "migration-verification",
+            # What `governance inspect` and `inspect-diff` write, and the
+            # command reference a documentation page is built from. Roots with
+            # no generated model, like the capability manifest: a consumer
+            # validates them and projects them as JSON. Each was declared
+            # before any schema held it.
+            "inspection",
+            "command-reference",
+            # What `capabilities --questions` writes, a projection of the
+            # manifest for the same reason. It declared the manifest's own
+            # contract before a schema of its shape existed.
+            "capability-questions",
+            # The register an organisation writes and the review made from it
+            # and an assessment. Roots for the same reason: validated and
+            # projected as JSON, and nothing contains either.
+            "exception-register",
+            "exception-review",
         )
     }
     orphans = declared - reached - roots

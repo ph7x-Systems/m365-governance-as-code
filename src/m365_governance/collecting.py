@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -188,7 +189,16 @@ class Slice:
     #: names paths, and a consumer asking "what does this product touch" was
     #: reading a prose table that nothing kept true.
     reads: tuple[str, ...] = ()
-    #: Least privilege for this slice, as Microsoft documents it.
+    #: The scopes this engine asks for when it signs a person in, where it
+    #: names any. The Graph collectors ask for these, and the licensing
+    #: collector asks Microsoft Graph PowerShell for the same list; the
+    #: SharePoint and Exchange collectors name none, so this is empty for them.
+    #:
+    #: WHAT EACH KIND OF SIGN-IN NEEDS IS NOT THIS. It was, as one list for two
+    #: identities, and under SharePoint it said `Sites.Read.All`, which PnP
+    #: declares only for an application, and for some of those reads only.
+    #: `data/access.json` holds a cell per kind with its resource, role and
+    #: source, and a test holds these scopes to the delegated cell.
     permissions: tuple[str, ...] = ()
     #: What a run against a real tenant has established, as a value rather
     #: than a sentence. See `Live`.
@@ -288,8 +298,24 @@ class Slice:
     #: Whether the collector accepts the certificate parameters app-only
     #: collection passes. The licensing collector takes a thumbprint from the
     #: machine store rather than a certificate file, and has never been run
-    #: that way; sending it `-CertificatePath` would bind nothing.
+    #: that way; sending it `-CertificatePath` would bind nothing. Sending it
+    #: nothing is worse: with no certificate it signs a person in, so a run
+    #: that names one is refused for it (`application_problem`).
     takes_certificate: bool = True
+
+    #: The application a person signs in through, where it is not the
+    #: registration `--client-id` names. The SharePoint collector hands that
+    #: registration to PnP. The Exchange and licensing collectors hand their
+    #: module no application when a person signs in, and each module signs the
+    #: person in through its own, so `--client-id` decides nothing there.
+    delegated_through: str = ""
+
+    #: Whether an application sign-in names the organisation by its primary
+    #: `.onmicrosoft.com` domain. Exchange Online does: Microsoft documents
+    #: `Connect-ExchangeOnline -Organization` as taking "the primary
+    #: .onmicrosoft.com domain of the organization", and no other value. The
+    #: SharePoint collector's `-TenantId` takes a directory id or a domain.
+    organization_is_a_domain: bool = False
 
     #: Whether the collector accepts a reporting `-Period`. Only licensing
     #: does, and only for the usage surface: a period is not a default this
@@ -345,7 +371,6 @@ SLICES = {
             describes="the Copilot agents in one site, and the sources each declares",
             shaped_like="site-agents-with-sources",
             reads=("Get-PnPWeb", "Get-PnPCopilotAgent"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "sites",
@@ -368,13 +393,11 @@ SLICES = {
             describes="every site this identity can enumerate",
             shaped_like="site-storage-comfortable",
             reads=("Get-PnPTenantSite",),
-            # NOT ESTABLISHED, and deliberately empty. This declared
-            # `AllSites.FullControl`, which is not an application role in the
-            # Entra model at all: it is a name from the retired ACS one. The
-            # tenant read was refused with Sites.Read.All on the administration
-            # surface as well as the site one, so the surface is not the
-            # reason and the minimum is simply unknown. An invented name is
-            # worse than an admitted gap.
+            # WHAT EACH SIGN-IN NEEDS IS THE ACCESS RECORD'S. This declared
+            # `AllSites.FullControl` once, as though an application held it,
+            # and it is a delegated permission and no application role. The
+            # admin API's own page names both kinds, each on SharePoint's
+            # resource, and `data/access.json` carries them with that page.
             permissions=(),
         ),
         Slice(
@@ -387,7 +410,6 @@ SLICES = {
             describes="who administers one site",
             shaped_like="site-named-and-group-admins",
             reads=("Get-PnPWeb", "Get-PnPSiteCollectionAdmin"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "modernity",
@@ -398,7 +420,6 @@ SLICES = {
             describes="how one site is built: template, branding, publishing",
             shaped_like="site-modern-publishing-on",
             reads=("Get-PnPWeb", "Get-PnPList", "Get-PnPFeature", "Get-PnPPage"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "sharing",
@@ -408,7 +429,10 @@ SLICES = {
             profile="sharing",
             describes="what one site permits, and its default link",
             shaped_like="site-sharing-anyone-default-anyone",
-            reads=("Get-PnPWeb", "Get-PnPSite", "Get-PnPTenantSite"),
+            # Through the admin centre, and nothing else: the mode reads the
+            # tenant's record of the site (see the collector). It declared
+            # `Get-PnPWeb` and `Get-PnPSite` until 2026-12-26 and called neither.
+            reads=("Get-PnPTenantSite -Identity",),
             permissions=(),
         ),
         Slice(
@@ -455,7 +479,6 @@ SLICES = {
             describes="what a site records about the kind of content it holds",
             shaped_like="site-class-group-unlabelled",
             reads=("Get-PnPWeb", "Get-PnPSite"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "permissions",
@@ -471,7 +494,6 @@ SLICES = {
             # and it feeds three.
             also_shaped_like=("list-scopes-within-recommended",),
             reads=("Get-PnPList", "Get-PnPListItem"),
-            permissions=("Sites.Read.All",),
         ),
         # SpfxCatalog only. The catalog is one call and feeds SPO-SPFX-001;
         # SpfxPages is a second, expensive mode whose evidence no rule reads
@@ -485,8 +507,7 @@ SLICES = {
             profile="spfx",
             describes="a site's app catalog: which solutions lag their version",
             shaped_like="site-spfx-behind",
-            reads=("Get-PnPApp",),
-            permissions=("Sites.Read.All",),
+            reads=("Get-PnPWeb", "Get-PnPApp"),
             # A tenant address is not required and is not ignored: with one
             # this reads the tenant app catalog, without one the site's own.
             optional_tenant=True,
@@ -504,11 +525,18 @@ SLICES = {
             # nothing behind its version leaves the finding exactly as unproved
             # as an empty one does. The description is widened rather than a
             # fifth value added: the value already meant this.
+            #
+            # IT SAID BOTH SCOPES HAD BEEN OBSERVED, until 2026-12-26. The site
+            # catalog of one solution is described by the commit that closed
+            # this path (a1615d1) and by no record: the registry and the live
+            # matrix hold the tenant catalog alone, and an observation nothing
+            # records is not counted.
             live_note=(
-                "both scopes observed: a tenant catalog of ten solutions and a "
-                "site catalog of one. No solution in either was behind its "
-                "catalog version, so the finding branch has not been produced "
-                "by a real catalog"
+                "a tenant catalog of ten solutions observed, none reporting an "
+                "installed version, because a tenant catalog records installation "
+                "per site. No recorded run has read a site catalog, so no "
+                "solution has been compared with its catalog version and the "
+                "finding branch has not been produced by a real catalog"
             ),
         ),
         Slice(
@@ -759,10 +787,16 @@ SLICES = {
                 "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled"
                 " (once per principal, so that no display name is ever received)",
             ),
+            # EVERY READ THE SLICE MAKES, THE PROBE INCLUDED. The per-principal
+            # probe reads `onPremisesSyncEnabled`, which no basic-profile scope
+            # returns, and a delegated sign-in requests these and nothing else:
+            # without `User.Read.All` every probe was refused by the scope list
+            # this engine itself asked for.
             permissions=(
                 "Policy.Read.All",
                 "RoleManagement.Read.Directory",
                 "Policy.Read.AuthenticationMethod",
+                "User.Read.All",
             ),
             # WHAT THE READ CANNOT SEE, said where a reader meets the slice
             # rather than only inside the rules. Eligible assignments under
@@ -793,6 +827,9 @@ SLICES = {
             script="exchange/Get-ExchangeEvidence.ps1",
             tenant_parameter="-TenantHost",
             takes_certificate=True,
+            organization_is_a_domain=True,
+            # `Connect-ExchangeOnline` with no `-AppId`, in both delegated forms.
+            delegated_through="the ExchangeOnlineManagement module's own application",
             needs_site=False,
             needs_tenant=True,
             profile="default",
@@ -810,7 +847,6 @@ SLICES = {
                 "Get-HostedOutboundSpamFilterPolicy",
                 "Get-RemoteDomain",
             ),
-            permissions=("Exchange.ManageAsApp",),
             # THE SECOND SURFACE IS NAMED AND HAS NOT BEEN RUN. Microsoft Graph
             # exposes `hostedOutboundSpamFilterPolicy` through Tenant
             # Configuration Management, carrying `AutoForwardingMode` -- so the
@@ -833,6 +869,10 @@ SLICES = {
             needs_site=False,
             needs_tenant=True,
             profile="default",
+            # ITS OWN DOMAIN, NOT THE DEFAULT ONE. Left to the default, this
+            # surface was filed under SharePoint and the Brand Center domain
+            # said this engine had no acquisition surface there at all.
+            domain="brand-center",
             produces_findings=False,
             # THE THIRD RECORDED EXCEPTION, and the narrowest of them. Microsoft
             # publishes no conclusion about whether an organisation should
@@ -853,7 +893,6 @@ SLICES = {
                 "Get-PnPTenantCdnOrigin -CdnType Public|Private",
                 "Get-PnPTenantCdnPolicies -CdnType Public",
             ),
-            permissions=("Sites.FullControl.All",),
         ),
         Slice(
             "sites-sharing",
@@ -878,7 +917,11 @@ SLICES = {
             shaped_like="site-named-and-group-admins",
             also_shaped_like=("site-owners-unreadable-by-application",),
             writes_many=True,
-            reads=("Get-PnPTenantSite", "Get-PnPSiteCollectionAdmin"),
+            reads=(
+                "Get-PnPTenantSite",
+                "Get-PnPTenantId -TenantUrl",
+                "Get-PnPSiteCollectionAdmin",
+            ),
             permissions=(),
         ),
         Slice(
@@ -903,7 +946,11 @@ SLICES = {
             shaped_like="site-guests-two-met",
             also_shaped_like=("site-guests-list-refused",),
             writes_many=True,
-            reads=("Get-PnPTenantSite", "Get-PnPUser"),
+            reads=(
+                "Get-PnPTenantSite",
+                "Get-PnPTenantId -TenantUrl",
+                "Get-PnPUser",
+            ),
             permissions=(),
         ),
         Slice(
@@ -961,8 +1008,10 @@ SLICES = {
                 "Get-PnPWeb -Includes EffectiveBasePermissions",
                 "Get-PnPFeature -Scope Web",
                 "Get-PnPList -Identity SitePages",
+                # The tenant's record of the site, for `DenyAddAndCustomizePages`,
+                # which no site read returns. Undeclared until 2026-12-26.
+                "Get-PnPTenantSite -Identity",
             ),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "licensing",
@@ -994,6 +1043,11 @@ SLICES = {
             script="licensing/Get-LicensingEvidence.ps1",
             tenant_parameter="-TenantHost",
             takes_certificate=False,
+            # `Connect-MgGraph` with no `-ClientId`: Microsoft calls what it
+            # signs in through "the default Microsoft Graph PowerShell
+            # application".
+            # https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
+            delegated_through="the Microsoft Graph PowerShell SDK's own application",
             takes_period=True,
             needs_site=False,
             needs_tenant=True,
@@ -1015,8 +1069,11 @@ SLICES = {
                 "GET /v1.0/admin/reportSettings",
                 "GET /v1.0/reports/getOffice365ActiveUserDetail",
             ),
+            # What the collector asks a person for, and the test holds the two
+            # equal. `Organization.Read.All` is added by the script only for
+            # `-IncludeSubscriptions`, which this engine does not pass.
             permissions=(
-                "Organization.Read.All",
+                "LicenseAssignment.Read.All",
                 "User.Read.All",
                 "Reports.Read.All",
                 "ReportSettings.Read.All",
@@ -1157,6 +1214,79 @@ def preflight() -> list[str]:
     return problems
 
 
+#: The one value Microsoft documents for an Exchange Online application
+#: sign-in's `-Organization`: the organisation's primary domain.
+#: <https://learn.microsoft.com/powershell/module/exchangepowershell/connect-exchangeonline>
+ONMICROSOFT = re.compile(r"^[^\s./\\]+\.onmicrosoft\.com$", re.IGNORECASE)
+
+
+def organization_problem(
+    chosen: Slice, tenant_id: str | None, certificate_path: object
+) -> str | None:
+    """Why this slice cannot sign in as an application with this tenant id.
+
+    `None` when it can, or when nothing here signs in as an application. The
+    Exchange collector passed its `-TenantHost` as the organisation, which is
+    the SharePoint address the evidence is filed under and names no Exchange
+    organisation. It now passes `--tenant-id`, and a value Microsoft does not
+    document for that parameter is refused here, before a process starts or a
+    sign-in is attempted.
+    """
+    if not (chosen.organization_is_a_domain and certificate_path):
+        return None
+    if tenant_id and ONMICROSOFT.match(tenant_id.strip()):
+        return None
+    return (
+        f"{chosen.name} signs in to Exchange Online, which names the "
+        f"organisation of an application sign-in by its primary "
+        f".onmicrosoft.com domain, and --tenant-id {tenant_id or '(none)'} is "
+        f"not one. Pass that domain, for example contoso.onmicrosoft.com; the "
+        f"SharePoint and Graph collections accept it too."
+    )
+
+
+def application_problem(chosen: Slice, certificate_path: object) -> str | None:
+    """Why this slice cannot sign in as the application from a certificate file.
+
+    `None` when it can, or when nothing here signs in as an application. The
+    certificate was dropped from the arguments of a collector that cannot take
+    one, and that collector, given no certificate, signs a person in: a run
+    that named the application's certificate would have opened a sign-in for
+    somebody, read with that person's permissions, and recorded the evidence
+    as delegated. Nothing signs a person in on behalf of a run that named a
+    certificate, so it is refused here, before a process starts.
+    """
+    if not certificate_path or chosen.takes_certificate:
+        return None
+    return (
+        f"{chosen.name} cannot sign in as the application from "
+        f"--certificate-path: its collector takes no certificate file, and "
+        f"without one it signs a person in, which is not the identity this run "
+        f"names. Collect it on its own without --certificate-path, signed in "
+        f"as a person: m365g collect {chosen.name}."
+    )
+
+
+def _tenant_argument(chosen: Slice, tenant_url: str | None) -> str:
+    """The tenant as this slice's collector takes it.
+
+    `-TenantUrl` is an address the collector connects to, and goes as given.
+    `-TenantHost` is not connected to: it is the host the evidence is filed
+    under. It went as given too, so `https://contoso-admin.sharepoint.com`
+    became the host, the native id and the display name of every Exchange and
+    licensing document, while the SharePoint and Graph collections record
+    `contoso.sharepoint.com` for the same tenant. One tenant, two hosts, and
+    an assessment cannot tell that they are one.
+    """
+    if not tenant_url:
+        return ""
+    if chosen.tenant_parameter != "-TenantHost":
+        return tenant_url
+    from .connecting import tenant_host
+
+    return tenant_host(tenant_url)
+
+
 def run_slice(
     name: str,
     *,
@@ -1196,6 +1326,12 @@ def run_slice(
             f"slice {name} is collected from {chosen.source}, not from the "
             f"PowerShell collector."
         )
+    problem = application_problem(chosen, certificate_path)
+    if problem:
+        # Held here as well as where the command refuses it. Below, a
+        # certificate the collector cannot take is left out of its arguments,
+        # and a collector given none signs a person in.
+        raise ValueError(problem)
 
     argv = [
         "pwsh",
@@ -1212,10 +1348,10 @@ def run_slice(
     if chosen.needs_site:
         argv += ["-SiteUrl", site_url or ""]
     if chosen.needs_tenant:
-        argv += [chosen.tenant_parameter, tenant_url or ""]
+        argv += [chosen.tenant_parameter, _tenant_argument(chosen, tenant_url)]
     elif chosen.optional_tenant and tenant_url:
         # Given, so it decides the scope; absent, so the slice reads the site.
-        argv += [chosen.tenant_parameter, tenant_url]
+        argv += [chosen.tenant_parameter, _tenant_argument(chosen, tenant_url)]
     if chosen.takes_period and period:
         argv += ["-Period", period]
     if device_login:

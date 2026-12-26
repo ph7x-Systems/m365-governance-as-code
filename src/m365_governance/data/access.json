@@ -1,0 +1,782 @@
+{
+  "_readme": [
+    "WHAT EACH KIND OF SIGN-IN NEEDS, PER COLLECTION, AND WHERE THAT IS SAID.",
+    "",
+    "One list of permissions per collection described a collection that two",
+    "identities can run, and they need different things: a person signing in",
+    "holds delegated permissions and a role, and an application holds",
+    "application permissions and, for Exchange, a role of its own. Each cell",
+    "here is one of them, with the sources that establish it and what they",
+    "leave open. A permission is named with its resource, because SharePoint",
+    "and Microsoft Graph publish permissions under the same names.",
+    "",
+    "NO CELL HERE WAS OBSERVED TO BE ENOUGH. A run of a kind shows that the",
+    "reads completed under that sign-in, not that the cell lists what it",
+    "held: no record of a run that read names every grant and the role its",
+    "sign-in held. The capability manifest adds the runs from the proof",
+    "registry; they are not repeated here.",
+    "",
+    "`requirement` says how much of a cell a source settles: `documented`,",
+    "every read; `partly-documented`, some, with the rest in `gap`;",
+    "`not-established`, none; `not-supported`, this engine does not make",
+    "that sign-in for the collection.",
+    "",
+    "`permissions` are held together, and between them cover the reads a",
+    "source documents; where a source lists alternatives, the cell names the",
+    "least, except SharePoint's Sites.Selected, which reads nothing until each",
+    "site is granted to the application, and is named in `gap` instead.",
+    "`roles` are alternatives, the narrowest first: any one of them,",
+    "with the permissions, is what a source documents as enough. `checked` is",
+    "the day the sources were read.",
+    "",
+    "PnP PowerShell declares on some of its cmdlets the permissions they",
+    "need, and says a declaration is accurate; for the rest its own tool",
+    "infers a permission from what the cmdlet does, and calls that guidance.",
+    "A cell counts a declaration as documented and an inference as not. Both",
+    "were read from PnP's source at v3.5.0, and Get-PnPCommandPermission at",
+    "3.5.0, run with no connection on the day checked, gave the same answer",
+    "for every cmdlet the collectors call. The declarations are the same at",
+    "v3.3.0, the release the collectors were first verified against."
+  ],
+  "checked": "2026-12-26",
+  "collections": {
+    "activity": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "The admin centre read is documented. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site, so the access to each site a person needs is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html"
+        ],
+        "gap": "Sites.FullControl.All is the most privileged SharePoint application permission, and PnP says the most privileged scope covers the others and that a tenant-wide one needs nothing assigned on the site, so the site reads need nothing more. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "agents": {
+      "delegated": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPCopilotAgent.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPCopilotAgent; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised."
+      },
+      "application": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPCopilotAgent.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPCopilotAgent; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything."
+      }
+    },
+    "applications": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Application.Read.All"
+        ],
+        "roles": [
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/application-list#permissions",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader",
+          "https://learn.microsoft.com/entra/fundamentals/users-default-permissions"
+        ],
+        "gap": "For a person, Microsoft Graph lists a non-admin member with default user permissions first, without a qualifier, and Directory Readers for the standard properties. Whether a person holding no role reads the credential lists this collection reads is not established, so the role named is Global Reader, which Entra documents as reading everything a Global Administrator can. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Application.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/application-list#permissions"
+        ],
+        "gap": "The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "brand-center": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPOrgAssetsLibrary.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnEnabled.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnOrigin.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnPolicies.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPOrgAssetsLibrary.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnEnabled.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnOrigin.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantCdnPolicies.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "classification": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.Read"
+        ],
+        "roles": [],
+        "sources": [
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Site/GetSite.cs",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares four delegated permissions for Get-PnPSite as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised."
+      },
+      "application": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Site/GetSite.cs",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares five application permissions for Get-PnPSite as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything."
+      }
+    },
+    "conditional-access": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Policy.Read.All"
+        ],
+        "roles": [
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/conditionalaccessroot-list-policies#permissions",
+          "https://learn.microsoft.com/graph/api/conditionalaccessroot-list-namedlocations#permissions",
+          "https://learn.microsoft.com/graph/api/identitysecuritydefaultsenforcementpolicy-get#permissions",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/delegate-by-task"
+        ],
+        "gap": "Microsoft Graph's pages for the policies and the named locations also list Security Reader, Security Administrator and Global Secure Access Administrator for the standard properties, which they do not define, and its page for the security defaults policy names no role; Entra names Security Reader as the least role for reading Conditional Access, and both pages list Global Reader without that limit. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Policy.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/conditionalaccessroot-list-policies#permissions",
+          "https://learn.microsoft.com/graph/api/conditionalaccessroot-list-namedlocations#permissions",
+          "https://learn.microsoft.com/graph/api/identitysecuritydefaultsenforcementpolicy-get#permissions"
+        ],
+        "gap": "The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "customization": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPFeature.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "AllSites.FullControl, with SharePoint Administrator, is documented for the admin centre's record of the site, the only read that returns DenyAddAndCustomizePages; without it the collection completes and records that fact as not read. PnP declares AllSites.Read for Get-PnPList, which AllSites.FullControl covers, and its permission tool maps it to Read on the site. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html"
+        ],
+        "gap": "Sites.FullControl.All is documented for the admin centre's record of the site, the only read that returns DenyAddAndCustomizePages; without it the collection completes and records that fact as not read. Sites.FullControl.All is the most privileged SharePoint application permission, and PnP says the most privileged scope covers the others and that a tenant-wide one needs nothing assigned on the site, so the site reads need nothing more. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "forwarding": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [],
+        "roles": [
+          "View-Only Organization Management",
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/defender-office-365/outbound-spam-policies-configure",
+          "https://learn.microsoft.com/exchange/permissions-exo/permissions-exo",
+          "https://learn.microsoft.com/exchange/permissions-exo/feature-permissions",
+          "https://learn.microsoft.com/powershell/exchange/connect-to-exchange-online-powershell"
+        ],
+        "gap": "No API permission is involved: the person signs in through the module's own application, and Exchange role-based access control decides. Which roles each cmdlet needs can be listed only from a connected session, and that has not been run."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 Exchange Online: Exchange.ManageAsApp"
+        ],
+        "roles": [
+          "a custom role group holding View-Only Configuration and View-Only Recipients",
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/powershell/exchange/app-only-auth-powershell-v2",
+          "https://learn.microsoft.com/exchange/permissions-exo/permissions-exo",
+          "https://learn.microsoft.com/defender-office-365/outbound-spam-policies-configure"
+        ],
+        "gap": "Exchange.ManageAsApp lets the application connect, and the role decides which cmdlets run. The custom role group, with the application's service principal as its member, holds the two roles View-Only Organization Management holds, grants nothing outside Exchange Online, and is narrower than a directory role."
+      }
+    },
+    "groups": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: GroupMember.Read.All"
+        ],
+        "roles": [
+          "Directory Readers"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/group-list#permissions",
+          "https://learn.microsoft.com/graph/api/group-list-owners#permissions",
+          "https://learn.microsoft.com/graph/api/group-list-members#permissions",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/delegate-by-task"
+        ],
+        "gap": "A group whose membership is hidden also needs Member.Read.Hidden, which the engine does not ask for, so what the members read returns for such a group is not established. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: GroupMember.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/group-list#permissions",
+          "https://learn.microsoft.com/graph/api/group-list-owners#permissions",
+          "https://learn.microsoft.com/graph/api/group-list-members#permissions"
+        ],
+        "gap": "A group whose membership is hidden also needs Member.Read.Hidden, which the engine does not ask for, so what the members read returns for such a group is not established. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "guests": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Microsoft Graph: User.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/user-list#permissions",
+          "https://learn.microsoft.com/graph/api/resources/users#authorization-and-privileges",
+          "https://learn.microsoft.com/entra/fundamentals/users-default-permissions"
+        ],
+        "gap": "User.Read.All is the least permission that returns the properties this collection selects, which are outside the basic profile. Microsoft names no role for the read: whether a person without one can read other users depends on the tenant's authorization policy, and a guest cannot run it. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: User.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/user-list#permissions"
+        ],
+        "gap": "The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "hubs": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPHubSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPHubSite.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "licensing": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: LicenseAssignment.Read.All",
+          "Microsoft Graph: User.Read.All",
+          "Microsoft Graph: Reports.Read.All",
+          "Microsoft Graph: ReportSettings.Read.All"
+        ],
+        "roles": [
+          "Reports Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/subscribedsku-list#permissions",
+          "https://learn.microsoft.com/graph/api/user-list#permissions",
+          "https://learn.microsoft.com/graph/api/adminreportsettings-get#permissions",
+          "https://learn.microsoft.com/graph/api/reportroot-getoffice365activeuserdetail#permissions",
+          "https://learn.microsoft.com/graph/reportroot-authorization",
+          "https://learn.microsoft.com/entra/fundamentals/users-default-permissions",
+          "https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands"
+        ],
+        "gap": "Reports Reader is the narrowest role Microsoft lists that reaches the usage report in per-user detail; Global Reader and Usage Summary Reports Reader reach tenant-level data only. The subscribed SKUs and the users need no role: Entra gives every member the right to read all licensing subscriptions and to list every user, the roles the SKU page names are for a person acting on another user, which that read is not, and a guest cannot list users. The commercial subscriptions, which this engine does not ask the collector to read, need Organization.Read.All as well."
+      },
+      "application": {
+        "requirement": "not-supported",
+        "permissions": [],
+        "roles": [],
+        "sources": [],
+        "gap": "The collector signs in as an application only with a certificate thumbprint from the machine's store, which this engine never passes; a run that names a certificate does not collect licensing."
+      }
+    },
+    "modernity": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.Read"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPPage.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPFeature.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP's page for Get-PnPPage says listing every page of a site, which this collection does, requires SharePoint Online administrator permissions; PnP declares no permission for Get-PnPPage, and its permission tool infers only AllSites.Read and Read on the site. PnP declares four delegated permissions for Get-PnPList as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site."
+      },
+      "application": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPPage.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPFeature.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares five application permissions for Get-PnPList as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. For listing every page, PnP's page for Get-PnPPage says SharePoint Online administrator permissions are required and names nothing for an application, while its permission tool infers the same as for a site read. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything."
+      }
+    },
+    "owners": {
+      "delegated": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPSiteCollectionAdmin.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPSiteCollectionAdmin; from what each cmdlet does, PnP's permission tool infers, for Get-PnPSiteCollectionAdmin, AllSites.FullControl and a site collection administrator on the site, and calls that a least privilege estimate that may need to be raised."
+      },
+      "application": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPSiteCollectionAdmin.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPSiteCollectionAdmin; from what each cmdlet does, PnP's permission tool infers, for Get-PnPSiteCollectionAdmin, Sites.Selected with the application a site collection administrator of the site, or Sites.FullControl.All, and calls that a least privilege estimate that may need to be raised. Under SharePoint's Sites.Read.All alone, on 2026-08-18, neither read was refused and Get-PnPSiteCollectionAdmin returned nobody for a site whose administrator a delegated read saw in the same minute, so that permission is known not to be enough."
+      }
+    },
+    "permissions": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.Read"
+        ],
+        "roles": [],
+        "sources": [
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetListItem.cs",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares four delegated permissions for Get-PnPList and Get-PnPListItem as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. This collection calls Get-PnPListItem only with --count-unique-scopes. Both reads load HasUniqueRoleAssignments, and PnP also says that reading permissions needs the Enumerate Permissions right, which only Full Control holds; whether Read on the site is enough to read that property is not established."
+      },
+      "application": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetList.cs",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Lists/GetListItem.cs",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html"
+        ],
+        "gap": "PnP declares five application permissions for Get-PnPList and Get-PnPListItem as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. Both reads load HasUniqueRoleAssignments, and PnP also says that reading permissions needs the Enumerate Permissions right, which only Full Control holds; whether Sites.Read.All is enough to read that property is not established. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything."
+      }
+    },
+    "service-principals": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Application.Read.All"
+        ],
+        "roles": [
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/serviceprincipal-list#permissions",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader",
+          "https://learn.microsoft.com/entra/fundamentals/users-default-permissions"
+        ],
+        "gap": "For a person, Microsoft Graph lists a non-admin member with default user permissions first, without a qualifier, and Directory Readers for the standard properties. Whether a person holding no role reads the credential lists this collection reads is not established, so the role named is Global Reader, which Entra documents as reading everything a Global Administrator can. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Application.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/serviceprincipal-list#permissions"
+        ],
+        "gap": "The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "sharing": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Whether the admin centre's record of a site needs any right on the site itself is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "sites": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. A sign-in holding AllSites.Read alone was refused this read on 2026-08-17."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried."
+      }
+    },
+    "sites-guests": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPUser.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "The enumeration through the admin centre is documented. PnP declares nothing for Get-PnPUser, which runs on each site; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site."
+      },
+      "application": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPUser.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html"
+        ],
+        "gap": "The enumeration is documented, and a tenant-wide application permission needs nothing assigned on a site; PnP declares nothing for Get-PnPUser, and whether it answers an application at all is not established."
+      }
+    },
+    "sites-owners": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPSiteCollectionAdmin.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "The enumeration through the admin centre is documented. PnP declares nothing for Get-PnPSiteCollectionAdmin, which runs on each site; from what the cmdlet does, PnP's permission tool infers AllSites.FullControl and a site collection administrator on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site. On 2026-11-11 a delegated administrator was refused on some sites."
+      },
+      "application": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPSiteCollectionAdmin.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "The enumeration is documented, and PnP's permission tool infers Sites.FullControl.All for Get-PnPSiteCollectionAdmin as well, as an estimate. Under SharePoint's Sites.Read.All alone, on 2026-08-18, Get-PnPSiteCollectionAdmin returned nobody for a site whose administrator a delegated read saw, and whether it returns a site's administrators under Sites.FullControl.All is not established."
+      }
+    },
+    "sites-sharing": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenantSite.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All."
+      }
+    },
+    "spfx": {
+      "delegated": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPApp.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPApp; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised."
+      },
+      "application": {
+        "requirement": "not-established",
+        "permissions": [],
+        "roles": [],
+        "sources": [
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPWeb.html",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPApp.html",
+          "https://pnp.github.io/powershell/articles/determinepermissions.html",
+          "https://github.com/pnp/powershell/blob/v3.5.0/src/Commands/Utilities/CommandPermissionHelper.cs"
+        ],
+        "gap": "PnP declares nothing for Get-PnPWeb or Get-PnPApp; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything."
+      }
+    },
+    "tenant-governance": {
+      "delegated": {
+        "requirement": "partly-documented",
+        "permissions": [
+          "Microsoft Graph: Policy.Read.All",
+          "Microsoft Graph: RoleManagement.Read.Directory",
+          "Microsoft Graph: Policy.Read.AuthenticationMethod",
+          "Microsoft Graph: User.Read.All"
+        ],
+        "roles": [
+          "Global Reader"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/authorizationpolicy-get#permissions",
+          "https://learn.microsoft.com/graph/api/authenticationmethodspolicy-get#permissions",
+          "https://learn.microsoft.com/graph/api/rbacapplication-list-roleassignments#permissions",
+          "https://learn.microsoft.com/graph/api/user-get#permissions",
+          "https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader"
+        ],
+        "gap": "The authorization policy page names no role, and whether Global Reader reads every property the rules read is not established. Policy.Read.AuthenticationMethod adds nothing beside Policy.Read.All, which the authentication methods policy also accepts; it is asked for because a delegated sign-in asks for every scope the collection declares. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Microsoft Graph: Policy.Read.All",
+          "Microsoft Graph: RoleManagement.Read.Directory",
+          "Microsoft Graph: User.Read.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/graph/api/authorizationpolicy-get#permissions",
+          "https://learn.microsoft.com/graph/api/authenticationmethodspolicy-get#permissions",
+          "https://learn.microsoft.com/graph/api/rbacapplication-list-roleassignments#permissions",
+          "https://learn.microsoft.com/graph/api/user-get#permissions"
+        ],
+        "gap": "Policy.Read.All covers the authentication methods policy, so an application needs no Policy.Read.AuthenticationMethod. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established."
+      }
+    },
+    "tenant-sharing": {
+      "delegated": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: AllSites.FullControl"
+        ],
+        "roles": [
+          "SharePoint Administrator"
+        ],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenant.html",
+          "https://learn.microsoft.com/sharepoint/sharepoint-admin-role"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared."
+      },
+      "application": {
+        "requirement": "documented",
+        "permissions": [
+          "Office 365 SharePoint Online: Sites.FullControl.All"
+        ],
+        "roles": [],
+        "sources": [
+          "https://learn.microsoft.com/sharepoint/dev/sp-add-ins/sharepoint-admin-apis-authentication-and-authorization",
+          "https://pnp.github.io/powershell/cmdlets/Get-PnPTenant.html"
+        ],
+        "gap": "Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried."
+      }
+    }
+  }
+}

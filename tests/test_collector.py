@@ -158,7 +158,6 @@ def test_a_slice_runs_the_collector_it_names_with_the_parameters_it_takes():
         output=Path("/nowhere"),
         tenant_url="contoso.onmicrosoft.com",
         period="D30",
-        certificate_path=Path("/nowhere/cert.pfx"),
         dry_run=True,
     ).stdout.split()
 
@@ -169,8 +168,8 @@ def test_a_slice_runs_the_collector_it_names_with_the_parameters_it_takes():
     assert "-TenantUrl" not in argv
     assert "-SiteUrl" not in argv
     # The collector takes a thumbprint from the machine store and has never
-    # been run app-only. A path it cannot bind is worse than no path.
-    assert "-CertificatePath" not in argv
+    # been run app-only, so a certificate is refused for it rather than dropped
+    # from these arguments: tests/test_authentication.py.
 
     spo = collecting.run_slice(
         "sites",
@@ -899,3 +898,70 @@ def test_every_collector_script_initialises_evidence_before_building_it():
         assert code.index("Initialize-Evidence") < code.index("New-Evidence"), (
             script.name
         )
+
+
+def _without_comments(text: str) -> str:
+    text = re.sub(r"<#.*?#>", "", text, flags=re.S)
+    return "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+
+
+def _cmdlets_a_mode_calls(script: Path, mode: str) -> set[str]:
+    """Every `Get-PnP*` a mode reaches, through the module functions it calls.
+
+    Read from the collector, so a declaration cannot claim a read the mode does
+    not make or leave out one it does.
+    """
+    text = _without_comments(script.read_text(encoding="utf-8"))
+    found = re.search(
+        rf"(?m)^    '{re.escape(mode)}' \{{(.*?)(?=^    '[A-Za-z]+' \{{|\Z)",
+        text,
+        flags=re.S,
+    )
+    assert found, mode
+
+    functions = {}
+    for module in sorted((script.parent / "modules").glob("*.psm1")):
+        body = _without_comments(module.read_text(encoding="utf-8"))
+        # The export list names every function and calls none of them.
+        body = "\n".join(
+            line for line in body.splitlines() if "Export-ModuleMember" not in line
+        )
+        parts = re.split(r"(?m)^function\s+([\w-]+)", body)
+        functions.update(zip(parts[1::2], parts[2::2], strict=True))
+
+    def reached(code: str, seen: set[str]) -> set[str]:
+        cmdlets = set(re.findall(r"\bGet-PnP\w+", code))
+        for name in set(re.findall(r"\b[A-Z][a-z]+-[A-Za-z]+\b", code)):
+            if name in functions and name not in seen:
+                seen.add(name)
+                cmdlets |= reached(functions[name], seen)
+        return cmdlets
+
+    return reached(found.group(1), set())
+
+
+def test_each_sharepoint_collection_declares_the_reads_its_mode_makes():
+    """`sharing` declared two reads it never made and `customization` left one out.
+
+    The declaration is what the catalogue, the command reference and the access
+    record name as what a collection reads, so a read it leaves out is one no
+    permission was ever looked up for.
+    """
+    from m365_governance import collecting
+
+    wrong = {}
+    for name, chosen in collecting.SLICES.items():
+        if (
+            chosen.source != "powershell"
+            or chosen.collector.name != "Get-SpoEvidence.ps1"
+        ):
+            continue
+        declared = {read.split()[0] for read in chosen.reads}
+        called = _cmdlets_a_mode_calls(chosen.collector, chosen.mode)
+        if declared != called:
+            wrong[name] = {
+                "undeclared": sorted(called - declared),
+                "never made": sorted(declared - called),
+            }
+
+    assert not wrong, wrong

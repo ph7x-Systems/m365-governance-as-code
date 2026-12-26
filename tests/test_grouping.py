@@ -191,7 +191,8 @@ def test_every_read_says_what_it_reads_needs_and_feeds(group, path, flat, capsys
     out = capsys.readouterr().out
     for label in (
         "Reads",
-        "Permissions",
+        "Person",
+        "Application",
         "Needs",
         "Signs in",
         "Feeds rules",

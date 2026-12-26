@@ -29,9 +29,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import collecting
+from . import collecting, registry
 
-SCHEMA = "https://ph7x.com/schemas/m365-governance/inspection/1.0.0"
+#: Read from the schema's own `$id`. The inspection declared this contract from
+#: its first release and no schema held it, so a consumer resolving `$schema`
+#: found nothing and nothing could check an inspection against its shape.
+SCHEMA = registry.contract("inspection")
 
 NOT_ESTABLISHED = "not-established"
 
@@ -112,12 +115,50 @@ def _why(fact: dict | None, absent: str) -> str:
     return str(fact.get("state") or NOT_ESTABLISHED)
 
 
-def _latest(documents: list[dict]) -> tuple[dict[str, dict], list[str]]:
+def _counted(fact: Any, listed: Any) -> int | None:
+    """A count as the evidence states it, or the length of the list it counts.
+
+    A VALUE OF ANOTHER SHAPE IS NOT A NUMBER OF ANYTHING. `inspect` reads
+    evidence the contract leaves open in its values, and a count written as
+    text, or a list written as an object, raised in the middle of the join or
+    was compared as though it were a number of people."""
+    value = _observed(fact) if isinstance(fact, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    if value is None and (listed is None or isinstance(listed, list)):
+        return len(listed or [])
+    return None
+
+
+def _native_id(document: dict) -> str:
+    return str((document.get("resource") or {}).get("native_id") or "")
+
+
+def _site_key(document: dict) -> str:
+    """One SharePoint site, however each collector spelt its address.
+
+    SharePoint addresses a site case-insensitively, and an address typed as
+    `--site-url` need not match the case or the trailing slash the admin
+    centre enumerates. Joined on the exact string, one site with a sharing
+    read and a list of users came out as two sites, each with half of what
+    was read about it. The address is the key when the document carries one;
+    otherwise the native id is, so nothing without an address is joined to
+    anything by a guess."""
+    resource = document.get("resource") or {}
+    address = str(resource.get("url") or "")
+    if not address and _native_id(document).lower().startswith(("https://", "http://")):
+        address = _native_id(document)
+    if address:
+        return address.rstrip("/").lower()
+    return _native_id(document)
+
+
+def _latest(documents: list[dict], by=_native_id) -> tuple[dict[str, dict], list[str]]:
     """One document per resource: the latest read. And which were duplicated."""
     chosen: dict[str, dict] = {}
     duplicated: list[str] = []
     for document in documents:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = by(document)
         if not key:
             continue
         if key in chosen:
@@ -132,7 +173,15 @@ def _latest(documents: list[dict]) -> tuple[dict[str, dict], list[str]]:
 
 
 def _sources(used: list[dict]) -> dict:
-    """What an inspection was made from: how many documents, and which."""
+    """What an inspection was made from: how many documents, and which.
+
+    A DOCUMENT USED TWICE WAS READ ONCE. A site whose only read was its list
+    of users is both a site row and the read the guests join came from, and
+    it was counted in both places: an inspection over two files said it was
+    made from three, and its digest was over a list with one document in it
+    twice. Counted by the document, in the order first used."""
+    seen: set[int] = set()
+    used = [d for d in used if not (id(d) in seen or seen.add(id(d)))]
     stamps = sorted(
         stamp
         for stamp in ((d.get("provenance") or {}).get("collected_at") for d in used)
@@ -224,13 +273,14 @@ def external_access(documents: list[dict]) -> dict:
     # A SITE WITH A SHARING READ WINS OVER THE SAME SITE WITHOUT ONE, so an
     # enumeration document cannot hide the read that answered the question.
     with_read = [d for d in sites if _fact(d, "sharing", "capability") is not None]
-    chosen, duplicated = _latest(with_read)
+    chosen, duplicated = _latest(with_read, by=_site_key)
     for document in sites:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = _site_key(document)
         if key and key not in chosen:
             chosen[key] = document
 
     rows = []
+    row_keys = []
     for key in sorted(chosen):
         document = chosen[key]
         resource = document.get("resource") or {}
@@ -241,7 +291,7 @@ def external_access(documents: list[dict]) -> dict:
         bound = _observed(bound_fact)
 
         row: dict[str, Any] = {
-            "native_id": key,
+            "native_id": _native_id(document),
             "name": resource.get("display_name") or "",
             "url": resource.get("url") or "",
             "tenant": host,
@@ -280,6 +330,7 @@ def external_access(documents: list[dict]) -> dict:
         for name in ("external_sharing", "new_guests", "anonymous_links"):
             row[name] = means.get(name, NOT_ESTABLISHED)
         rows.append(row)
+        row_keys.append(key)
 
     directory = _guests(documents)
 
@@ -292,7 +343,8 @@ def external_access(documents: list[dict]) -> dict:
             d
             for d in sites
             if isinstance((d.get("facts") or {}).get("site_guests"), dict)
-        ]
+        ],
+        by=_site_key,
     )
     listed = {
         str((d.get("resource") or {}).get("native_id") or "").lower()
@@ -300,8 +352,8 @@ def external_access(documents: list[dict]) -> dict:
         if (d.get("resource") or {}).get("type") == "user"
     }
     met_by: dict[str, int] = {}
-    for row in rows:
-        read = met_reads.get(row["native_id"])
+    for row, key in zip(rows, row_keys, strict=True):
+        read = met_reads.get(key)
         count = _fact(read or {}, "site_guests", "guests")
         ids = _observed(_fact(read or {}, "site_guests", "guest_object_ids"))
         if read is None:
@@ -435,8 +487,7 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
     for document in sites:
         identifier = _observed(_fact(document, "site", "group_id"))
         if isinstance(identifier, str) and identifier and identifier != nothing:
-            key = str((document.get("resource") or {}).get("native_id") or "")
-            connected[key] = identifier.lower()
+            connected[_site_key(document)] = identifier.lower()
     found, _ = _latest(
         [
             d
@@ -446,14 +497,14 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         ]
     )
     by_group = {key.lower(): value for key, value in found.items()}
+    # JOINED ON THE SITE'S ADDRESS, as the external access inspection is: the
+    # enumeration and a site's own read may spell one address two ways.
     enumerated = {
-        str((d.get("resource") or {}).get("native_id") or "")
-        for d in sites
-        if _fact(d, "site", "group_id") is not None
+        _site_key(d) for d in sites if _fact(d, "site", "group_id") is not None
     }
-    chosen, duplicated = _latest(with_read)
+    chosen, duplicated = _latest(with_read, by=_site_key)
     for document in sites:
-        key = str((document.get("resource") or {}).get("native_id") or "")
+        key = _site_key(document)
         if key and key not in chosen:
             chosen[key] = document
 
@@ -463,7 +514,7 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         resource = document.get("resource") or {}
         owners = (document.get("facts") or {}).get("owners")
         row: dict[str, Any] = {
-            "native_id": key,
+            "native_id": _native_id(document),
             "name": resource.get("display_name") or "",
             "url": resource.get("url") or "",
             "named_administrators": "",
@@ -481,13 +532,19 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
                 "the site did not say who administers it; that is not a site "
                 "with no administrators"
             )
+        elif (
+            _counted(owners.get("direct_count"), owners.get("direct")) is None
+            or _counted(owners.get("group_count"), owners.get("groups")) is None
+        ):
+            row["owners_read"] = "[invalid]"
+            row["standing"] = NOT_ESTABLISHED
+            row["because"] = (
+                "who administers this site was returned in a shape that cannot "
+                "be counted; that is not a site with no administrators"
+            )
         else:
-            named = _observed(owners.get("direct_count"))
-            groups = _observed(owners.get("group_count"))
-            if named is None:
-                named = len(owners.get("direct") or [])
-            if groups is None:
-                groups = len(owners.get("groups") or [])
+            named = _counted(owners.get("direct_count"), owners.get("direct"))
+            groups = _counted(owners.get("group_count"), owners.get("groups"))
             row["owners_read"] = "observed"
             row["named_administrators"] = named
             row["group_administrators"] = groups
@@ -538,8 +595,9 @@ def ownership(documents: list[dict], minimum_owners: int = 2) -> dict:
         row["administrators_at_most"] = ""
         if (
             isinstance(owners, dict)
-            and owners.get("state") == "observed"
+            and row["owners_read"] == "observed"
             and isinstance(group_owners, int)
+            and not isinstance(group_owners, bool)
             and row["group_administrators"]
             and _only_the_owners_of(owners.get("groups") or [], connected[key])
         ):
@@ -737,7 +795,12 @@ def app_exposure(documents: list[dict], expires_within_days: int = 30) -> dict:
                 else "the evidence does not say when it was collected"
             )
         else:
-            ends = [_moment(c.get("ends_at")) for c in credentials]
+            # An entry that is not an object carries no end date that can be
+            # read, and is counted with the undated ones rather than raising.
+            ends = [
+                _moment(c.get("ends_at")) if isinstance(c, dict) else None
+                for c in credentials
+            ]
             undated = sum(1 for end in ends if end is None)
             dated = sorted(end for end in ends if end is not None)
             ended = [end for end in dated if end <= at]
@@ -895,6 +958,42 @@ CA_NARROWING = (
 )
 
 
+#: The user conditions a definition names principals in, each a list.
+CA_USER_LISTS = (
+    "includeUsers",
+    "excludeUsers",
+    "includeGroups",
+    "excludeGroups",
+    "includeRoles",
+    "excludeRoles",
+)
+
+
+def _readable_definition(policy: dict) -> bool:
+    """Whether a definition has the shape whom-it-names is read from.
+
+    A STRING IS NOT A LIST OF PRINCIPALS. `"All" in "All"` is true of a
+    string as well, so an `includeUsers` written as text would have been read
+    as naming every user, and a `conditions` that was not an object raised.
+    Microsoft Graph documents each of these as an object or a collection, and
+    a definition that is neither is not read as one."""
+    conditions = policy.get("conditions")
+    if conditions is not None and not isinstance(conditions, dict):
+        return False
+    users = (conditions or {}).get("users")
+    if users is not None and not isinstance(users, dict):
+        return False
+    for name in CA_USER_LISTS:
+        value = (users or {}).get(name)
+        if value is not None and not isinstance(value, list):
+            return False
+    controls = policy.get("grantControls")
+    if controls is not None and not isinstance(controls, dict):
+        return False
+    built_in = (controls or {}).get("builtInControls")
+    return built_in is None or isinstance(built_in, list)
+
+
 def _narrowing(conditions: dict) -> list[str]:
     """Which conditions besides the user scope this policy actually sets.
 
@@ -959,6 +1058,18 @@ def ca_coverage(documents: list[dict], policy_id: str | None = None) -> dict:
             )
             rows.append(row)
             continue
+        if not _readable_definition(policy):
+            row.update(
+                in_force=NOT_ESTABLISHED,
+                static_scope=NOT_ESTABLISHED,
+                because=(
+                    "the definition of this policy was returned in a shape "
+                    "this inspection cannot read, so whom it names is not "
+                    "established"
+                ),
+            )
+            rows.append(row)
+            continue
         state = policy.get("state")
         conditions = policy.get("conditions") or {}
         users = conditions.get("users") or {}
@@ -1002,7 +1113,11 @@ def ca_coverage(documents: list[dict], policy_id: str | None = None) -> dict:
             excludes_roles=excluded["roles"],
             narrowed_by=", ".join(narrowing) or "nothing else",
             controls=", ".join(
-                (policy.get("grantControls") or {}).get("builtInControls") or []
+                str(control)
+                for control in (policy.get("grantControls") or {}).get(
+                    "builtInControls"
+                )
+                or []
             )
             or "none listed",
         )

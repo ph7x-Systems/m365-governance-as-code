@@ -933,7 +933,7 @@
       }
     ],
     "versions": {
-      "engine": "1.0.0b10",
+      "engine": "1.0.0b11",
       "rules": {
         "SPO-LIST-001": "2.0",
         "SPO-LIST-002": "1.0",
@@ -963,17 +963,17 @@
           "collected"
         ]
       },
-      "assessment_id": "c8c07a75c0656780a27be8ed46f4949eee736a4c5459fa36fb41ef222731df6b"
+      "assessment_id": "c9b628772d667112c849c1938241cd60fc3b4e7cbd5135eb08f5a3a19f872f64"
     },
     "hashes": {
       "algorithm": "sha256",
       "canonical_parts": {
         "run_set": "11854c199ddec6681fd6185e18986213e8802b115d7c552259460d658ba17cd1",
         "evidence": "325b0e5371017a74c19e5d9f82ab748b36be59f72a6f2589841c90754434f70d",
-        "versions": "54e45b37c7192920503c3aa3532921973c8ef99a3460e6c771e29bb415a5ff5b",
+        "versions": "63481e65e4b28941b80f5b1368189ac1bb1d543042e1c680d25d28081b7b81c5",
         "manifest": "49ad1f98ad541bca0880e3b46274feb0fbb2c3a1a90770fc09c7d520472c4608"
       },
-      "canonical_hash": "c8c07a75c0656780a27be8ed46f4949eee736a4c5459fa36fb41ef222731df6b"
+      "canonical_hash": "c9b628772d667112c849c1938241cd60fc3b4e7cbd5135eb08f5a3a19f872f64"
     }
   }
 }

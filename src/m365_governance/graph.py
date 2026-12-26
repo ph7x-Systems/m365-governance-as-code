@@ -30,6 +30,7 @@ of the same mistake, and none of them is an estate with nothing in it.
 from __future__ import annotations
 
 import base64
+import email.utils
 import json
 import time
 import urllib.error
@@ -37,6 +38,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 #: The default cloud, and only the default. All four national clouds serve
@@ -58,6 +60,14 @@ RETRIES = 3
 #: The longest this waits when `Retry-After` asks for longer. A service may ask
 #: for minutes; a collection that honoured that silently would look hung.
 MAX_WAIT_SECONDS = 30.0
+
+#: What a read is retried on, within the same budget. Throttling, and a
+#: service that says it is busy: Microsoft's guidance for Graph is to back off
+#: a `503` the way a `429` is backed off ("Best practices for working with
+#: Microsoft Graph", handling expected errors). A `504` is a gateway that gave
+#: up waiting, and a GET is safe to repeat, so it is retried too. Every other
+#: status is an answer about this request and is reported as it arrived.
+RETRYABLE = frozenset({429, 503, 504})
 
 
 class Refused(Exception):
@@ -130,12 +140,29 @@ class Identity:
 #: refused read of applications told its operator to request a policy
 #: permission. A surface with no entry is told where the answer is recorded
 #: rather than given somebody else's.
-NEEDS = {
+#:
+#: EVERY SURFACE A GRAPH COLLECTOR PLANS HAS AN ENTRY, and a test holds it.
+#: Three did not -- the role assignments and the authentication methods policy
+#: of `tenant-governance`, and the Security Defaults read of
+#: `conditional-access` -- so a refusal of any of them sent its operator to
+#: `--help` for an answer this table could have given. A role of `None` is a
+#: reference page that names no directory role, and the refusal says so rather
+#: than borrowing a neighbour's.
+NEEDS: dict[str, tuple[str, str | None]] = {
     "identity/conditionalAccess": (
         "Policy.Read.All",
         "Global Reader or Conditional Access Administrator",
     ),
+    "policies/identitySecurityDefaultsEnforcementPolicy": ("Policy.Read.All", None),
     "policies/authorizationPolicy": ("Policy.Read.All", "Global Reader"),
+    "policies/authenticationMethodsPolicy": (
+        "Policy.Read.AuthenticationMethod",
+        "Global Reader or Authentication Policy Administrator",
+    ),
+    "roleManagement/directory/roleAssignments": (
+        "RoleManagement.Read.Directory",
+        "Directory Readers, Global Reader or Privileged Role Administrator",
+    ),
     "applications": ("Application.Read.All", "Global Reader or Directory Readers"),
     "servicePrincipals": (
         "Application.Read.All",
@@ -146,13 +173,28 @@ NEEDS = {
 }
 
 
-def _needs(path: str) -> str:
-    for start, (scope, role) in NEEDS.items():
+def least_privilege(path: str) -> tuple[str, str | None] | None:
+    """The scope and directory role a surface needs, or `None` if unrecorded."""
+    for start, needs in NEEDS.items():
         if path.lstrip("/").startswith(start):
+            return needs
+    return None
+
+
+def _needs(path: str) -> str:
+    needs = least_privilege(path)
+    if needs is not None:
+        scope, role = needs
+        if role is None:
             return (
-                f"Least privilege for this surface is {scope}, and a delegated "
-                f"identity additionally needs a directory role such as {role}."
+                f"Least privilege for this surface is {scope}. Its reference "
+                "names no directory role for a delegated identity, so none is "
+                "named here."
             )
+        return (
+            f"Least privilege for this surface is {scope}, and a delegated "
+            f"identity additionally needs a directory role such as {role}."
+        )
     return (
         "The least privilege this surface needs is recorded with its collector "
         "(the Permissions line of the command's --help); a delegated identity "
@@ -219,6 +261,13 @@ class Unavailable:
                 "partial",
                 f"throttled while reading {path}, and the retry budget was "
                 "exhausted. What was read before that is kept. " + detail,
+            )
+        if 300 <= status < 400:
+            return Unavailable(
+                "missing",
+                f"Microsoft Graph redirected {path} to another host. The token "
+                "is sent only to the service it was issued for, so the redirect "
+                "was not followed. " + detail,
             )
         return Unavailable(
             "missing",
@@ -347,6 +396,24 @@ class GraphReader:
 
             found.extend(outcome.items)
             url = outcome.next_link or ""
+            if url and not _same_service(url, self._base):
+                # THE TOKEN GOES ONLY TO THE SERVICE IT WAS ISSUED FOR. The next
+                # link is followed verbatim, as Microsoft documents, and it
+                # carries the bearer token with it: a link naming another host
+                # would have been handed the token by this loop. Stopped, and
+                # what was read before it is kept.
+                return Read(
+                    path,
+                    found,
+                    Unavailable(
+                        "partial",
+                        f"the next link for {path} points at "
+                        f"{urllib.parse.urlsplit(url).netloc or url!r}, not at "
+                        f"{urllib.parse.urlsplit(self._base).netloc}. The token is "
+                        "sent only to the service it was issued for, so the "
+                        "collection was stopped. What was read before it is kept.",
+                    ),
+                )
 
         return Read(path, found)
 
@@ -364,18 +431,23 @@ class GraphReader:
         return Read(path, outcome.items)
 
     def _once(self, url: str, path: str, single: bool = False) -> Page | Unavailable:
-        """One request, with a bounded retry on throttling."""
+        """One request, with a bounded retry on throttling and a busy service."""
         for attempt in range(RETRIES + 1):
             status, body, headers = self._transport(url, self._token)
 
             if status == 200:
                 return _page(body, path, single)
 
-            if status == 429 and attempt < RETRIES:
-                self._sleep(_retry_after(headers))
+            if status in RETRYABLE and attempt < RETRIES:
+                self._sleep(_retry_after(headers, attempt))
                 continue
 
-            return Unavailable.of(status, path, body, headers)
+            refusal = Unavailable.of(status, path, body, headers)
+            if status in RETRYABLE and status != 429 and attempt:
+                refusal = Unavailable(
+                    refusal.state, f"retried {attempt} times. {refusal.detail}"
+                )
+            return refusal
 
         return Unavailable.of(429, path, "", headers)
 
@@ -437,14 +509,59 @@ def _correlation(headers: dict[str, str] | None) -> str:
     return " [" + ", ".join(f"{k}: {v}" for k, v in sorted(found.items())) + "]"
 
 
-def _retry_after(headers: dict[str, str]) -> float:
-    """What the service asked for, bounded by what a person will wait through."""
-    raw = headers.get("Retry-After") or headers.get("retry-after") or ""
-    try:
-        asked = float(raw)
-    except ValueError:
-        asked = 1.0
+def _retry_after(
+    headers: dict[str, str] | None, attempt: int = 0, now: datetime | None = None
+) -> float:
+    """What the service asked for, bounded by what a person will wait through.
+
+    `Retry-After` is a number of seconds or an HTTP date (RFC 9110, 10.2.3), and
+    a date was read as unreadable and waited one second whatever it said. A
+    header that is absent or cannot be read waits 1, 2, then 4 seconds rather
+    than the same second each time.
+    """
+    raw = ""
+    for name, value in (headers or {}).items():
+        if name.strip().lower() == "retry-after":
+            raw = str(value or "").strip()
+    asked: float | None = None
+    if raw:
+        try:
+            asked = float(raw)
+        except ValueError:
+            try:
+                when = email.utils.parsedate_to_datetime(raw)
+            except (TypeError, ValueError, IndexError):
+                when = None
+            if when is not None:
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=UTC)
+                asked = (when - (now or datetime.now(UTC))).total_seconds()
+    if asked is None:
+        asked = float(2**attempt)
     return max(0.0, min(asked, MAX_WAIT_SECONDS))
+
+
+def _same_service(url: str, base: str) -> bool:
+    """Whether a URL the service handed back is on the host the token is for."""
+    there, here = urllib.parse.urlsplit(url), urllib.parse.urlsplit(base)
+    return there.scheme == here.scheme and there.netloc.lower() == here.netloc.lower()
+
+
+class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is followed only to the host the request was made to.
+
+    `urllib` copies every header onto the redirected request, the
+    `Authorization` header among them, whatever host the redirect names. A
+    redirect elsewhere is not followed, and arrives as its own status.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        if not _same_service(newurl, req.full_url):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SameHostRedirects)
 
 
 def _claims(token: str) -> dict[str, Any]:
@@ -477,7 +594,7 @@ def _https(url: str, token: str) -> tuple[int, str, dict[str, str]]:
         method="GET",
     )
     try:
-        with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310
+        with _OPENER.open(request, timeout=60) as answer:  # noqa: S310
             return (
                 answer.status,
                 answer.read().decode("utf-8", errors="replace"),

@@ -1,0 +1,127 @@
+{
+  "$schema": "https://ph7x.com/schemas/m365-governance/evidence/3.1.0",
+  "provenance": {
+    "collected_at": "2026-08-23T09:00:00Z",
+    "collector": "graph-tenant-governance",
+    "collector_version": "1.0.0",
+    "source_system": "Microsoft Entra ID",
+    "source_api": "Microsoft Graph v1.0",
+    "identity_kind": "application",
+    "scopes": [
+      "Policy.Read.All",
+      "RoleManagement.Read.Directory",
+      "Policy.Read.AuthenticationMethod",
+      "User.Read.All"
+    ],
+    "acquisition": "collected",
+    "tenant": {
+      "id": "c0ffee00-0000-4000-8000-000000000001",
+      "host": "contoso.sharepoint.com"
+    }
+  },
+  "coverage": {
+    "requested": [
+      "authentication_methods_policy",
+      "authorization_policy",
+      "global_administrators"
+    ],
+    "completed": [
+      "authorization_policy",
+      "authentication_methods_policy"
+    ],
+    "unavailable": {
+      "global_administrators": {
+        "state": "partial",
+        "detail": "1 of the 2 principals holding the role could not be read (1 permission-denied), so who they are is counted in part and every count of them is a lower bound. Reading them needs User.Read.All."
+      }
+    }
+  },
+  "resource": {
+    "workload": "entra",
+    "type": "privileged-role-summary",
+    "native_id": "contoso.sharepoint.com",
+    "tenant": {
+      "id": "c0ffee00-0000-4000-8000-000000000001",
+      "host": "contoso.sharepoint.com"
+    },
+    "scope": "tenant",
+    "parent": {
+      "workload": "entra",
+      "type": "tenant",
+      "native_id": "contoso.sharepoint.com"
+    },
+    "display_name": "Global Administrator assignments"
+  },
+  "facts": {
+    "global_administrators": {
+      "assignments": {
+        "state": "observed",
+        "value": 2,
+        "raw": {
+          "field": "roleAssignments (count)",
+          "value": 2
+        }
+      },
+      "user_assignments": {
+        "state": "partial",
+        "value": 1,
+        "raw": {
+          "field": "principals answering in users (count)",
+          "value": 1
+        },
+        "detail": "1 of the 2 principals holding the role was not read, so this is a lower bound"
+      },
+      "service_principal_assignments": {
+        "state": "partial",
+        "value": 0,
+        "raw": {
+          "field": "principals not answering in users (count)",
+          "value": 0
+        },
+        "detail": "1 of the 2 principals holding the role was not read, so this is a lower bound"
+      },
+      "synced_from_on_premises": {
+        "state": "partial",
+        "value": 1,
+        "raw": {
+          "field": "onPremisesSyncEnabled true (count)",
+          "value": 1
+        },
+        "detail": "the origin of 1 of the 2 principals holding the role was not read, so this is a lower bound"
+      },
+      "cloud_only": {
+        "state": "partial",
+        "value": 0,
+        "raw": {
+          "field": "onPremisesSyncEnabled returned and not true (count)",
+          "value": 0
+        },
+        "detail": "the origin of 1 of the 2 principals holding the role was not read, so this is a lower bound"
+      },
+      "principals_not_established": {
+        "state": "observed",
+        "value": 0,
+        "raw": {
+          "field": "onPremisesSyncEnabled not returned (count)",
+          "value": 0
+        }
+      },
+      "principals_not_read": {
+        "state": "observed",
+        "value": 1,
+        "raw": {
+          "field": "principals the directory did not answer about (count)",
+          "value": 1
+        }
+      },
+      "role_definition_id": {
+        "state": "observed",
+        "value": "62e90394-69f5-4237-9190-012177145e10",
+        "raw": {
+          "field": "roleDefinitionId",
+          "value": "62e90394-69f5-4237-9190-012177145e10"
+        }
+      }
+    }
+  }
+}

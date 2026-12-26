@@ -145,6 +145,69 @@ def test_every_rule_has_been_run_against_a_tenant(table):
     assert table["tenant_proven"] == table["rules"]
 
 
+def test_a_rule_added_after_its_collector_was_proved_has_not_met_a_tenant(
+    monkeypatch,
+):
+    """A collector's proof is not its rules' proof.
+
+    The gate read proof from the collector, so a rule added to a collector
+    after the run that proved it would have passed on that run, and the gate
+    would have reported it as run against a tenant. A run proves the rules it
+    concluded, by name. Take one name out of the run its collector recorded,
+    which is where a rule added since stands, and that rule waits while every
+    other rule stays as it was. Whether any rule is waiting already is the
+    test above's question, not this one's.
+    """
+    from m365_governance import live_proof
+
+    before = readiness.build()
+    waiting = [rule["id"] for rule in readiness.unproven(before)]
+    assert "ENTRA-AUTH-004" not in waiting
+
+    records = [
+        {**r, "rules": [n for n in r["rules"] if n != "ENTRA-AUTH-004"]}
+        if r.get("collector") == "tenant-governance" and "rules" in r
+        else r
+        for r in live_proof._registry()["records"]
+    ]
+    monkeypatch.setitem(live_proof._registry(), "records", records)
+
+    table = readiness.build()
+    assert sorted(rule["id"] for rule in readiness.unproven(table)) == sorted(
+        [*waiting, "ENTRA-AUTH-004"]
+    )
+    assert table["tenant_proven"] == before["tenant_proven"] - 1
+
+
+def test_a_rule_no_run_concluded_did_not_cross_that_runs_bundle(monkeypatch):
+    """The product path is the run's, not the collector's.
+
+    The run that concluded the tenant-governance rules also produced a bundle
+    that a consumer read. A rule that run did not name was never in that
+    bundle's assessment, so it crossed neither, while every other rule keeps
+    the path it has.
+    """
+    from m365_governance import live_proof
+
+    before = readiness.build()
+    carried = {rule["id"] for rule in before["detail"] if rule["product_path"]}
+    assert "ENTRA-AUTH-004" in carried
+
+    records = [
+        {**r, "rules": [n for n in r["rules"] if n != "ENTRA-AUTH-004"]}
+        if r.get("collector") == "tenant-governance" and "rules" in r
+        else r
+        for r in live_proof._registry()["records"]
+    ]
+    monkeypatch.setitem(live_proof._registry(), "records", records)
+
+    table = readiness.build()
+    assert {rule["id"] for rule in table["detail"] if rule["product_path"]} == (
+        carried - {"ENTRA-AUTH-004"}
+    )
+    assert table["product_path"] == before["product_path"] - 1
+
+
 def test_a_rule_that_never_met_a_refusal_is_refused(manifest):
     """A refused read is not a missing fact.
 
@@ -175,3 +238,20 @@ def test_a_permission_nobody_established_is_declared_rather_than_invented(tabela
         "measuring"
     )
     assert all(r["checks"]["permission_declared"] for r in table["detail"])
+
+
+def test_least_privilege_is_established_only_where_every_read_is_documented(table):
+    """Per kind of sign-in. A collector that names a permission and leaves a
+    read open establishes nothing for the rule, and neither does a name no
+    source gives: this counted `Sites.Read.All` as established."""
+    from m365_governance import access
+
+    for rule in table["detail"]:
+        established = rule["permission_established_as"]
+        assert rule["permission_established"] == bool(established)
+        for kind in access.KINDS:
+            documented = bool(rule["capabilities"]) and all(
+                access.cell(c, kind)["requirement"] == "documented"
+                for c in rule["capabilities"]
+            )
+            assert (kind in established) == documented, (rule["id"], kind)

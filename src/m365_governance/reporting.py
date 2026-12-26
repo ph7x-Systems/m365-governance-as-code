@@ -92,12 +92,13 @@ def to_markdown(run: Run) -> str:
 
     lines.append(f"# Governance report: {name}")
     lines.append("")
-    # THE IDENTITY, WHICH HAS NEVER BEEN CALLED `id`. Identity is structured --
-    # workload, type, native_id -- and was deliberately never collapsed into a
-    # parsed string. This line read `resource["id"]`, a key no evidence
-    # document has ever carried, so the fallback fired every time: every
-    # markdown report this engine has produced printed `<unknown>` in its
-    # second line, beside a title that had the display name in it all along.
+    # THE IDENTITY, WHICH HAS NOT BEEN CALLED `id` SINCE EVIDENCE 3.0.0.
+    # Identity is structured -- workload, type, native_id -- and was
+    # deliberately never collapsed into a parsed string. This line read
+    # `resource["id"]`, a key no evidence document has carried since then, so
+    # the fallback fired every time: every markdown report printed `<unknown>`
+    # in its second line, beside a title that had the display name in it all
+    # along.
     #
     # Printed, never parsed. `native_id` may be a URL, a GUID or a path full of
     # colons, and identity.py is explicit that nothing anywhere reads inside it.
@@ -198,16 +199,75 @@ def _provenance_lines(run: Run) -> list[str]:
         stale = _export_gap(prov)
         if stale:
             lines.append(f"- **{stale}**")
+    composed = _composed_from(run)
+    if composed:
+        lines.append(
+            f"- **Composed from {len(composed)} evidence documents.** The "
+            "collection line above describes the first. Each one, as the run "
+            "records it:"
+        )
+        lines.extend(f"  - {_document_line(entry, '`')}" for entry in composed)
     # DISCLOSED WHETHER OR NOT THE EVIDENCE WAS IMPORTED. This sat on the
     # `elif` of the import branch, so imported evidence carried an import
     # notice and no identity at all -- and imported evidence is exactly where
     # the identity that produced it is least likely to be known.
-    for disclosure in disclosures([prov]):
+    for disclosure in disclosures(_read_by(run)):
         lines.append(f"- **Identity: {disclosure.label}.** {disclosure.sentence}")
     scopes = ", ".join(prov.get("scopes", []))
     if scopes:
-        lines.append(f"- Scopes: {scopes}")
+        # The run carries the first document's scopes and no other's.
+        label = "Scopes of the first document" if composed else "Scopes"
+        lines.append(f"- {label}: {scopes}")
     return lines
+
+
+def _read_by(run: Run) -> list[dict]:
+    """The provenance of every document behind one run, its own first.
+
+    THE RUN'S PROVENANCE IS ITS FIRST DOCUMENT'S. Documents describing one
+    resource are composed into one run, and the composition keeps the first
+    one's provenance whole. Disclosing identity from that alone disclosed the
+    identity of whichever file was read first: a site whose owners came from
+    an application read beside a delegated one was reported as one person's
+    view, and the other file order reported the reverse.
+
+    The attribution table names the document behind every fact block, with its
+    identity kind, and it is the record this reads. A document that recorded
+    no identity is `not-established`, and is disclosed as that.
+    """
+    supplied = [a for a in (run.attribution or {}).values() if isinstance(a, dict)]
+    return [run.provenance or {}, *supplied]
+
+
+def _composed_from(run: Run) -> list[dict]:
+    """Each document that supplied this run's facts, when there is more than one.
+
+    One entry per document, by its digest, in the order they were read. Empty
+    for a run read from one document, so that a report of one read says
+    nothing it did not say before.
+    """
+    documents: dict[str, dict] = {}
+    for entry in (run.attribution or {}).values():
+        if isinstance(entry, dict) and entry.get("document"):
+            documents.setdefault(entry["document"], entry)
+    if len(documents) < 2:
+        return []
+    return sorted(
+        documents.values(),
+        key=lambda e: (str(e.get("collected_at", "")), e["document"]),
+    )
+
+
+def _document_line(entry: dict, mark: str) -> str:
+    """One composed document: who read it, when, from what, and its digest."""
+    parts = [
+        f"{mark}{entry.get('collector', 'not-established')}{mark} at "
+        f"{entry.get('collected_at', 'not-established')}",
+        entry.get("identity_kind") or "identity not established",
+    ]
+    if entry.get("source_system"):
+        parts.append(f"from {entry['source_system']}")
+    return ", ".join(parts) + f" ({mark}{entry['document']}{mark})"
 
 
 @dataclass(frozen=True)
@@ -325,6 +385,57 @@ def _coverage_lines(run: Run) -> list[str]:
             f"  - `{block}` — {info.get('state', '?')}: {info.get('detail', '')}"
         )
     return lines
+
+
+#: Under the heading of every report over many documents that has one.
+_NOT_COLLECTED = (
+    "Asked for and not read. A rule over any of it answers `unknown`, or had "
+    "nothing to run on, and neither is a pass."
+)
+
+#: How many resources a line names before it gives only their number.
+_NAMED = 5
+
+
+def _not_collected(runs: list[Run]) -> list[tuple[str, str, str, str, list[str]]]:
+    """Every area the evidence says was asked for and not read, said once.
+
+    THE REPORT OVER SEVERAL DOCUMENTS NEVER SAID IT. A report over one document
+    lists what it could not read, and the report over many listed nothing: a
+    refused directory policy read as three resources with nothing to look at,
+    the refusal on none of its lines.
+
+    ONCE PER REASON, AND NOT ONCE PER RESOURCE. A collection writes its coverage
+    on every document it produces, so the resources of one directory read each
+    carry the same refusal, and a site collection writes each site's own. One
+    service, one area, one state and one reason are one line, naming the
+    resources whose evidence records it.
+
+    RESOURCES, AND NOT DOCUMENTS. A run is one resource, often composed from
+    several documents, and its coverage is what they recorded together, so what
+    a line can count is the resources. They are told apart by identity, never
+    by name: two sites can share a title.
+    """
+    found: dict[tuple[str, str, str, str], dict[tuple, str]] = {}
+    for run in runs:
+        unavailable = (run.coverage or {}).get("unavailable") or {}
+        workload = (run.resource or {}).get("workload") or "?"
+        for area, info in unavailable.items():
+            info = info or {}
+            reason = (workload, area, info.get("state", "?"), info.get("detail", ""))
+            found.setdefault(reason, {})[identity_module.key(run.resource)] = (
+                identity_module.label(run.resource)
+            )
+    return [
+        (*reason, sorted(names.values())) for reason, names in sorted(found.items())
+    ]
+
+
+def _recorded_for(names: list[str]) -> str:
+    noun = "resource" if len(names) == 1 else "resources"
+    if len(names) > _NAMED:
+        return f"In the evidence of {len(names)} {noun}."
+    return f"In the evidence of {len(names)} {noun}: {', '.join(names)}."
 
 
 #: How each state reads at the top of a report. Wording only — WHICH state a
@@ -539,6 +650,15 @@ def to_html(run: Run) -> str:
             f"{_esc(prov.get('collector_version', ''))}, from "
             f"{_esc(prov.get('source_system', '?'))}.</p>"
         )
+        composed = _composed_from(run)
+        if composed:
+            parts.append(
+                f'<p class="meta">Composed from {len(composed)} evidence '
+                "documents. The line above describes the first. Each one, as "
+                "the run records it: "
+                + "; ".join(_esc(_document_line(entry, "")) for entry in composed)
+                + ".</p>"
+            )
         if prov.get("acquisition") == "imported":
             source = prov.get("import_source", {})
             exported = ", ".join(
@@ -562,7 +682,7 @@ def to_html(run: Run) -> str:
             gap = _export_gap(prov)
             if gap:
                 parts.append(f'<p class="warn"><strong>{_esc(gap)}</strong></p>')
-        for disclosure in disclosures([prov]):
+        for disclosure in disclosures(_read_by(run)):
             parts.append(
                 f'<p class="warn"><strong>Identity: {_esc(disclosure.label)}.'
                 f"</strong> {_esc(disclosure.sentence)}</p>"
@@ -815,8 +935,19 @@ def many_to_markdown(value: list[Run] | RunSet) -> str:
         )
     lines.append("")
 
-    for disclosure in disclosures([run.provenance for run in runs]):
+    for disclosure in disclosures([p for run in runs for p in _read_by(run)]):
         lines.append(f"> **Identity: {disclosure.label}.** {disclosure.sentence}")
+        lines.append("")
+
+    not_collected = _not_collected(runs)
+    if not_collected:
+        lines.append("## Not collected")
+        lines.append("")
+        lines.append(_NOT_COLLECTED)
+        lines.append("")
+        for workload, area, state, detail, names in not_collected:
+            lines.append(f"- `{workload}` · `{area}` — {state}: {_esc_md(detail)}")
+            lines.append(f"  {_esc_md(_recorded_for(names))}")
         lines.append("")
 
     lines.append("## Summary")
@@ -966,10 +1097,25 @@ def many_to_html(value: list[Run] | RunSet) -> str:
             "expected resources are stored.</p>"
         )
 
-    for disclosure in disclosures([run.provenance for run in runs]):
+    for disclosure in disclosures([p for run in runs for p in _read_by(run)]):
         parts.append(
             f'<p class="warn"><strong>Identity: {_esc(disclosure.label)}.'
             f"</strong> {_esc(disclosure.sentence)}</p>"
+        )
+
+    not_collected = _not_collected(runs)
+    if not_collected:
+        rows = "".join(
+            f"<tr><td><code>{_esc(workload)}</code></td><td><code>{_esc(area)}"
+            f"</code></td><td>{_esc(state)}</td><td>{_esc(detail)}</td>"
+            f"<td>{_esc(_recorded_for(names))}</td></tr>"
+            for workload, area, state, detail, names in not_collected
+        )
+        parts.append("<h2>Not collected</h2>")
+        parts.append(f'<p class="warn">{_esc(_NOT_COLLECTED)}</p>')
+        parts.append(
+            "<table><tr><th>Service</th><th>Block</th><th>State</th><th>Why</th>"
+            f"<th>In the evidence of</th></tr>{rows}</table>"
         )
 
     parts.append("<h2>Summary</h2>")

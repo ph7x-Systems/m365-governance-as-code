@@ -22,7 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .collecting import SLICES, Slice
+from . import access
+from .collecting import SLICES, Slice, application_problem, organization_problem
 
 
 class Planned(StrEnum):
@@ -38,10 +39,18 @@ class Planned(StrEnum):
     """It reads the organisation and no admin address was configured."""
 
     NO_TOKEN = "no-token"
-    """It reads Microsoft Graph and no token is present in the environment."""
+    """It reads Microsoft Graph and the run holds no token and no certificate."""
 
     NO_POWERSHELL = "no-powershell"
     """It runs through PowerShell and this machine has none."""
+
+    NO_ORGANIZATION = "no-organization"
+    """It signs in to Exchange Online as an application, and the tenant id is
+    not the organisation's primary .onmicrosoft.com domain."""
+
+    NO_APPLICATION_SIGN_IN = "no-application-sign-in"
+    """The run signs in as the application from a certificate file, and this
+    collector cannot take one: without it, it would sign a person in."""
 
     NOT_NEEDED = "not-needed"
     """No selected rule reads what it produces."""
@@ -56,13 +65,27 @@ class Planned(StrEnum):
 BECAUSE: dict[Planned, str] = {
     Planned.NO_SITE: "reads one site, and no site address is configured",
     Planned.NO_TENANT: "reads the organisation, and no admin address is configured",
+    # WHAT IS TRUE OF A RUN, NOT OF THE ENGINE. This said the engine never
+    # acquires a token, while the same run mints one from the registration's
+    # certificate and `collect` signs in as a person: a reader was told a
+    # capability did not exist at the moment it could have used it.
     Planned.NO_TOKEN: (
-        "reads Microsoft Graph, and this engine never acquires a token: "
-        "set one in the environment to include it"
+        "reads Microsoft Graph, and this run has no token for it: set "
+        "M365_GOVERNANCE_GRAPH_TOKEN, or give the registration's certificate "
+        "(--client-id, --tenant-id, --certificate-path) so one is minted"
     ),
     Planned.NO_POWERSHELL: (
         "runs through PowerShell 7, and this machine has none: `doctor` "
         "gives the command for this system"
+    ),
+    Planned.NO_ORGANIZATION: (
+        "signs in to Exchange Online as an application, which names the "
+        "organisation by its primary .onmicrosoft.com domain, and --tenant-id "
+        "is not one: pass that domain, which every other collection accepts too"
+    ),
+    Planned.NO_APPLICATION_SIGN_IN: (
+        "cannot sign in as the application from --certificate-path, and would "
+        "sign a person in instead: collect it on its own without a certificate"
     ),
     Planned.NOT_NEEDED: (
         "produces nothing any selected rule reads, and a run does not read a "
@@ -96,6 +119,8 @@ def plan(
     has_powershell: bool = True,
     needed: set[str] | None = None,
     only: set[str] | None = None,
+    tenant_id: str | None = None,
+    certificate: bool = False,
 ) -> list[Step]:
     """Every slice this engine holds, and whether the target reaches it.
 
@@ -141,6 +166,14 @@ def plan(
             # The Graph slice already said its token was missing; the ten that
             # need an interpreter said nothing about it, and the engine knew.
             planned = Planned.NO_POWERSHELL
+        elif organization_problem(chosen, tenant_id, certificate):
+            # Refused in the plan, so that the plan and the run say the same
+            # thing: the run attempts only what the plan attempts.
+            planned = Planned.NO_ORGANIZATION
+        elif application_problem(chosen, certificate):
+            # A run that names the application's certificate never signs a
+            # person in, so a collector that would is not attempted in it.
+            planned = Planned.NO_APPLICATION_SIGN_IN
         elif chosen.needs_site and not site_url:
             planned = Planned.NO_SITE
         elif chosen.needs_tenant and not tenant_url:
@@ -155,18 +188,79 @@ def attempted(steps: list[Step]) -> list[Step]:
     return [step for step in steps if step.planned is Planned.ATTEMPT]
 
 
-def describe(steps: list[Step]) -> str:
+def signing_in(step: Step, *, certificate: bool, token: bool) -> tuple[str, ...]:
+    """Which kinds of sign-in one step can make in this run.
+
+    A PowerShell collection signs in as the application when a certificate is
+    given, and signs a person in otherwise, `licensing` included, which reads
+    Microsoft Graph through its own PowerShell module. A collection the engine
+    reads from Microsoft Graph itself never signs a person in during a run: its
+    token is the one handed in through the environment, spent first and either
+    kind, because the engine did not mint it and cannot say whose it is, or one
+    minted from the certificate, as the application. With neither, the plan
+    does not attempt it."""
+    if step.slice.source == "graph":
+        return access.KINDS if token else ("application",)
+    return ("application",) if certificate else ("delegated",)
+
+
+#: How each kind reads in the plan.
+AS = {"delegated": "as a person", "application": "as the application"}
+
+
+def describe(
+    steps: list[Step], *, certificate: bool = False, token: bool = False
+) -> str:
     """The plan, for a person, before anything reaches a tenant."""
     doing = attempted(steps)
+    # The widest name sets the column. A fixed sixteen ran `conditional-access`,
+    # `service-principals` and `tenant-governance` into the words beside them.
+    width = max((len(step.name) for step in steps), default=0)
     lines = [f"Plan: {len(doing)} of {len(steps)} collections", ""]
-    for step in steps:
-        if step.planned is Planned.ATTEMPT:
-            lines.append(f"  run      {step.name:16} {step.slice.describes}")
+    for step in doing:
+        lines.append(f"  run      {step.name:{width}} {step.slice.describes}")
+    if doing:
+        # WHAT THE PERSON APPROVING THE PLAN IS ABOUT TO EXERCISE, FOR THE
+        # SIGN-IN THIS RUN MAKES. One list per collection described two
+        # identities, and a person signing in and an application holding a
+        # certificate need different things for the same reads. Read from the
+        # access record the capability manifest publishes, so the permission
+        # is never typed a second time.
+        either = any(
+            len(signing_in(step, certificate=certificate, token=token)) > 1
+            for step in doing
+        )
+        lines += [
+            "",
+            "  Permissions each one needs for the sign-in this run makes, as "
+            "recorded for it",
+            "  (`collector describe NAME`). A person signs in unless a "
+            "certificate is given,",
+            "  except for a collection the engine reads from Microsoft Graph "
+            "itself: a run",
+            "  reads those with the token in the environment or as the application.",
+            *(
+                [
+                    "  A token in the environment can be either kind, so both "
+                    "are shown for it."
+                ]
+                if either
+                else []
+            ),
+            "  `not-established` is a need no source has settled, never one that "
+            "is not there.",
+            "  The plan reads no grant: `connect` asks the tenant what this "
+            "identity may read.",
+        ]
+        for step in doing:
+            for kind in signing_in(step, certificate=certificate, token=token):
+                needs = access.summary(access.cell(step.name, kind))
+                lines.append(f"  needs    {step.name:{width}} {AS[kind]}: {needs}")
     skipped = [s for s in steps if s.planned is not Planned.ATTEMPT]
     if skipped:
         lines.append("")
         for step in skipped:
-            lines.append(f"  not run  {step.name:16} {step.because}")
+            lines.append(f"  not run  {step.name:{width}} {step.because}")
         lines += [
             "",
             "  A collection that was not attempted is not a resource that is not",

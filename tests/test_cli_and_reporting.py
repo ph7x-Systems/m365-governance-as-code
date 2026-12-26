@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+import pytest
 
 from conftest import DATA, evidence, rule
 from m365_governance import registry
@@ -69,6 +72,77 @@ def test_fail_on_unresolved_counts_unknown_as_unresolved(capsys):
         "unresolved",
     )
     assert code == 1
+
+
+@pytest.mark.parametrize("word", ["never", "nothing"])
+@pytest.mark.parametrize("command", ["evaluate", "run"])
+def test_both_commands_accept_both_words_for_never(command, word):
+    """`run` said `nothing` and `evaluate` said `never`. A pipeline written
+    with either word must keep working on either command."""
+    from m365_governance.cli import _build_parser
+
+    argv = (
+        ["evaluate", "--evidence", "e.json"]
+        if command == "evaluate"
+        else ["run", "--project", "p.toml"]
+    )
+    args = _build_parser().parse_args([*argv, "--fail-on", word])
+    assert args.fail_on == word
+
+
+def test_never_spelt_nothing_exits_zero_on_a_fail(capsys):
+    code, _, _ = run(
+        capsys,
+        "evaluate",
+        "--rules",
+        str(DATA / "rules"),
+        "--evidence",
+        str(DATA / "fixtures/sharepoint/list-over-limit.json"),
+        "--fail-on",
+        "nothing",
+    )
+    assert code == 0
+
+
+def test_a_profile_nobody_can_resolve_is_a_refusal(capsys):
+    """Exit 2, the refusal code, and the packaged names. It was exit 1, which
+    the first-run contract reserves for a negative result."""
+    code, out, err = run(
+        capsys,
+        "evaluate",
+        "--evidence",
+        str(DATA / "fixtures/sharepoint/list-over-limit.json"),
+        "--profile",
+        "no-such-profile",
+    )
+    assert code == 2
+    assert "no profile 'no-such-profile'" in err
+    assert "sharing" in err
+    assert out == ""
+
+
+def test_the_plan_is_narrowed_by_a_packaged_profile_name():
+    """`--profile sharing` was read as a path, so the plan was not narrowed
+    and every collector ran for a selection of two rules."""
+    import argparse
+
+    from m365_governance.cli import _capabilities_for
+
+    narrowed = _capabilities_for(
+        argparse.Namespace(profile=Path("sharing"), rules=None)
+    )
+    assert narrowed is not None
+    assert narrowed
+    assert "tenant-governance" not in narrowed
+
+
+def test_the_plan_refuses_a_profile_nobody_can_resolve():
+    import argparse
+
+    from m365_governance.cli import ProfileNotFound, _capabilities_for
+
+    with pytest.raises(ProfileNotFound):
+        _capabilities_for(argparse.Namespace(profile=Path("no-such"), rules=None))
 
 
 def test_evaluate_refuses_malformed_evidence(capsys, tmp_path):
@@ -369,8 +443,11 @@ def test_migration_verify_refuses_a_baseline_that_is_not_earlier(capsys, tmp_pat
     code, _, err = run(
         capsys, "migration-verify", str(before), str(after), "--kind", "t"
     )
-    assert code == 1
-    assert err.strip()
+    # 2, a refusal. It was 1, which is what a verification that found
+    # something exits with, and no record was made.
+    assert code == 2
+    assert "refusing to verify" in err
+    assert "not earlier than the move" in err
 
 
 def test_migration_verify_writes_the_record_and_a_report(capsys, tmp_path):
@@ -548,3 +625,51 @@ def test_a_read_written_to_disk_is_consumed_by_verify_without_editing(capsys, tm
         "a percentage reached the summary, which this contract refuses"
     )
     assert "digest" in out
+
+
+def test_an_area_that_was_refused_is_unresolved_when_no_rule_ran(capsys):
+    """The conditional access policies were denied, so none of the three rules
+    over them had anything to decide. The report said `0 rules evaluated` and
+    `Not collected`, and `--fail-on unresolved` exited 0: the pipeline was told
+    nothing was left unresolved. What was asked for and not read is unresolved."""
+    refused = str(
+        DATA / "fixtures/entra/entra-conditional-access-permission-denied.json"
+    )
+
+    code, out, err = run(
+        capsys, "evaluate", "--evidence", refused, "--fail-on", "unresolved"
+    )
+    assert code == 1
+    assert "0 rules evaluated" in out
+    assert "conditional_access_policies on entra tenant" in err
+    assert "permission-denied" in err
+
+    # `fail` asks a narrower question and is not changed by this.
+    code, _, _ = run(capsys, "evaluate", "--evidence", refused, "--fail-on", "fail")
+    assert code == 0
+
+
+def test_a_complete_read_with_nothing_unresolved_still_exits_0(capsys):
+    """Everything asked for was read and every rule decided: both rules over
+    the organisation's forwarding controls pass."""
+    code, _, err = run(
+        capsys,
+        "evaluate",
+        "--evidence",
+        str(DATA / "fixtures/exchange/exchange-forwarding-explicitly-off.json"),
+        "--fail-on",
+        "unresolved",
+    )
+    assert code == 0
+    assert "unresolved:" not in err
+
+
+def test_a_run_counts_a_collection_it_needed_and_could_not_make(monkeypatch):
+    """`run` evaluates what it collected, and a collection that wrote nothing
+    leaves no document for the gate to read. It names what it attempted and did
+    not read, and the gate counts that as unresolved."""
+    from m365_governance import cli
+
+    assert cli._exit_for([], "unresolved", ["tenant-governance: failed"]) == 1
+    assert cli._exit_for([], "fail", ["tenant-governance: failed"]) == 0
+    assert cli._exit_for([], "never", ["tenant-governance: failed"]) == 0

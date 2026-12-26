@@ -60,7 +60,11 @@ repository has taken was a stage assumed rather than done.
 **A reference page does not prove an endpoint exists in the version you named.**
 `tools/graph-schema-check.py` puts every recorded Graph surface to the service's
 own `$metadata`, which is why `admin/cloudLicensing/assignments` is written down
-as beta rather than discovered as beta by somebody who built on it.
+as beta rather than discovered as beta by somebody who built on it. The same
+check puts every string a Graph rule compares with an enumerated property to
+the members the schema declares, because a reference page's spelling is not the
+one a response carries: `ENTRA-METHOD-003` compared `premigration`, the service
+sends `preMigration`, and the rule could fail no tenant.
 
 **An endpoint existing does not prove the fields arrive.** A response can return
 `200` and be silently partial: several of the roles that grant
@@ -129,16 +133,27 @@ The first of the three was taken on 12 November 2026: the owner authorized the
 read, the two forwarding rules were run, and the gate went green without being
 edited.
 
+**A run proves the rules it concluded, and the record names them.** Until 26
+December 2026 the gate read proof from the collector, so a rule added to a
+collector after the run that proved it would have passed on that run without
+having decided anything against a directory. A proof record whose assessment
+is proven now names its rules in `data/live-proof.json`, a record that names
+none is reported as incoherent, and a rule added since waits for a run of its
+own. The record names a rule by its identifier and not its version: a rule
+whose condition changed after its run, which its major version records, is
+counted by the run of the version before, and whether a major version needs a
+run of its own is an owner decision not yet taken.
+
 ## What a stage produces
 
 | Stage | Establishes | Recorded in |
 | --- | --- | --- |
 | Documentation | authority, semantics, permission, `v1.0` or `beta`, known limits | the rule's `basis.sources`, and `candidate-surfaces.json` before the rule exists |
-| API surface | the endpoint exists in the version claimed | `schema_check`, by `tools/graph-schema-check.py` |
+| API surface | the endpoint exists in the version claimed, and a compared value is a member the schema declares | `schema_check`, by `tools/graph-schema-check.py` |
 | Endpoint observed | the fields arrive; `$select`, paging, 403, 404, 429; application against delegated | the collector's `validation` and `limitation` |
 | Engine | collector, evidence and rule, as one vertical | the capability manifest and the rule file |
 | Tenant | a real acquisition, with what was refused or partial | the capability's `proof.stages.acquisition` |
-| CLI | the product path, not a side script | `proof.stages.evidence` and `assessment` |
+| CLI | the product path, not a side script | `proof.stages.evidence` and `assessment`, and the record's `rules` for which rules that assessment concluded |
 | Bundle | a canonical artefact with its digest | `proof.stages.bundle` |
 | Consumer | a program that did not produce it reads it without losing meaning | `proof.stages.consumer` |
 | Site | the published product, derived | the site's vendored snapshot |

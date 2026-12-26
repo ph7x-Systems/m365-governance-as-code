@@ -55,10 +55,11 @@ param(
     [Parameter()]
     [string] $ClientId,
 
-    # PASSED BY THE ENGINE WHENEVER A CERTIFICATE IS USED, AND USED HERE.
-    # Exchange Online identifies the organisation by its domain rather than by
-    # a directory id, so this is a fallback for `-Organization` rather than the
-    # primary: a caller that supplies only the tenant id still connects.
+    # PASSED BY THE ENGINE WHENEVER A CERTIFICATE IS USED, AND IT IS THE
+    # ORGANISATION. Exchange Online names the organisation of an application
+    # sign-in by its primary .onmicrosoft.com domain, and only by that; see
+    # modules/Organization.psm1. -TenantHost is where the evidence is filed and
+    # is never passed as the organisation.
     [Parameter()]
     [string] $TenantId,
 
@@ -78,6 +79,7 @@ $ErrorActionPreference = 'Stop'
 $Modules = Join-Path $PSScriptRoot 'modules'
 Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'sharepoint/modules/Evidence.psm1') -Force
 Import-Module (Join-Path $Modules 'Forwarding.psm1') -Force
+Import-Module (Join-Path $Modules 'Organization.psm1') -Force
 
 # WHO IS COLLECTING, SAID BEFORE ANY ENVELOPE IS BUILT. This script built its
 # envelopes without ever saying so, and the envelope refuses to exist without
@@ -89,9 +91,17 @@ $identityMethod = if ($CertificatePath) { 'certificate' } elseif ($DeviceLogin) 
 if (-not $TenantHost) {
     throw 'Get-ExchangeEvidence needs -TenantHost: evidence that does not say which organisation it is about is not evidence.'
 }
+# THE APPLICATION IS RECORDED ONLY WHEN THIS SCRIPT SIGNS IN AS IT. A
+# certificate sign-in passes -AppId; an interactive or device sign-in passes no
+# application and uses the module's own, and the document named the client id
+# it had been given anyway. Get-ConnectionInformation reports AppId for
+# certificate connections only, and no session property reports the grants,
+# so the grants are left unestablished rather than written from memory.
+# https://learn.microsoft.com/powershell/module/exchangepowershell/get-connectioninformation
 Initialize-Evidence -CollectorName 'exo-collector' -CollectorVersion '0.1.0' `
     -TenantHost $TenantHost -IdentityKind $identityKind `
-    -IdentityMethod $identityMethod -ClientId $ClientId
+    -IdentityMethod $identityMethod `
+    -ClientId $(if ($CertificatePath) { $ClientId } else { $null })
 
 # THE MODULE IS A FACT ABOUT THIS MACHINE, NOT ABOUT THE TENANT. Reported as
 # `not-supported` naming what is missing, so a caller can tell an absent
@@ -125,7 +135,7 @@ if ($missing.Count -gt 0) {
                     detail = "requires $($missing -join ', ')"
                 }
             }) `
-            -SourceApi 'ExchangeOnlineManagement')
+            -SourceApi 'ExchangeOnlineManagement' -SourceSystem 'Exchange Online')
     return
 }
 
@@ -136,7 +146,7 @@ if ($CertificatePath) {
         ConvertTo-SecureString ([Environment]::GetEnvironmentVariable($CertificatePasswordEnv)) -AsPlainText -Force
     }
     else { $null }
-    $organization = if ($TenantHost) { $TenantHost } else { $TenantId }
+    $organization = Get-ExchangeOrganization -TenantId $TenantId
     Connect-ExchangeOnline -AppId $ClientId -Organization $organization `
         -CertificateFilePath $CertificatePath -CertificatePassword $password `
         -ShowBanner:$false
@@ -170,7 +180,7 @@ try {
             -Facts (Get-ForwardingFact) `
             -Requested @('forwarding') -Completed @('forwarding') `
             -Unavailable ([ordered]@{}) `
-            -SourceApi 'ExchangeOnlineManagement')
+            -SourceApi 'ExchangeOnlineManagement' -SourceSystem 'Exchange Online')
 }
 finally {
     try { Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null }

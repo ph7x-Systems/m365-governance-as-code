@@ -10,9 +10,505 @@ Rules carry their own versions, independently of this file. See
 
 ## Unreleased
 
-Work merged after `1.0.0b10` is recorded here and is not published, not
+Work merged after `1.0.0b11` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
+
+## 1.0.0b11 — 2026-12-26
+
+A review of the failures an organisation has accepted, what each kind of
+sign-in needs for every collection, and the defects found by running the
+command line against its own fixtures, contracts and records. Four paths
+refuse with exit 2 where they exited as a result, and `--fail-on unresolved`
+exits 1 for what was asked for and not read. No collection was run against a
+tenant for this release and the proof registry gained no record:
+where a record said more about a sign-in than its run kept, it says less now,
+and every read named as proved was read on the dates its record gives.
+
+### Added
+
+- **`m365g governance exceptions --assessment FILE --register FILE`: which
+  failures an organisation has accepted, until when, and on what record.** It
+  reads a verified assessment and a register of exceptions, and says which
+  failures an exception in force covers, which it does not and why, and what
+  each exception turned out to cover. An exception never changes an outcome:
+  an excepted failure is still a failure, and the assessment is not touched.
+  It covers a failure and only a failure, so `unknown` is never excepted. It
+  is matched on the rule, the rule version it was approved against and the
+  resource, exactly, with no patterns. Every exception expires. The review is
+  measured at the assessment's own time unless `--at` names another moment,
+  never at the clock, so the same two files always give the same review. It
+  reaches no tenant. Exit 0 when every failure is covered, 1 when one is not,
+  2 on a refusal.
+- **Two contracts for it, `exception-register/1.0.0` and
+  `exception-review/1.0.0`**, published with the engine's other schemas
+  (`m365g engine contracts`). A register is refused, never repaired: a broken
+  contract, a duplicate id, two exceptions for one failure, an expiry that is
+  not after the approval, or a date YAML would convert.
+- **The schemas behind `inspection/1.0.0` and `command-reference/1.0.0`.**
+  Both documents declared those contracts from the release that introduced
+  them, and no schema held either. Both are now published and enforced: every
+  inspection the tests build is validated, and `inspect-diff` holds each file
+  to the contract before comparing.
+- **`m365g rule show` names what acquires the evidence a rule decides from**:
+  the collector, what it reads and the permissions recorded for it, rendered
+  from the collector catalogue by the same lines `collector describe` prints,
+  so the two cannot disagree.
+- **What each kind of sign-in needs, per collection: `collector.access`, and
+  capability manifest `1.6.0`.** A collection is run by a person signing in or
+  by an application holding a certificate, and the two need different things:
+  delegated permissions and, where a source names one, a role, or application
+  permissions and, for Exchange Online, a role group. Every collection now
+  carries one cell for each, read from `data/access.json`, with the permission
+  named on its resource (SharePoint and Microsoft Graph publish permissions
+  under the same names), the roles that are enough, the Microsoft or PnP pages
+  that say so, what they leave open, and the application a person signs in
+  through. A cell is `documented`, `partly-documented`, `not-established` or
+  `not-supported`, and the record is refused, never published, when a cell
+  breaks that vocabulary. The runs of each kind come from the proof registry,
+  and a run taken without authorization for its connection step says so there.
+  No record of a run that read names every grant and the role its sign-in held,
+  so a run says the reads completed under that sign-in and never that it held
+  what the cell lists. PnP PowerShell's declarations count as documented and
+  its permission tool's inferences do not, both read at `v3.5.0`. `1.5.0` is
+  archived unchanged and both digests are in the ledger.
+- **The run plan names the cell for the sign-in that run makes**, as a person
+  or as the application, and both for a Graph token handed in through the
+  environment, whose kind the engine cannot know. A run reads a collection the
+  engine reads from Microsoft Graph itself only with that token or as the
+  application, and the plan never says a person signs in for one; `licensing`
+  reads Graph through its own PowerShell module and signs a person in like the
+  other PowerShell collections. `collector describe`, `rule show` and the help
+  of each grouped read print both cells, and `collector describe` their runs,
+  the sources and what they leave open. The capability map has a column for
+  each.
+
+### Changed
+
+These change an exit code a pipeline may read. The meaning of the codes is
+frozen as 0 a result, 1 a negative result, 2 a refusal, and each of these
+paths was a refusal that exited as a result.
+
+- **A refused migration verification exits 2.** It exited 1, which is what a
+  verification that found something exits with, so a pipeline was told a move
+  had findings when no record was made.
+- **A profile nobody can resolve exits 2**, before anything is planned. It
+  exited 1.
+- **`governance diff` refuses a pair given in the wrong order**, with exit 2.
+  The order is read from the moment each assessment says it was made, never
+  from the order of the arguments: given backwards, a fix read as a
+  regression and `--fail-on-regression` stopped a pipeline for a tenant
+  getting better.
+- **`governance inspect-diff` refuses a file that is not an inspection**, or
+  is a comparison fed back in as a side, with exit 2.
+- **`--fail-on unresolved` exits 1 for what was asked for and not read.** It
+  counted rule results and nothing else, so a refused area that left no
+  resource for a rule to run on exited 0: the packaged conditional access
+  refusal printed `0 rules evaluated` and `Not collected`, and a pipeline was
+  told nothing was unresolved. An area an evidence document records as
+  requested and unavailable is unresolved now, and so is a collection `run`
+  needed and could not make or that ended in part. The gate names each on
+  stderr. `--fail-on fail` asks a narrower question and is unchanged.
+- **`--fail-on` has one vocabulary.** `run` called the setting that never
+  fails `nothing` and `evaluate` called it `never`. Both commands accept both
+  words, so no pipeline written with either breaks.
+
+This one changes no exit code.
+
+- **The engine is checked against PnP.PowerShell 3.5.0**, the latest stable
+  release, which setup already installs. The source register reads its
+  licence, contribution terms and documentation at `v3.5.0`; the licence is
+  unchanged, MIT and byte for byte the text of `v3.4.1`. The properties of
+  the four types the collectors name in `-Includes` were read again from its
+  assemblies: 3.5.0 adds `CopilotSearchOptOut` to a site,
+  `ExtendedSharePointPermissionOfflineDaysForLibrary` to a list and
+  `DefaultMainLinkScope` to the admin centre's record of a site, removes
+  none, and every property a collector includes is still there. The source
+  baseline, read again at 3.5.0, shows nothing a collector calls or passes
+  moved, and continuous integration now installs 3.5.0, where it installed
+  3.3.0, so it checks the surface the baseline records. No collector has run
+  against a tenant on 3.5.0 yet.
+
+### Fixed
+
+- **A group whose membership is hidden had its members counted as observed.**
+  Microsoft Graph lists the members of such a group only with
+  `Member.Read.Hidden`, which the collector does not ask for, and the access
+  record already said that what such a read returns is not established. Its
+  member counts are `partial` now, the number returned and never the number,
+  unless an application holding `Member.Read.Hidden` read them: a person
+  holding it is shown members only where they may see them. The coverage says
+  how many groups that is. The one run on record did not record whether any
+  group it read was one.
+- **The README linked three pages by a relative path**, which resolves on
+  GitHub and not on PyPI, where the README is the project page: the page of
+  1.0.0b10 carries all three. They are absolute now, and a test refuses a
+  relative link or image. The page also said SharePoint answers its
+  permission reads only under `AllSites.FullControl`, which no record holds:
+  it says that SharePoint's admin reads are documented only under it, and
+  that a sign-in holding `AllSites.Read` was refused the list of sites.
+- **The CLI guide named five of the six Microsoft Graph collections** where it
+  says how they sign in: `service-principals` arrived after the sentence was
+  written. It names all six now, says that `collect` may sign a person in for
+  them and a `run` never does, and a test holds the list to the catalogue.
+- **`capabilities --questions --format json` declared the capability
+  manifest's contract.** A document of its shape lacks five of the seven
+  fields the manifest requires and carries one it forbids, so a consumer that
+  validated it against what it declared found six errors. It declares
+  `capability-questions/1.0.0` now, a schema written from the code that
+  produces it, whose live validation state and evidence paths are the
+  manifest's own definitions. It is in the ledger and travels in the contract
+  bundle, a test holds what the command prints to it, and the help of
+  `--format` says which contract each form is. A consumer that read the
+  document by its fields sees no other change.
+- **`collector list` says what a collector in a middle state has done.** It
+  keyed its sentences on the proof registry's spelling, `negative_only` and
+  `provider_only`, and the manifest publishes `negative-only` and
+  `provider-only`, so such a collector would have printed its bare state and
+  been counted as verified and as having read a directory for part of what it
+  covers. Its sentence for `negative-only` said a directory had refused it,
+  which is not what `docs/LIVE-VALIDATION.md` says the state means. Both are
+  said in that document's terms now, `tenant_verified` is true only for
+  `partial` and `full`, and the count names each state. No collector is in
+  either state today, so no listing changes.
+- **No SharePoint collection is published as needing `Sites.Read.All` for
+  either kind of sign-in.** Seven declared it as their one list. PnP declares
+  it only among an application's alternatives, for every read of one of the
+  seven (`permissions`), for some reads of three (`classification`,
+  `modernity`, `customization`) and for none of the other three (`agents`,
+  `spfx`, `owners`), and nobody signing in was ever asked for it. An
+  application holding it alone was not refused the reads of six of them,
+  which is not reading them: it returned no administrator for a site whose
+  administrator a person's sign-in saw in the same minute. Each cell now
+  names what a source establishes for its kind, and `not-established` where
+  none does.
+- **The single `permissions` list keeps its `1.5.0` meaning**, least privilege
+  as a source establishes it. It names permissions only where every kind of
+  sign-in the engine makes for the collection is documented with the same
+  ones, which holds for `applications`, `service-principals`, `groups`,
+  `conditional-access` and `licensing`, and says `not-established` everywhere
+  else, where it named `User.Read.All` for `guests`, four permissions for
+  `tenant-governance`, `Exchange.ManageAsApp` for `forwarding` and one
+  person's and one application's permission merged for the SharePoint
+  collections: no sign-in holds those lists. The command reference reads it
+  unchanged. The readiness table counts a rule's least privilege as
+  established only for a kind of sign-in under which every read it rests on
+  is documented: 26 of 39, down from 30.
+
+- **The tenant gate counted a rule as run against a tenant when only its
+  collector had been.** It read proof from the collector, so a rule added to a
+  collector after the run that proved it would have passed on that run, and
+  `tools/rule-readiness.py` would have reported it as run against a tenant,
+  which it never was. A proof record whose assessment is proven now names the
+  rules it concluded, a record that names none is reported as incoherent, and
+  a rule is tenant-proven only where a record names it. The records made before
+  the field existed name the rules that fed their collector at the commit that
+  recorded the run, established from the repository's history, and where a
+  record counts the rules it concluded the count is the same. No released rule
+  was counted that way: each was concluded by a run of its own. A record names
+  a rule by its identifier and not its version, so `ENTRA-METHOD-003` and
+  `ENTRA-ROLE-003`, whose conditions change in v2.0 below, are counted by the
+  runs that concluded v1.0. The product path reported beside the gate is read
+  the same way: a rule crossed the bundle and a consumer only where the record
+  that names it says its run did.
+- **`m365g contracts --out` deleted folders it had not written.** It removed
+  `schemas/` and `csharp/` under the directory it was given before writing,
+  whatever they held, so naming a project's own root deleted two of its
+  folders. It now replaces a bundle an earlier run wrote, removing only the
+  files that run's manifest lists, and exits 2 without touching anything when
+  a `manifest.json`, `schemas/` or `csharp/` is there that no bundle manifest
+  accounts for, when it would overwrite a file that manifest does not list, or
+  when the manifest names a path outside the two folders the command writes.
+- **`m365g diff --fail-on-regression` stopped a pipeline without saying why.**
+  It exited 1 when a result left `pass` and named none, so a pipeline log said
+  only that something regressed. Each result that left `pass` is now named on
+  standard error with its rule, its resource and both outcomes, and the report
+  on standard output is the same with the flag as without it.
+- **`m365g stats` named no resource.** It printed `resource <unknown>` for
+  every evidence document written since 3.0.0, which names a resource by its
+  workload, type and `native_id` rather than `id`. It prints the `native_id`
+  and the workload now, and an archived 1.x or 2.x document is still named by
+  its `id`.
+- **`m365g collector describe` printed every run's limits as the proof's.**
+  It merged the limits of every recorded run under one heading, so a limit an
+  early run wrote, which a later run discharged, read as a limit of the proof
+  that stands: Conditional Access said its path was still unproved beside the
+  run that proved it. Each run's limits are printed under that run's date and
+  the stage it reached, newest first. It also printed no collector's second
+  surface, although every one records it: what the same facts could be read
+  from, whether the two were compared, and what a comparison found, such as the
+  one site in five that disagreed in the dangerous direction. Both are printed
+  now, in the capability map's words, and the JSON adds them as `runs` and
+  `validation` beside the fields it had.
+- **The Brand Center domain said this engine could not read it.** Its
+  collector took the default domain, SharePoint, so `m365g capabilities
+  --domains` and the capability manifest listed Brand Center and organisation
+  assets as `not-started`, with no acquisition surface, beside a collector that
+  had read a directory. The collector is filed under its own domain now, and
+  `collector list` groups it there. The domain says what it withholds and why,
+  in the words of the exception the collector already recorded, and its
+  description of what acquisition needs no longer says the publishing boundary
+  has no read: the collector reads the CDN origins and policies its assets are
+  published through.
+- **`m365g doctor` did not check the module the Exchange collector needs.**
+  The forwarding collector checks for `ExchangeOnlineManagement` and records
+  its absence as evidence, so a clean machine learnt what to install from a
+  run. `doctor` names it now with the command that installs it, as it does for
+  the SharePoint and licensing modules, and a test holds every module a
+  packaged collector imports or checks for to one `doctor` checks.
+- **A run that named the application's certificate would have signed a
+  person in for licensing.** The licensing collector takes no certificate
+  file, so the certificate was left out of its arguments, and a collector given
+  none opens a sign-in for a person: a run meant to read as the application
+  would have read licensing with somebody's permissions and filed it as
+  delegated. `collect licensing` with `--certificate-path` now exits 2 and
+  names the command that collects it as a person, and a `run` with a
+  certificate lists `licensing` as not run, with the reason, beside the
+  collections it does attempt.
+- **A PowerShell collection's dry run did not say who would sign in, and
+  needed PowerShell to say anything.** `collect --dry-run` printed the command
+  it would start and nothing about the identity, which those arguments decide
+  for somebody who knows which of them do, while the Graph dry run names it.
+  It now ends with the identity: a delegated sign-in, by device code where
+  `--device-login` says so, through the registration `--client-id` names, or,
+  for Exchange and licensing, whose collectors hand their module no
+  application, through the module's own, with `--client-id` said to be unused;
+  or an application-only sign-in from the certificate named, for the
+  application and the directory named. It was also refused on a machine
+  without PowerShell, although it starts no process; it now prints the command
+  and the identity, says why it would not run here, and exits 2, as the run
+  would.
+- **Licensing asked a person for `Organization.Read.All` on every run**, a
+  broader grant than any read the run makes needs. Microsoft documents
+  `LicenseAssignment.Read.All` as the least privileged permission for the
+  subscribed SKUs, and `Organization.Read.All` as the least only for
+  `/directory/subscriptions`, which the collector reads with
+  `-IncludeSubscriptions` alone and this engine never asks for. A delegated
+  licensing sign-in now asks for `LicenseAssignment.Read.All`, `User.Read.All`,
+  `Reports.Read.All` and `ReportSettings.Read.All`, and adds
+  `Organization.Read.All` only when the subscriptions are read; the declared
+  permissions, the capability map and the command reference say the same, and
+  a test reads the scopes from the collector and holds the declaration to
+  them. The one licensing run on record, a person's sign-in on 2026-08-22,
+  was made while the collector asked for the earlier list, and what the
+  sign-in held was not recorded; no run has asked for this one.
+- **The proof registry said ten August SharePoint runs signed in as an
+  application.** The records migrated from the collector live matrix gave the
+  runs of 2026-08-08, 2026-08-10 and 2026-08-17 an application sign-in, nine of
+  them with a certificate. The matrix recorded browser prompts and a device
+  login and never a certificate, the sandbox records of those runs say a person
+  signed in, and the SharePoint collector could not take a certificate until
+  2026-08-18. Each record now carries the sign-in its source records, with the
+  value it replaced and why, and a test holds every PnP record before that date
+  to a delegated sign-in. The spfx record of 2026-08-08 also says that its `403`
+  came from `Get-PnPEntraIDAppPermission`, a read the sandbox validation made
+  and the collector never did; the 2026-11-11 run decides that collector's
+  state, so no published state changes. The live matrix no longer lists that
+  refusal as the collector's, and the spfx live note, which said a site
+  catalog had been observed, says what the records hold: a tenant catalog,
+  and no site catalog.
+- **The proof registry said the August licensing run signed in as an
+  application, with a certificate.** The record of 2026-08-22 was migrated
+  from the collector live matrix the same way, and the row it transcribes
+  names no sign-in. The two observations of that collector from the evening
+  before record a person's sign-in with no client identifier, which the
+  collector wrote only when it was given no certificate thumbprint, and the
+  collector then said it had never been run with one. The record now carries
+  a person's sign-in, with the value it replaced and why, and a test holds it
+  to those observations. The grant and the role that sign-in held were not
+  recorded, and are not inferred.
+- **Five SharePoint collections declared reads they do not make, or left out
+  reads they do.** `sharing` named `Get-PnPWeb` and `Get-PnPSite` and reads
+  only the admin centre's record of the site; `customization` left out that
+  same record, `Get-PnPTenantSite -Identity`, which it reads for
+  `DenyAddAndCustomizePages`; `spfx` left out `Get-PnPWeb`; and `sites-owners`
+  and `sites-guests` left out `Get-PnPTenantId -TenantUrl`, which checks the
+  directory each site address belongs to. The catalogue, the capability map,
+  the command reference and the rule readiness report name what each mode
+  calls, and a test reads every SharePoint mode, through the module functions
+  it calls, and holds the declaration to it.
+- **A Graph read would have sent its token to another host.** The reader
+  follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
+  host, so a link naming another one would have been handed the bearer token;
+  and `urllib` copies every header, the token among them, onto a redirect to
+  any host. Both are now followed only to the host the token was issued for.
+  A link or redirect elsewhere stops the read, keeps what was read before it,
+  and says why.
+- **A busy service was a refusal.** Only `429` was retried. `503` is retried
+  too, as Microsoft's guidance for Graph says, and `504`, since a GET is safe
+  to repeat. `Retry-After` is read as seconds or as an HTTP date, and without
+  one the wait grows from one second to two and four instead of staying at
+  one.
+- **A report named only the first reader of a resource.** Documents that
+  describe one resource are composed into one run, which keeps the first
+  document's provenance. Every report disclosed identity from it alone, so a
+  site whose owners came from an application read was reported as what one
+  person can see, and the other file order said the reverse. Reports now
+  disclose the identity of every document that supplied a fact, as the run's
+  attribution records it. A report of a composed run also says how many
+  documents it came from and names each one.
+- **Exchange and licensing evidence was filed under the address it was given.**
+  Both collectors take a host, and the engine passed the raw `--tenant-url`,
+  so `https://contoso-admin.sharepoint.com` became the host and native id of
+  every Exchange and licensing document. The SharePoint and Graph collections
+  record `contoso.sharepoint.com` for the same tenant. Both now receive the
+  tenant's host, derived by the same documented mapping. The product's own
+  Exchange and licensing fixtures were filed under `<tenant>.onmicrosoft.com`,
+  which no collector writes, and carry the tenant's host now too; the suite
+  holds them to the evidence schema, which it had never done.
+- **An Exchange Online application sign-in named the wrong organisation.** It
+  passed the SharePoint address as `-Organization`, which Microsoft documents
+  as taking only the organisation's primary `.onmicrosoft.com` domain. It now
+  passes `--tenant-id`, and a value that is not that domain is refused before
+  any process starts: `collect forwarding` exits 2, and the plan of `run`
+  shows forwarding as not attempted and attempts the rest.
+- **An assessment folded a second tenant's evidence into the first.** When
+  some documents carried a directory identity and another carried none at a
+  different host, the assessment accepted all of them and recorded whichever
+  host sorted first. A document without the identity is now one tenant with
+  the rest only if its host is a host the identity was read at; otherwise the
+  assessment is refused, naming both. Evidence from before this version filed
+  Exchange and licensing documents under the address it was given, so a mix
+  of those and Graph evidence is refused until they are collected again.
+- **Every PowerShell document claimed the grant `AllSites.Read`.** The scope
+  was a constant in the shared evidence module. Exchange and licensing
+  documents claimed a SharePoint grant neither collector asks for, a SharePoint
+  run holding `Sites.FullControl.All` claimed the narrower one, and Exchange
+  documents also named SharePoint Online as their source. A document now
+  records the grants its session reports: the SharePoint token's `scp` or
+  `roles` claims, or the Graph session's own scopes. A grant nobody read is
+  `not-established`, and never `[]`, which says the session held none; Exchange
+  Online exposes no grant, so its documents say `not-established`. Exchange
+  documents name Exchange Online. A client id is recorded only when the
+  collector signed in as that application, or when the session reports it. An
+  interactive Exchange or licensing sign-in uses the module's own registration,
+  and the id it had been given was recorded anyway.
+- **`governance run --profile NAME` planned every collector.** It read the
+  name as a path, did not find it, and planned the whole collection for a
+  selection of two rules. The plan now resolves the profile the way the
+  evaluation does.
+- **The dry run of four Graph collections ended in a traceback.** `entra guest
+  list`, `entra group list`, `entra app list` and `entra serviceprincipal list`
+  failed with an AttributeError, and the tenant governance plan left out the
+  read made once per Global Administrator. Each Graph collector now declares
+  every request it makes, the dry run prints it, and a test holds the plan to
+  what a stand-in service was asked, in both directions.
+- **A run with no Graph token said this engine never acquires one**, while
+  the same run mints one from the application registration's certificate and
+  `collect` signs in as a person. It names the two routes a run has.
+- **A bundle gave each run the other services' tenant documents.** Evidence
+  was matched to runs on the native id alone, and every service names its
+  tenant-level documents by the tenant's host. Runs are composed on workload,
+  type and native id, and the bundle now matches on the same identity.
+- **One site could be two rows in an inspection.** Sites were joined on the
+  exact string each document carried, and SharePoint addresses a site
+  case-insensitively. They are joined on their address, lowercased and
+  without a trailing slash. A document is also counted once, so an inspection
+  over two files no longer says it was made from three.
+- **A fact of an unexpected shape could take a whole inspection down.** A
+  credential entry that was not an object, an owners count written as text or
+  a policy condition that was not an object raised. Each is now read as
+  `[invalid]` or as a row that says it could not be read, never as a site
+  with too few administrators or a policy naming every user.
+- **The collector live matrix hid four rows.** Its test compared each status
+  by substring, and `live-validated` is inside `not live-validated`, so three
+  collectors read on 2026-08-24 were listed as never having read a tenant.
+  The status is compared exactly, and the rules column is held to the rules
+  each collector feeds.
+- **The README told readers of 1.0.0b7 to 1.0.0b10 to install 1.0.0b6.** The
+  README is the project page on PyPI, frozen with each upload. A test now
+  holds every pinned install command and the status line to the version in
+  `pyproject.toml`.
+- **`m365g rule show` broke words and ran paragraphs together.** It wrapped
+  at hyphens, so a word such as `SPO-SHARE-002` or `cross-tenant` was shown
+  in two pieces, and it would have cut a word wider than the line where the
+  line ended. It looked for paragraphs separated by a blank line, which a
+  folded YAML string never contains, so every rule written in paragraphs was
+  shown as one. Every word now stays whole, a word wider than the line stands
+  on a line of its own, and each paragraph is shown as its own. A test holds
+  every rule in the catalogue to both.
+- **The packaged tenant-governance fixtures described a collector that no
+  longer exists.** When the collector began reading the authentication methods
+  policy, the generator that writes these fixtures stopped running, and the
+  fixtures written by hand beside it recorded one or two areas where every
+  collection records three. The generator writes all of them now, and the
+  suite fails when what any generator writes differs from what is committed.
+- **`ENTRA-METHOD-003` could not fail on a tenant.** It compared the
+  authentication methods policy's migration state with `premigration`, the
+  spelling of the property's reference page. The service sends the member its
+  schema declares, `preMigration`, as Microsoft's example response shows, so a
+  tenant still governed by the legacy MFA and SSPR policies passed. The rule
+  compares `preMigration` and moves to v2.0. `tools/graph-schema-check.py`, which
+  the release check runs, now also puts every string a Graph rule compares with
+  an enumerated property to the members the service's schema declares, and names
+  the rules it cannot check because they compare a fact the collector derived.
+- **`tenant-governance` never asked for the scope its principal reads need.**
+  It reads each Global Administrator's `onPremisesSyncEnabled`, which takes
+  `User.Read.All` (a basic profile does not carry it), and declared three other
+  scopes. A delegated sign-in requests the scopes a collector declares and no
+  others, so it never asked for this one. The collector declares it now, the
+  dry run, `collector describe` and the capability map say so, and a test holds
+  every Graph collector to asking for each scope its own reads need. The
+  packaged fixtures recorded an identity holding two scopes, one that could not
+  have made those reads, and record the four now.
+- **Three refusals did not say what the refused read needs.** The role
+  assignments and the authentication methods policy that `tenant-governance`
+  reads, and the Security Defaults policy that `conditional-access` reads, had
+  no least privilege recorded, so a refusal of any of them sent its operator to
+  `--help`. Each refusal names its scope now, with the directory role its
+  reference names. The Security Defaults reference names none, and the refusal
+  says so rather than borrowing a role. A test holds every request a Graph
+  collector plans to a recorded least privilege.
+- **A refused read of the directory's own policies hid the rules over it.**
+  When `tenant-governance` was refused the authorization policy, the
+  authentication methods policy or the Global Administrator assignments, it
+  filed the refusal under the tenant, and a rule is evaluated only against
+  documents of its own resource type. So every rule over the refused area did
+  not run, rather than answering `unknown`, and a report over the collection
+  counted no rule unknown. Each refusal is now filed as the resource it is
+  about: the rules over it answer `unknown`, and a comparison with a run that
+  read it compares one resource. The packaged refused fixtures already showed
+  that shape, written by hand, which is why no test noticed; the generator
+  writes them now. A refused Conditional Access read is still a fact about the
+  tenant, because its policies are a population and a refusal names none of
+  them.
+- **`ENTRA-ROLE-003` concluded about accounts nobody read.** The collector
+  reads each Global Administrator once to learn where the account originates,
+  and a principal whose read was refused was counted nowhere. One refused read
+  beside synchronised accounts made the cloud-only count an exact zero, and the
+  rule failed, saying every administrator is synchronised; every read refused
+  made a tenant with no user administrators, and the rule was not applicable.
+  A refused principal is now counted as not read, the area is recorded as read
+  in part with the scope reading them needs, and every count it could change
+  is published as a lower bound, as are the origin counts when a user's
+  `onPremisesSyncEnabled` was not returned. The rule moves to v2.0 and fails
+  on a cloud-only count below one rather than equal to zero, so one cloud-only
+  account that was read still passes, and with none read it answers
+  `unknown`. The assignments the other two role rules count were read whole,
+  and those rules still decide.
+- **A report over a run set never said what was not read.** Each document
+  records the areas it asked for and could not read, and the report of a
+  single run lists them. The report of a run set did not, and it is what
+  `governance run` prints, what `evidence evaluate` prints for a directory and
+  what `governance report` prints for a run set or an assessment. A collection
+  whose authorization policy was refused read as three resources and a table
+  of results, the refusal on none of its lines, and a site whose owners were
+  read in part showed only one rule's `unknown`. It now has a
+  `Not collected` section, in Markdown and in HTML, that gives each area once
+  with its state and reason and names the resources whose evidence records
+  it, told apart by identity, up to five and counted beyond that.
+- **A setting Graph did not name passed the rule over it.** Microsoft Graph
+  answers `unknownFutureValue` for a member added to an evolvable enumeration
+  after the ones a request asks for. The collectors copied it as an observed
+  value, and `ENTRA-AUTH-001` and `ENTRA-METHOD-003` compare their setting
+  with the one member they fail on, so a value equal to no member passed: a
+  tenant whose guest invitations or migration state nobody read was reported
+  as fine. A property that answers with the sentinel, alone, in a collection
+  or in a flags string, is now recorded as read in part, with what arrived
+  kept in `raw`, and the rule over it answers `unknown`. Later members are
+  still not asked for with `Prefer: include-unknown-enum-members`: no rule
+  here was written against one, so receiving its name would only move the
+  same pass to it.
 
 ## 1.0.0b10 — 2026-11-12
 

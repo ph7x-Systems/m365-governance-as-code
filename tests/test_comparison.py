@@ -161,6 +161,34 @@ def test_two_tenants_are_not_one_comparison():
         comparison.build(before, elsewhere, engine_version="1.0.0b1")
 
 
+def test_a_pair_given_in_the_wrong_order_is_refused():
+    """Swapped, a fix reads as a regression and `--fail-on-regression` stops
+    a pipeline for the tenant getting better."""
+    before, after = pair()
+    with pytest.raises(comparison.Incomparable, match="give the older one first"):
+        comparison.build(after, before, engine_version="1.0.0b1")
+
+
+def test_two_assessments_made_at_the_same_moment_are_compared():
+    """Order cannot be wrong when there is none; the same assessment twice is
+    a question with an empty answer, not an error."""
+    before, _ = pair()
+    document = comparison.build(before, before, engine_version="1.0.0b1")
+    assert document["diff"]["changes"] == []
+
+
+def test_the_command_refuses_the_wrong_order_with_a_refusal(capsys, tmp_path):
+    from m365_governance.cli import main
+
+    before, after = pair()
+    (tmp_path / "before.json").write_text(json.dumps(before), encoding="utf-8")
+    (tmp_path / "after.json").write_text(json.dumps(after), encoding="utf-8")
+    code = main(["diff", str(tmp_path / "after.json"), str(tmp_path / "before.json")])
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "give the older one first" in err
+
+
 @pytest.mark.parametrize("side", ["before", "after"])
 def test_an_assessment_that_does_not_verify_is_refused(side):
     """Comparing a document that moved is comparing something nobody can name.

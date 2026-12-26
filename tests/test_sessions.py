@@ -264,6 +264,31 @@ def test_every_collection_after_one_login_does_not_ask_again(machine, monkeypatc
     ]
 
 
+def test_the_guide_names_every_collection_that_reads_microsoft_graph():
+    """The guide says how the Microsoft Graph reads sign in, by name.
+
+    It named five of six: `service-principals` arrived an hour and a half after
+    the sentence was written, and nothing compared the two. Read from the
+    catalogue, so the next Graph collection is named the day it exists.
+    """
+    import re
+
+    guide = Path(__file__).resolve().parents[1] / "docs" / "CLI.md"
+    section = (
+        guide.read_text(encoding="utf-8")
+        .split("## What a session does not cover", 1)[1]
+        .split("\n## ", 1)[0]
+    )
+    listed = re.search(r"The Microsoft Graph reads \(([^)]*)\)", section)
+    assert listed, "the guide no longer says how the Microsoft Graph reads sign in"
+    named = re.findall(r"`([a-z-]+)`", listed.group(1))
+    graph = {
+        name for name, chosen in collecting.SLICES.items() if chosen.source == "graph"
+    }
+    assert len(named) == len(set(named))
+    assert set(named) == graph
+
+
 @needs_protected_storage
 def test_login_reports_authentication_and_authorization_apart(machine):
     out = _login(machine, "--format", "json")
@@ -800,19 +825,26 @@ def test_a_connect_that_fails_after_signing_in_removes_the_kept_sign_in():
 
 def test_the_session_facts_read_claims_and_no_property_the_library_dropped():
     """PnP.PowerShell 3.4.1 has no Scopes property on its connection: reading
-    it under strict mode ended the first live login on that version."""
+    it under strict mode ended the first live login on that version.
+
+    The claims are read in one function, which the connect check and every
+    evidence document both use."""
     module = (collecting.COLLECTOR.parent / "modules" / "Connection.psm1").read_text(
         encoding="utf-8"
     )
-    facts = module.split("function Get-ConnectionFacts", 1)[1].split("\nfunction ", 1)[
-        0
-    ]
-    code = "\n".join(
-        line for line in facts.splitlines() if not line.strip().startswith("#")
-    )
-    assert "$connection.Scopes" not in code
-    assert "Get-PnPAccessToken -ResourceTypeName SharePoint -Decoded" in code
+
+    def body(name: str) -> str:
+        part = module.split(f"function {name}", 1)[1].split("\nfunction ", 1)[0]
+        return "\n".join(
+            line for line in part.splitlines() if not line.strip().startswith("#")
+        )
+
+    facts, grant = body("Get-ConnectionFacts"), body("Get-SessionGrant")
+    assert "$connection.Scopes" not in facts + grant
+    assert "Get-SessionGrant" in facts
+    assert "Get-PnPAccessToken -ResourceTypeName SharePoint -Decoded" in grant
     for claim in ("'scp'", "'roles'", "'tid'"):
-        assert claim in code
+        assert claim in grant
     # The token is read for three claims and is never written anywhere.
-    assert "Write-Host" not in code and "Write-Output" not in code
+    for code in (facts, grant):
+        assert "Write-Host" not in code and "Write-Output" not in code

@@ -1,0 +1,55 @@
+# A synthetic register for the packaged `classification` assessment. Contoso is
+# Microsoft's own example organisation; nothing here describes a real tenant.
+#
+# Measured at the assessment's own time, 2026-08-08T18:00:00Z, the four reach
+# four different answers: one covers its failure, one has expired, one names a
+# result that is not a failure, and one names nothing the assessment holds.
+$schema: https://ph7x.com/schemas/m365-governance/exception-register/1.0.0
+exceptions:
+  - id: EXC-001
+    rule: SPO-CLASS-001
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: contoso,site,group-unlabelled
+    justification: >-
+      The group is being retired with its site; labelling it now would be
+      undone by the deletion.
+    approved_by: Head of Information Governance
+    reference: RISK-2026-014
+    approved_at: "2026-08-01"
+    expires_at: "2026-12-01"
+  - id: EXC-002
+    rule: SPO-CLASS-003
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: contoso,site,group-unlabelled
+    justification: Accepted until the labelling policy was published.
+    approved_by: Head of Information Governance
+    approved_at: "2026-06-01"
+    expires_at: "2026-08-01"
+  - id: EXC-003
+    rule: SPO-CLASS-002
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: contoso,site,group-unlabelled
+    justification: Written before the rule stopped applying to this site.
+    approved_by: Head of Information Governance
+    approved_at: "2026-07-01"
+    expires_at: "2027-01-01"
+  - id: EXC-004
+    rule: SPO-SHARE-001
+    rule_version: "1.0"
+    resource:
+      workload: sharepoint
+      type: site
+      native_id: https://contoso.sharepoint.com/sites/partners
+    justification: Partner collaboration is the purpose of this site.
+    approved_by: Chief Information Security Officer
+    approved_at: "2026-07-15"
+    expires_at: "2027-07-15"

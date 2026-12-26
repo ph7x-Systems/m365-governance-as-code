@@ -146,7 +146,7 @@ def test_the_document_is_measured_whole_and_not_only_its_findings():
         "remediation": 4,
         "unknown": 2,
         "hand-off": 2,
-        "context": 15,
+        "context": 19,
     }, counts
     # 2967 BEFORE THE IDENTITY DISCLOSURE WAS MADE COMPLETE. Seventy bytes,
     # and they are the sentence saying what the identity that produced this
@@ -154,10 +154,16 @@ def test_the_document_is_measured_whole_and_not_only_its_findings():
     # with the finding; this is the sentence that bounds what every finding in
     # the document may be read as, and it is the one line here that a reader
     # cannot reconstruct from anything else.
-    assert len(document) == 3037, len(document)
+    #
+    # 3037 BEFORE THE REPORT SAID WHAT WAS NOT READ. Four lines of context and
+    # 421 bytes. The owners of this site were read in part, because one group
+    # among them was never expanded, and the report showed only one rule's
+    # `unknown`, whose message names two causes it could have. These lines say
+    # which one it was, and what reading the rest would take.
+    assert len(document) == 3458, len(document)
     assert (
         counts["action"] + counts["unknown"] + counts["hand-off"] + counts["context"]
-        == 31
+        == 35
     ), counts
 
     # EVERY FAILURE CARRIES A FIRST STEP. This is the assertion the slice was
@@ -166,8 +172,9 @@ def test_the_document_is_measured_whole_and_not_only_its_findings():
     # with nothing to do about any of them.
     assert counts["remediation"] == document.count("- **Fail**")
 
-    # Sixteen lines of findings over fifteen of preamble. It was twelve under
-    # nineteen. Not asserted as a direction -- a gate that demanded the ratio
+    # Sixteen lines of findings over nineteen of preamble. It was sixteen over
+    # fifteen before the unread areas were reported, and twelve under nineteen
+    # before that. Not asserted as a direction -- a gate that demanded the ratio
     # improve every time would eventually delete something a reader needs. It
     # is here so that the next person to change the renderer sees which half of
     # the document is larger, which measuring the findings alone could not show.

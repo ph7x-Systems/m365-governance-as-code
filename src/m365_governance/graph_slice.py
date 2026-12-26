@@ -75,6 +75,39 @@ def coverage_state(state: str) -> str:
     return COVERAGE_STATE.get(state, state)
 
 
+#: The member every evolvable enumeration in Microsoft Graph declares after the
+#: members it was published with.
+#:
+#: THE SERVICE SENDS IT IN PLACE OF A MEMBER IT WAS NOT ASKED FOR. A member
+#: added to an evolvable enumeration later is returned only to a request that
+#: carries `Prefer: include-unknown-enum-members`, and to any other request as
+#: `unknownFutureValue`. So the property holds a real member, and which one was
+#: not read. Copied as observed, it passed every rule written as `equals` one
+#: member, because it equals none of them: `ENTRA-METHOD-003` and
+#: `ENTRA-AUTH-001` would have passed a tenant whose state this read never saw.
+#:
+#: NOT ASKED FOR, DELIBERATELY. Microsoft documents that an application which
+#: does not opt in needs to handle only the known members, and that is this
+#: engine's position. No rule here was written against a member added later,
+#: so receiving its name would move the same pass from the sentinel to the
+#: member. The value stays in `raw`, as it arrived.
+SENTINEL = "unknownFutureValue"
+
+
+def _holds_sentinel(value: Any) -> bool:
+    """Whether a value is the sentinel, or carries it beside members.
+
+    A collection of an enumeration carries one member per entry, and a flags
+    enumeration serializes several in one string, separated by commas, so
+    either can hold the sentinel beside members that were read.
+    """
+    if isinstance(value, str):
+        return SENTINEL in (part.strip() for part in value.split(","))
+    if isinstance(value, list):
+        return any(_holds_sentinel(entry) for entry in value if isinstance(entry, str))
+    return False
+
+
 def addressable(
     fields: dict[str, str], item: dict[str, Any], *, of: str
 ) -> dict[str, Any]:
@@ -83,16 +116,15 @@ def addressable(
     A PROPERTY THAT IS NOT THERE IS ABSENT, NOT FALSE. `isTrusted` is absent on
     a country location and present on an IP one, and a collector that wrote
     `false` for the first would have answered a question Microsoft did not.
+
+    A MEMBER NOBODY ASKED FOR IS NOT A VALUE. A property that answers with the
+    sentinel of an evolvable enumeration, alone or among other members, holds
+    something this read did not ask to see, and the fact is recorded as read in
+    part, with what arrived kept in `raw`. See `SENTINEL`.
     """
     out: dict[str, Any] = {}
     for name, prop in fields.items():
-        if prop in item:
-            out[name] = {
-                "state": "observed",
-                "value": item[prop],
-                "raw": {"field": prop, "value": item[prop]},
-            }
-        else:
+        if prop not in item:
             out[name] = {
                 "state": "missing",
                 "detail": (
@@ -101,6 +133,22 @@ def addressable(
                     f"every kind of {of}."
                 ),
             }
+            continue
+        value = item[prop]
+        raw = {"field": prop, "value": value}
+        if _holds_sentinel(value):
+            where = "for" if value == SENTINEL else "among the values of"
+            out[name] = {
+                "state": "partial",
+                "detail": (
+                    f"Microsoft returned `{SENTINEL}` {where} `{prop}`, the name "
+                    f"it gives a member added to the enumeration after the ones "
+                    f"this read asks for. Which member it is was not read."
+                ),
+                "raw": raw,
+            }
+            continue
+        out[name] = {"state": "observed", "value": value, "raw": raw}
     return out
 
 
@@ -189,25 +237,39 @@ def refusal(
     observed_at: str,
     coverage: dict[str, Any],
     origin: Origin,
+    *,
+    resource_type: str = "tenant",
+    display_name: str | None = None,
 ) -> dict[str, Any]:
-    """An area that could not be read, as a fact about the tenant.
+    """An area that could not be read, as a fact about what it would describe.
 
     THIS DOCUMENT IS THE POINT OF EVERY SLICE. Without it a denied read leaves
     the same directory as a tenant that genuinely has nothing configured, and a
     rule over that evidence would pass. With it the rule sees a fact whose state
     is not `observed` and answers `unknown`, which is the honest answer and the
     one nobody can act on by mistake.
+
+    WHICH RESOURCE IT IS ABOUT DECIDES WHICH RULES SEE IT. A rule is evaluated
+    against documents of its own resource type, so a refusal filed under the
+    tenant reaches no rule that judges anything else. An area that enumerates a
+    population names no member when it is refused, and the tenant is the only
+    resource there is to say it about. An area whose resource is known before
+    it is read -- one of the tenant's own policies, a summary of the tenant --
+    is refused as that resource: `resource_type` names it, the rules over it
+    answer `unknown`, and a comparison with a run that read it compares one
+    resource rather than reporting one gone and another arrived.
     """
     assert read.unavailable is not None
+    tenant_wide = resource_type == "tenant"
     return document(
         reader,
         host,
         observed_at,
         coverage,
         origin,
-        resource_type="tenant",
+        resource_type=resource_type,
         native_id=host,
-        display_name=host,
+        display_name=host if tenant_wide or display_name is None else display_name,
         facts={
             key(area): {
                 "state": coverage_state(read.unavailable.state),

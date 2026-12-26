@@ -40,6 +40,7 @@ from pathlib import Path
 from . import (
     COMMAND,
     __version__,
+    access,
     applications,
     assessment,
     bundling,
@@ -50,6 +51,7 @@ from . import (
     composing,
     conditional_access,
     connecting,
+    excepting,
     explaining,
     graph,
     graph_slice,
@@ -57,6 +59,7 @@ from . import (
     grouping,
     groups,
     guests,
+    identity,
     live_proof,
     migration,
     migration_graph,
@@ -273,7 +276,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     collect.add_argument(
         "--tenant-id",
-        help="the directory, as an id or a domain. Required with a certificate",
+        help=(
+            "the directory, as an id or a domain; forwarding takes only the "
+            "primary .onmicrosoft.com domain. Required with a certificate"
+        ),
     )
     collect.add_argument(
         "--certificate-path",
@@ -313,7 +319,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     collect.add_argument(
-        "--dry-run", action="store_true", help="print the command and reach no tenant"
+        "--dry-run",
+        action="store_true",
+        help="print what would run and who would sign in, and reach no tenant",
     )
 
     caps = sub.add_parser(
@@ -325,7 +333,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--format",
         choices=("text", "json"),
         default="text",
-        help="json is the published capability-manifest contract",
+        help="json is a published contract: capability-manifest, or "
+        "capability-questions with --questions",
     )
     caps.add_argument(
         "--domains",
@@ -495,7 +504,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="authenticate with a device code, for hosts with no browser",
     )
-    run_cmd.add_argument("--tenant-id")
+    run_cmd.add_argument(
+        "--tenant-id",
+        help=(
+            "the directory, as an id or a domain; forwarding takes only the "
+            "primary .onmicrosoft.com domain. Required with a certificate"
+        ),
+    )
     run_cmd.add_argument("--certificate-path", type=Path)
     run_cmd.add_argument("--certificate-password-env", metavar="NAME")
     run_cmd.add_argument("--profile", type=Path, default=None, help=PROFILE_HELP)
@@ -513,10 +528,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_cmd.add_argument(
         "--fail-on",
-        choices=("nothing", "fail", "unresolved"),
-        default="nothing",
-        help="exit 1 on findings. `unresolved` counts unknown and "
-        "invalid-evidence alongside fail",
+        choices=FAIL_ON,
+        default="never",
+        help=FAIL_ON_HELP,
     )
     run_cmd.add_argument(
         "--dry-run",
@@ -574,12 +588,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate_cmd.add_argument(
         "--fail-on",
-        choices=("never", "fail", "unresolved"),
+        choices=FAIL_ON,
         default="never",
-        help=(
-            "exit non-zero on findings. 'unresolved' also counts unknown, "
-            "invalid-evidence and error"
-        ),
+        help=FAIL_ON_HELP,
     )
 
     assess = sub.add_parser(
@@ -688,6 +699,56 @@ def _build_parser() -> argparse.ArgumentParser:
         "evidence it was made from",
     )
 
+    excepted = sub.add_parser(
+        "exceptions",
+        help="which failures an exception register covers, without changing one",
+        description=(
+            "Read a verified assessment and an exception register, and say which "
+            "failures an exception in force covers, which it does not and why, "
+            "and what each exception turned out to cover. No outcome changes: a "
+            "failure with an exception is still a failure. Reaches no tenant, "
+            "and is measured at the assessment's own time unless --at names "
+            "another, so the same two documents always give the same review."
+        ),
+        epilog=(
+            "Exit codes: 0 every failure is covered by an exception in force, "
+            "1 at least one is not, 2 a refusal.\n\n"
+            "Example:\n"
+            f"  {COMMAND} governance assess --evidence ev --out assessment.json\n"
+            f"  {COMMAND} governance exceptions --assessment assessment.json "
+            "--register exceptions.yaml\n\n" + DOCS
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    excepted.add_argument(
+        "--assessment",
+        type=Path,
+        required=True,
+        help="an assessment written by `assess`; it must verify",
+    )
+    excepted.add_argument(
+        "--register",
+        type=Path,
+        required=True,
+        help="an exception register, YAML or JSON, declaring exception-register/1.0.0",
+    )
+    excepted.add_argument(
+        "--at",
+        metavar="MOMENT",
+        help="measure expiry and approval at this date or moment instead of "
+        "the assessment's own time, e.g. 2027-03-01 or 2027-03-01T09:00:00Z",
+    )
+    excepted.add_argument(
+        "--format", choices=("text", "json", "md"), default="text", dest="format"
+    )
+    excepted.add_argument(
+        "--out",
+        type=Path,
+        dest="review_out",
+        metavar="FILE",
+        help="also write the review as JSON here",
+    )
+
     collectors = sub.add_parser(
         "collector",
         help="what this engine can collect, and how far each read was proved",
@@ -737,7 +798,7 @@ def _build_parser() -> argparse.ArgumentParser:
     diff.add_argument(
         "--fail-on-regression",
         action="store_true",
-        help="exit non-zero when any rule left `pass`",
+        help="exit 1 when any rule left `pass`, naming each on standard error",
     )
     reading = sub.add_parser(
         "migration-read",
@@ -875,7 +936,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "samples and a manifest",
     )
     contracts.add_argument(
-        "--out", required=True, type=Path, help="a directory to write into"
+        "--out",
+        required=True,
+        type=Path,
+        help="a directory to write into: a new or empty one, or one an earlier "
+        "`contracts --out` wrote, whose bundle is replaced",
     )
 
     # ONE NAME FOR THE FORMAT, ON EVERY COMMAND THAT HAS ONE. `--format` stays;
@@ -922,9 +987,28 @@ def _cmd_list_rules(args) -> int:
 
 
 def _cmd_show_rule(args) -> int:
+    source = _rule_source(args)
+    # WHAT READS THE FACTS, said where the rule is read. A rule names its
+    # evidence and never its collector, endpoint or permission: those are
+    # derived from the collector that produces the evidence, so a second place
+    # for them to be wrong does not exist. This prints that derivation.
+    feeding = [c for c in _collectors(source.path) if args.rule_id in c["feeds_rules"]]
+    acquisition: list[str] = []
+    for chosen in feeding:
+        acquisition += [
+            f"  {chosen['name']}  ({chosen['command']})",
+            *_acquisition_lines(chosen, indent="    "),
+            "",
+        ]
+    if not feeding:
+        acquisition = [
+            "  No collector in this engine produces the facts this rule needs.",
+            "  It can still decide from evidence written another way.",
+            "",
+        ]
     try:
         sys.stdout.write(
-            inspect_module.show_rule(_rule_source(args).path, args.rule_id)
+            inspect_module.show_rule(source.path, args.rule_id, acquisition=acquisition)
         )
     except KeyError as exc:
         print(str(exc).strip('"'), file=sys.stderr)
@@ -1346,10 +1430,15 @@ def _collect_evidence(args) -> int:
     # PowerShell is what the SharePoint collector runs in, and a Graph slice
     # needs none of it. Asking for it anyway would refuse a collection this
     # installation is perfectly able to perform.
-    if chosen.source == "powershell":
-        for problem in collecting.preflight():
-            print(problem, file=sys.stderr)
-            return 2
+    #
+    # A DRY RUN IS REFUSED AFTER IT HAS SAID WHAT IT WOULD DO. It starts no
+    # process, and refusing it here hid what a dry run exists to show, the
+    # command and the identity, from somebody finding out whether a machine
+    # is ready. It still exits 2, as the run would.
+    missing = collecting.preflight() if chosen.source == "powershell" else []
+    if missing and not args.dry_run:
+        print(missing[0], file=sys.stderr)
+        return 2
 
     if chosen.needs_site and not args.site_url:
         print(
@@ -1393,6 +1482,14 @@ def _collect_evidence(args) -> int:
         )
         return 2
 
+    # BEFORE THE DRY RUN, so that the plan shows the refusal the run would meet.
+    problem = collecting.organization_problem(
+        chosen, args.tenant_id, args.certificate_path
+    ) or collecting.application_problem(chosen, args.certificate_path)
+    if problem:
+        print(f"refusing to run: {problem}", file=sys.stderr)
+        return 2
+
     if chosen.source == "graph":
         return _collect_from_graph(args, chosen)
 
@@ -1425,9 +1522,42 @@ def _collect_evidence(args) -> int:
 
     if args.dry_run:
         print(outcome.stdout)
+        # WHICH IDENTITY, AS THE GRAPH DRY RUN SAYS IT. The command line holds
+        # the answer only for somebody who knows which of its arguments decide
+        # it, and who signs in decides what the run may read.
+        print(f"\nusing {_powershell_identity(args, chosen)}.", flush=True)
+        if missing:
+            print(f"\nnot run here: {missing[0]}", file=sys.stderr)
+            return 2
         return 0
 
     return _report_collection(args, chosen, outcome)
+
+
+def _powershell_identity(args, chosen) -> str:
+    """Who a PowerShell collection signs in as, said before it does.
+
+    A person signs in through the registration `--client-id` names only where
+    the collector hands it to its module: the Exchange and licensing modules
+    sign a person in through their own application, and saying otherwise
+    names an application the sign-in never uses.
+    """
+    if args.certificate_path:
+        return (
+            f"an application-only sign-in from {args.certificate_path} for "
+            f"application {args.client_id} in directory {args.tenant_id}"
+        )
+    through = chosen.delegated_through or f"application {args.client_id}"
+    return (
+        "a delegated sign-in"
+        + (" by device code" if args.device_login else "")
+        + f", as whoever signs in through {through}"
+        + (
+            f"; --client-id {args.client_id} is not used"
+            if chosen.delegated_through
+            else ""
+        )
+    )
 
 
 #: Every slice this engine collects over Microsoft Graph, by the name on the
@@ -1445,11 +1575,14 @@ GRAPH_SLICES = {
 
 
 def _collect_from_graph(args, chosen) -> int:
-    """The Graph half of `collect`, which acquires nothing.
+    """The Graph half of `collect`.
 
-    The token comes from the environment because this engine never obtains one.
-    A missing token is a refusal with the command that produces it, not a stack
-    trace and not an attempt to sign somebody in.
+    A token in the environment is spent first, and reaches no directory to get
+    another. Without one, the token is minted from the registration's
+    certificate, or, with no certificate, obtained by signing in as a person
+    through the registration, for the scopes this collector declares. Without
+    a token, and without what either of those needs, it is a refusal with the
+    command that produces one, not a stack trace.
 
     The project file is not read again here: `collect` resolved it before
     choosing a slice, and reading it twice would report the same file twice to
@@ -1471,10 +1604,11 @@ def _collect_from_graph(args, chosen) -> int:
     token = os.environ.get(graph_slice.TOKEN_VARIABLE, "")
 
     if args.dry_run:
-        paths = [
-            *module.AREAS.values(),
-            *module.SINGLE.values(),
-        ]
+        # THE MODULE'S OWN PLAN, NOT A GUESS AT ITS SHAPE. This read `AREAS`
+        # and `SINGLE`, which two of the six Graph collectors declare: the
+        # other four raised AttributeError, so a dry run, the one thing that
+        # must work before anything is authorised, ended in a traceback.
+        paths = list(module.PLAN)
         # WHICH IDENTITY, SAID BEFORE THE RUN RATHER THAN AFTER. A dry run
         # that named only the environment variable left a caller with a
         # certificate believing the command could not work.
@@ -1600,12 +1734,17 @@ def _capabilities_for(args) -> set[str] | None:
     None where no profile was given: a run with no selection is a run of
     everything, and narrowing it would quietly change what `run` means.
     """
-    profile = getattr(args, "profile", None)
-    if profile is None:
+    if getattr(args, "profile", None) is None:
         return None
 
+    # RESOLVED THE WAY THE EVALUATION RESOLVES IT. This read the argument as a
+    # path, so `--profile sharing` -- a packaged name -- was not found, the
+    # plan was not narrowed, and every collector ran for a selection of two
+    # rules. `_profile_source` reads a packaged name first and refuses a name
+    # nobody can resolve, before anything reaches a tenant.
+    profile = _profile_source(args).path
     try:
-        selected = load_profile(Path(profile)).get("rules")
+        selected = load_profile(profile).get("rules")
     except (DocumentError, OSError):
         # A profile that cannot be read is refused further down, by the code
         # that owns that message. Narrowing on a guess here would be worse.
@@ -1844,17 +1983,52 @@ def _cmd_run(args) -> int:
         # request against somebody's directory that they did not make.
         needed=_capabilities_for(args),
         only=only,
+        tenant_id=args.tenant_id,
+        certificate=bool(args.certificate_path),
     )
     doing = running.attempted(steps)
-    sys.stderr.write(running.describe(steps))
+    sys.stderr.write(
+        running.describe(
+            steps,
+            certificate=bool(args.certificate_path),
+            token=bool(os.environ.get(graph_slice.TOKEN_VARIABLE)),
+        )
+    )
+    # What this run's selection needs and this machine could not attempt. A
+    # target's own scope (no site, no admin address), a collection no selected
+    # rule reads and the operator's `--only` are printed in the plan and are not
+    # here: they are choices about what to ask, and this is what was asked and
+    # not read.
+    not_attempted = [
+        f"{step.name}: not attempted, {step.because}"
+        for step in steps
+        if step.planned
+        in (
+            running.Planned.NO_TOKEN,
+            running.Planned.NO_ORGANIZATION,
+            running.Planned.NO_APPLICATION_SIGN_IN,
+        )
+    ]
 
     if not doing:
-        print(
-            "\nnothing to collect: the target names neither a site nor an "
-            "admin address. Add one to the project file, or pass --site-url "
-            "or --tenant-url.",
-            file=sys.stderr,
-        )
+        # THE REASON THE PLAN GAVE, NOT ONE REASON FOR EVERY PLAN. This always
+        # said the target named no address, including when it named both and
+        # every collection was refused for a missing token, a missing
+        # PowerShell or a profile no collector feeds.
+        reasons = {step.planned for step in steps}
+        if reasons <= {running.Planned.NO_SITE, running.Planned.NO_TENANT}:
+            print(
+                "\nnothing to collect: the target names neither a site nor an "
+                "admin address. Add one to the project file, or pass --site-url "
+                "or --tenant-url.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "\nnothing to collect: no collection in the plan above can run "
+                "here, for the reason printed beside each. Nothing was read.",
+                file=sys.stderr,
+            )
         return 2
 
     if args.dry_run:
@@ -1901,6 +2075,7 @@ def _cmd_run(args) -> int:
                 graph = _graph_token_for(args)
             except graph_token.Unavailable as refusal:
                 print(f"  {step.name}: {refusal}", file=sys.stderr)
+                not_attempted.append(f"{step.name}: no token, {refusal}")
                 continue
             outcome = GRAPH_SLICES[step.name].run(
                 token=graph,
@@ -1926,6 +2101,8 @@ def _cmd_run(args) -> int:
         # in its own manifest, and a run that stopped at the first refusal
         # would throw away every slice that did work.
         print(f"  {step.name}: {outcome.state}", file=sys.stderr)
+        if outcome.state is not collecting.State.COMPLETED:
+            not_attempted.append(f"{step.name}: {outcome.state.value}")
 
     # From here it is `evaluate`, on the evidence just gathered. The arguments
     # it reads are set rather than a second implementation of it: two ways to
@@ -1975,7 +2152,7 @@ def _cmd_run(args) -> int:
     # which is the arrangement the proof registry exists to end.
     _raise_the_proof_drafts(args.output, runs, bundle=args.bundle)
 
-    return _exit_for(runs, args.fail_on)
+    return _exit_for(runs, args.fail_on, not_attempted)
 
 
 def _raise_the_proof_drafts(output, runs, *, bundle) -> None:
@@ -2044,8 +2221,45 @@ def _raise_the_proof_drafts(output, runs, *, bundle) -> None:
             continue
 
 
-def _exit_for(runs: list[Run], fail_on: str) -> int:
-    """One reading of `--fail-on`, shared by `evaluate` and `run`."""
+#: ONE VOCABULARY FOR TWO COMMANDS. `run` said `nothing` and `evaluate` said
+#: `never` for the same setting, and their help disagreed about what
+#: `unresolved` counts while both were read by the function below. Both words
+#: are accepted by both commands, because a pipeline already written with
+#: either must keep working; `never` is the one the help names.
+FAIL_ON = ("never", "nothing", "fail", "unresolved")
+FAIL_ON_HELP = (
+    "exit 1 on findings: `fail` on any fail, `unresolved` on any fail, "
+    "unknown, invalid-evidence or error, and on anything that was asked for "
+    "and not read. `never` (also spelt `nothing`) exits 0 whatever was found"
+)
+
+
+def _not_read(runs: list[Run]) -> list[str]:
+    """Every area an evidence document says was asked for and not read."""
+    found = []
+    for run in runs:
+        unavailable = (run.coverage or {}).get("unavailable") or {}
+        for area in sorted(unavailable):
+            state = (unavailable[area] or {}).get("state") or "not read"
+            found.append(f"{area} on {identity.readable(run.resource)}: {state}")
+    return found
+
+
+def _exit_for(
+    runs: list[Run], fail_on: str, not_attempted: list[str] | None = None
+) -> int:
+    """One reading of `--fail-on`, shared by `evaluate` and `run`.
+
+    WHAT WAS NOT READ IS UNRESOLVED, AND A RULE THAT NEVER RAN IS NOT A PASS.
+    The gate counted results and nothing else, so a refused area that left no
+    resource for a rule to run on exited 0 under `unresolved`: the report said
+    `0 rules evaluated` and `Not collected`, and the pipeline reading the code
+    was told nothing was left unresolved. Observed with the packaged
+    conditional access refusal, where the policies were denied and none of the
+    three rules over them had anything to decide. An area a document records
+    as requested and unavailable is unresolved now, and so is a collection the
+    run needed and could not make, which `not_attempted` names.
+    """
     counts = {outcome.value: 0 for outcome in Outcome}
     for run in runs:
         for key, value in run.counts().items():
@@ -2053,6 +2267,14 @@ def _exit_for(runs: list[Run], fail_on: str) -> int:
     if fail_on == "fail" and counts[Outcome.FAIL.value]:
         return 1
     if fail_on == "unresolved":
+        unread = _not_read(runs) + list(not_attempted or [])
+        if unread:
+            print(
+                "unresolved: asked for and not read, so no rule decided it:\n"
+                + "\n".join(f"  - {line}" for line in unread),
+                file=sys.stderr,
+            )
+            return 1
         unresolved = (
             counts[Outcome.FAIL.value]
             + counts[Outcome.UNKNOWN.value]
@@ -2076,10 +2298,8 @@ def _exit_for(runs: list[Run], fail_on: str) -> int:
 #:
 #: THE PERMISSIONS ARE NAMED, BECAUSE THE DEFAULT IS NOT READ-ONLY. Without
 #: them PnP asks for AllSites.FullControl, Group.ReadWrite.All,
-#: User.ReadWrite.All and TermStore.ReadWrite.All. The collectors call only
-#: PnP `Get-` cmdlets: SharePoint's own permission and tenant reads need
-#: AllSites.FullControl (AllSites.Read fails them, docs/COLLECTOR-LIVE-MATRIX.md),
-#: and Microsoft Graph is needed only to sign in.
+#: User.ReadWrite.All and TermStore.ReadWrite.All. Which ones are named, and
+#: why, is said once, beside `setting_up.SHAREPOINT_PERMISSIONS`.
 REGISTRATION = setting_up.registration_command("<your-tenant>.onmicrosoft.com")
 
 
@@ -2378,18 +2598,35 @@ def _cmd_inspect(args) -> int:
 
 #: How a live validation state reads to a person. The contract value is shown
 #: beside it, so the word never replaces what it stands for.
+#: What each live state says, keyed by the value the capability manifest
+#: publishes. The keys were spelt as the proof registry spells them, with an
+#: underscore, so a collector in either middle state would have printed its
+#: bare value and been counted as verified; and the sentence for
+#: `negative-only` said a directory had refused it, which is not what
+#: docs/LIVE-VALIDATION.md, the owner of the vocabulary, says the state means.
 _VERIFIED = {
     "none": "contract-tested only: it has not read a directory",
-    "negative_only": "a directory refused it: the refusal path is proved",
-    "provider_only": "its transport read a directory; this collector did not",
+    "negative-only": (
+        "it ran against a directory and found nothing to report: reporting "
+        "something is unproved"
+    ),
+    "provider-only": "its transport read a directory; this collector did not",
     "partial": "read a directory for some of what it covers",
     "full": "read a directory",
 }
 
+#: The states in which the collector's own path read a directory and returned
+#: what it reads: what `tenant_verified` says.
+_READ_A_DIRECTORY = ("partial", "full")
 
-def _collectors() -> list[dict]:
-    """Every collector, with the command that runs it and where it stands."""
-    by_name = {c["name"]: c for c in capabilities.manifest(None)["capabilities"]}
+
+def _collectors(rules: Path | None = None) -> list[dict]:
+    """Every collector, with the command that runs it and where it stands.
+
+    `rules` is the set whose consumers are derived: the packaged one unless a
+    caller read its rules from somewhere else, so that `rule show --rules DIR`
+    names the collectors that feed the rules it is showing."""
+    by_name = {c["name"]: c for c in capabilities.manifest(rules)["capabilities"]}
     commands = {
         entry["collection"]: entry["command"]
         for entry in reference.build()["commands"]
@@ -2410,6 +2647,9 @@ def _collectors() -> list[dict]:
                 "reads": list(collector.get("reads") or chosen.reads),
                 "permissions": list(collector.get("permissions") or [])
                 or ["not-established"],
+                # What each kind of sign-in needs, as the manifest publishes it:
+                # the list above cannot say which sign-in holds which.
+                "access": collector.get("access") or access.published(name),
                 "needs": [
                     flag
                     for flag, wanted in (
@@ -2421,16 +2661,92 @@ def _collectors() -> list[dict]:
                 "feeds_rules": list(entry.get("consumed_by") or []),
                 "consumer": chosen.consumed_by,
                 "live_validation_state": state,
-                "tenant_verified": state not in ("none", "negative_only"),
+                "tenant_verified": state in _READ_A_DIRECTORY,
                 "proof_stages": (collector.get("proof") or {}).get("stages", {}),
                 "limitations": [
                     limit
                     for record in live_proof.records(name)
                     for limit in record.get("limitations", [])
                 ],
+                # EACH RUN'S LIMITS UNDER THAT RUN. The list above merges every
+                # record, so a limit an early run wrote, which a later run
+                # discharged, read as a limit of the proof that stands. It stays
+                # as it was for a reader of this JSON; the text reads these.
+                "runs": [
+                    {
+                        "observed_at": record.get("observed_at", ""),
+                        "reached": _reached(record.get("stages") or {}),
+                        "limitations": list(record.get("limitations", [])),
+                    }
+                    for record in sorted(
+                        live_proof.records(name),
+                        key=lambda r: str(r.get("observed_at", "")),
+                        reverse=True,
+                    )
+                ],
+                "validation": dict(collector.get("validation") or {}),
             }
         )
     return sorted(out, key=lambda c: (str(c["service"]), c["name"]))
+
+
+def _reached(stages: dict) -> str:
+    """How far one recorded run got, in the proof registry's own words.
+
+    The last stage proven before the first one that was not, walking through a
+    stage that does not exist for the capability rather than stopping at it."""
+    reach = None
+    for stage in live_proof.STAGES:
+        state = stages.get(stage, "not-attempted")
+        if state == "proven":
+            reach = stage
+        elif state != "not-applicable":
+            break
+    if reach:
+        return f"proven through {reach}"
+    first = live_proof.STAGES[0]
+    return f"{first} {stages.get(first, 'not-attempted')}"
+
+
+def _runs(observed: list[dict]) -> str:
+    """The runs of one kind of sign-in, with an authorization caveat kept."""
+    if not observed:
+        return "no run of this kind recorded"
+    return "run " + ", ".join(
+        f"{run['observed_at']} ({run['authorization']})"
+        if run.get("authorization")
+        else run["observed_at"]
+        for run in observed
+    )
+
+
+def _acquisition_lines(
+    chosen: dict, indent: str = "  ", between: list[str] | None = None
+) -> list[str]:
+    """What one collector reads, with what, and how far a directory proved it.
+
+    ONE RENDERING, TWO READERS. `collector describe` prints it for a collector
+    and `rule show` prints it for every collector a rule decides from, so the
+    permission a rule needs is never typed a second time: it is the
+    collector's, read from the same catalogue entry."""
+    state = chosen["live_validation_state"]
+    person, application = (chosen["access"][kind] for kind in access.KINDS)
+    return [
+        f"{indent}Service      {chosen['service']} ({chosen['source']})",
+        f"{indent}Reads        {'; '.join(chosen['reads']) or 'not recorded'}",
+        # PER KIND OF SIGN-IN. One `Permissions` line described two
+        # identities, and was right for one of them at best.
+        f"{indent}Person       {access.summary(person)}",
+        f"{indent}             through {person['signs_in_through']}; "
+        f"{_runs(person['observed'])}",
+        f"{indent}Application  {access.summary(application)}",
+        f"{indent}             {_runs(application['observed'])}",
+        f"{indent}Needs        {' '.join(chosen['needs']) or 'the connection only'}",
+        *(between or []),
+        f"{indent}State        {state}: {_VERIFIED.get(state, state)}",
+        f"{indent}Proof        "
+        + ", ".join(f"{k} {v}" for k, v in chosen["proof_stages"].items()),
+    ]
 
 
 def _collector_contract_test(chosen: dict) -> int:
@@ -2511,12 +2827,22 @@ def _cmd_collector(args) -> int:
                 print(f"\n{service}")
             state = c["live_validation_state"]
             print(f"  {c['command'].ljust(width)}  {_VERIFIED.get(state, state)}")
-        whole = sum(1 for c in known if c["live_validation_state"] == "full")
-        verified = sum(1 for c in known if c["tenant_verified"])
+        # ONE COUNT PER STATE. The middle two were counted as having read a
+        # directory for part of what they cover, which neither has.
+        counts = {state: 0 for state in _VERIFIED}
+        for c in known:
+            counts[c["live_validation_state"]] += 1
+        told = [
+            f"{counts['full']} read a directory",
+            f"{counts['partial']} read one for part of what they cover",
+        ]
+        if counts["provider-only"]:
+            told.append(f"{counts['provider-only']} only through their transport")
+        if counts["negative-only"]:
+            told.append(f"{counts['negative-only']} found nothing to report there")
+        told.append(f"{counts['none']} did not")
         print(
-            f"\n{len(known)} collectors: {whole} read a directory, "
-            f"{verified - whole} read one for part of what they cover, "
-            f"{len(known) - verified} did not. "
+            f"\n{len(known)} collectors: {', '.join(told)}. "
             f"`{COMMAND} collector describe NAME` says what each reads and what "
             "its proof did not cover."
         )
@@ -2535,28 +2861,103 @@ def _cmd_collector(args) -> int:
     if args.format == "json":
         print(json.dumps(chosen, indent=2, ensure_ascii=False))
         return 0
-    state = chosen["live_validation_state"]
     lines = [
         f"{chosen['name']}  ({chosen['command']})",
         f"  {chosen['describes']}.",
         "",
-        f"  Service      {chosen['service']} ({chosen['source']})",
-        f"  Reads        {'; '.join(chosen['reads']) or 'not recorded'}",
-        f"  Permissions  {', '.join(chosen['permissions'])}",
-        f"  Needs        {' '.join(chosen['needs']) or 'the connection only'}",
-        f"  Feeds rules  {', '.join(chosen['feeds_rules']) or 'none'}",
-        f"  Read by      {chosen['consumer']}",
-        f"  State        {state}: {_VERIFIED.get(state, state)}",
-        "  Proof        "
-        + ", ".join(f"{k} {v}" for k, v in chosen["proof_stages"].items()),
+        *_acquisition_lines(
+            chosen,
+            between=[
+                f"  Feeds rules  {', '.join(chosen['feeds_rules']) or 'none'}",
+                f"  Read by      {chosen['consumer']}",
+            ],
+        ),
     ]
-    if chosen["limitations"]:
-        lines += ["", "  What its proof did not cover:"]
-        lines += [f"    - {limit}" for limit in dict.fromkeys(chosen["limitations"])]
+    # WHAT THE SOURCES LEAVE OPEN, per kind of sign-in, with the pages that
+    # say it: a permission somebody is asked to grant is checkable or it is
+    # an assertion.
+    lines += ["", f"  What the sources say, read {chosen['access']['checked']}:"]
+    for kind, label in (
+        ("delegated", "As a person"),
+        ("application", "As the application"),
+    ):
+        found = chosen["access"][kind]
+        lines.append(f"    {label}: {found['requirement']}. {found['gap']}".rstrip())
+        lines += [f"      {source}" for source in found["sources"]]
+    # THE SECOND SURFACE, in the capability map's words, so the two never say
+    # it differently: what the same facts could be read from, whether they
+    # were compared, and what a comparison found.
+    validation = chosen["validation"]
+    lines += [
+        "",
+        f"  Second surface: {validation.get('second_surface') or 'none named'} "
+        f"({validation.get('second_surface_state') or 'not-yet-established'}).",
+    ]
+    for label, key in (
+        ("Where the two disagreed", "divergence"),
+        ("Representation checked", "representation_checked"),
+        ("Known limitation", "limitation"),
+    ):
+        if validation.get(key):
+            lines.append(f"  {label}: {validation[key]}.")
+    if chosen["runs"]:
+        lines += ["", "  What each run did not cover, newest first:"]
+        for run in chosen["runs"]:
+            heading = f"    {run['observed_at'] or 'undated'}, {run['reached']}"
+            lines.append(heading if run["limitations"] else f"{heading}: none named")
+            lines += [f"      - {limit}" for limit in dict.fromkeys(run["limitations"])]
     elif not chosen["tenant_verified"]:
         lines += ["", "  No directory has answered this read."]
     print("\n".join(lines))
     return 0
+
+
+def _inspection_problems(data: dict) -> list[str]:
+    """What is wrong with a file read as an inspection, against inspection/1.0.0."""
+    from .registry import RegistryError
+    from .validator import _registry
+
+    if data.get("$schema") != scenarios.SCHEMA:
+        return [f"$schema: declares {data.get('$schema')!r}, not {scenarios.SCHEMA}"]
+    try:
+        return _registry().problems(data)
+    except RegistryError as refusal:
+        return [str(refusal)]
+
+
+def _cmd_exceptions(args) -> int:
+    """Which failures a register covers. Reads two files and nothing else."""
+    try:
+        document = load_evidence(args.assessment).data
+    except DocumentError as refusal:
+        print(f"refusing to review: {refusal}", file=sys.stderr)
+        return 2
+    if "canonical" not in document:
+        print(
+            f"refusing to review: {args.assessment} is not an assessment. "
+            f"Write one with `{COMMAND} governance assess --out FILE`.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        register = excepting.load_register(args.register)
+        result = excepting.review(document, register, at=args.at)
+    except excepting.Refused as refusal:
+        print(f"refusing to review: {refusal}", file=sys.stderr)
+        return 2
+
+    if args.review_out:
+        args.review_out.parent.mkdir(parents=True, exist_ok=True)
+        args.review_out.write_text(
+            json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    if args.format == "json":
+        sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    elif args.format == "md":
+        sys.stdout.write(excepting.as_markdown(result))
+    else:
+        sys.stdout.write(excepting.as_text(result))
+    return 1 if excepting.uncovered(result) else 0
 
 
 def _cmd_inspect_diff(args) -> int:
@@ -2570,12 +2971,23 @@ def _cmd_inspect_diff(args) -> int:
                 f"{path} could not be read as an inspection: {problem}", file=sys.stderr
             )
             return 2
-        if not isinstance(data, dict) or "rows" not in data or "scenario" not in data:
+        # HELD TO THE CONTRACT IT DECLARES. Two keys were the whole check, so a
+        # file with `rows` and `scenario` and anything else in them was compared
+        # as if this engine had written it, and a comparison could be fed back
+        # in as one of its own sides.
+        problems = (
+            _inspection_problems(data)
+            if isinstance(data, dict)
+            else ["<root>: not an object"]
+        )
+        if problems or data.get("comparison"):
             print(
                 f"{path} is not an inspection. Write one with "
                 f"`{COMMAND} governance inspect <scenario> --out FILE`.",
                 file=sys.stderr,
             )
+            for problem in problems[:5]:
+                print(f"  {problem}", file=sys.stderr)
             return 2
         loaded.append(data)
     try:
@@ -2654,8 +3066,13 @@ def _rule_source(args) -> Source:
     return resolve("rules", supplied)
 
 
-class ProfileNotFound(SystemExit):
-    """A profile nobody can resolve. Never a silent full evaluation."""
+class ProfileNotFound(Exception):
+    """A profile nobody can resolve. Never a silent full evaluation.
+
+    A REFUSAL, SO EXIT 2. This was a `SystemExit` carrying its message, which
+    Python turns into exit 1, the code the first-run contract reserves for a
+    negative result: a pipeline read "a finding" where nothing had been read.
+    `main` prints the message and returns 2."""
 
 
 def _profile_source(args) -> Source:
@@ -3048,8 +3465,11 @@ def _cmd_migration_verify(args) -> int:
     try:
         document = migration.record(baseline=reads[0], verification=reads[1], move=move)
     except migration.Unverifiable as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
+        # A REFUSAL, AND IT EXITS AS ONE. It exited 1, the code a verification
+        # that found something exits with, so a pipeline reading the code was
+        # told a move had findings when no record was made at all.
+        print(f"refusing to verify: {exc}", file=sys.stderr)
+        return 2
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -3233,6 +3653,22 @@ def _cmd_diff(args) -> int:
             if change["before"] == "pass" and change["after"] != "pass"
         ]
         if left:
+            # SAY WHICH. A pipeline that stops on this exit is read from its
+            # log, where the report above may be JSON nobody opens, so each
+            # result that left `pass` is named on standard error and the report
+            # on standard output is exactly what it would have been.
+            for change in left:
+                after = change["after"] or f"no result ({change['kind']})"
+                print(
+                    f"regressed: {change['rule']} on "
+                    f"{identity.readable(change['resource'])}: "
+                    f"{change['before']} -> {after}",
+                    file=sys.stderr,
+                )
+            print(
+                f"--fail-on-regression: {len(left)} result(s) left `pass`",
+                file=sys.stderr,
+            )
             return 1
     return 0
 
@@ -3249,31 +3685,100 @@ def _cmd_contracts(args) -> int:
     """
     root = packaged("generated")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-
     out = args.out
-    out.mkdir(parents=True, exist_ok=True)
-    for sub in ("schemas", "csharp"):
-        target = out / sub
-        if target.exists():
-            shutil.rmtree(target)
-        target.mkdir(parents=True)
+
+    # WHAT THIS COMMAND REMOVES IS WHAT IT WROTE, AND NOTHING ELSE. It used to
+    # delete `schemas/` and `csharp/` under the directory it was given before
+    # writing, whatever they held, so naming a project's own root deleted two
+    # of its folders. A bundle written here before is replaced, file by file,
+    # as its own manifest lists them; anything else in the way is refused.
+    if out.exists() and not out.is_dir():
+        print(
+            f"refusing to write the bundle: {out} is not a directory", file=sys.stderr
+        )
+        return 2
+    previous = _bundle_written_in(out)
+    if previous is None:
+        held = [n for n in ("manifest.json", "schemas", "csharp") if (out / n).exists()]
+        if held:
+            print(
+                f"refusing to write the bundle into {out}: {', '.join(held)} "
+                "is already there and no bundle manifest says this command "
+                "wrote it. Name an empty directory, or one an earlier "
+                "`contracts --out` wrote.",
+                file=sys.stderr,
+            )
+            return 2
+        previous = set()
 
     data = packaged("schemas").parent
-    for entry in manifest["schemas"].values():
-        source = data / entry["path"]
-        target = out / entry["path"]
+    copies = [(data / e["path"], out / e["path"]) for e in manifest["schemas"].values()]
+    copies += [
+        (model, out / "csharp" / model.name)
+        for model in sorted((root / "csharp").glob("*.g.cs"))
+    ]
+    copies.append((root / "manifest.json", out / "manifest.json"))
+    foreign = sorted(
+        str(target.relative_to(out))
+        for _, target in copies
+        if (target.exists() or target.is_symlink()) and target not in previous
+    )
+    if foreign:
+        print(
+            f"refusing to write the bundle into {out}: {', '.join(foreign)} "
+            "would be overwritten and the bundle manifest there does not list it.",
+            file=sys.stderr,
+        )
+        return 2
+
+    for path in previous:
+        if path.is_file() or path.is_symlink():
+            path.unlink()
+    for sub in ("schemas", "csharp"):
+        # Deepest first, and only a folder left empty: one holding anything
+        # the earlier bundle did not write keeps it.
+        for folder, _, _ in os.walk(out / sub, topdown=False):
+            with contextlib.suppress(OSError):
+                Path(folder).rmdir()
+
+    for source, target in copies:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-
-    for model in sorted((root / "csharp").glob("*.g.cs")):
-        shutil.copy2(model, out / "csharp" / model.name)
-    shutil.copy2(root / "manifest.json", out / "manifest.json")
 
     print(
         f"contract {manifest['contract_version']} written to {out}: "
         f"{len(manifest['schemas'])} schemas, {len(manifest['generated'])} models"
     )
     return 0
+
+
+def _bundle_written_in(out: Path) -> set[Path] | None:
+    """The files an earlier `contracts --out` wrote in OUT, as its manifest lists them.
+
+    `None` when OUT holds no manifest this command could have written. A
+    manifest is read here, never obeyed: a path that would leave OUT, or land
+    anywhere but the two folders this command writes, means the manifest is not
+    one this command wrote, and nothing it names is removed.
+    """
+    try:
+        earlier = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        named = [e["path"] for e in earlier["schemas"].values()]
+        named += [f"csharp/{model}" for model in earlier["generated"]]
+        earlier["contract_version"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    inside = out.resolve()
+    files = {out / "manifest.json"}
+    for name in named:
+        if not isinstance(name, str):
+            return None
+        resolved = (out / name).resolve()
+        if not resolved.is_relative_to(inside):
+            return None
+        if resolved.relative_to(inside).parts[:1] not in (("schemas",), ("csharp",)):
+            return None
+        files.add(out / name)
+    return files
 
 
 def _connection_row(found: sessions.Connection, active: str | None) -> dict:
@@ -3664,7 +4169,10 @@ def _read_help(given: list[str]) -> str | None:
         {},
     )
     collector = entry.get("collector", {})
-    permissions = collector.get("permissions") or ["not-established"]
+    # PER KIND OF SIGN-IN, as `collector describe` prints it. One `Permissions`
+    # line described two identities, and was right for one of them at best.
+    held = collector.get("access") or access.published(flat[1])
+    person, application = held["delegated"], held["application"]
     name = f"{_invoked_as()} {group.name} {' '.join(path)}"
     address = "--site-url SITE" if chosen.needs_site else ""
     if chosen.needs_tenant:
@@ -3673,8 +4181,8 @@ def _read_help(given: list[str]) -> str | None:
     rules = ", ".join(entry.get("consumed_by") or []) or "none yet"
     if chosen.source == "graph":
         signs_in = (
-            "as the active connection (`login`) for the scope above, or with "
-            "a certificate, or with a token the operator supplies"
+            "as the active connection (`login`) for the scope beside Person, or "
+            "with a certificate, or with a token the operator supplies"
         )
     elif chosen.collector.name == collecting.COLLECTOR.name:
         signs_in = "as the active connection (`login`), or with --client-id"
@@ -3689,7 +4197,9 @@ def _read_help(given: list[str]) -> str | None:
             f"  {chosen.describes}.",
             "",
             f"  Reads        {', '.join(collector.get('reads') or ['not recorded'])}",
-            f"  Permissions  {', '.join(permissions)}",
+            f"  Person       {access.summary(person)}",
+            f"               through {person['signs_in_through']}",
+            f"  Application  {access.summary(application)}",
             f"  Needs        {address or 'no address beyond the connection'}",
             f"  Signs in     {signs_in}",
             f"  Feeds rules  {rules}",
@@ -3701,9 +4211,9 @@ def _read_help(given: list[str]) -> str | None:
             f"  {example} --evidence-out ./evidence",
             "",
             "What is printed is a view. --evidence-out keeps the evidence, which",
-            "is what rules evaluate. `not-established` under Permissions means",
-            "no least-privilege set has been proved for this read, not that it",
-            "needs none.",
+            "is what rules evaluate. `not-established` beside Person or",
+            "Application means no source has settled what that sign-in needs",
+            "for this read, not that it needs nothing.",
             "",
             f"Every option: {_invoked_as()} collect {flat[1]} --help",
             "(the same command)",
@@ -3839,6 +4349,7 @@ _COMMANDS = {
     "diff": _cmd_diff,
     "inspect": _cmd_inspect,
     "inspect-diff": _cmd_inspect_diff,
+    "exceptions": _cmd_exceptions,
     "collector": _cmd_collector,
     "contracts": _cmd_contracts,
     "login": _cmd_login,
@@ -3996,6 +4507,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except json.JSONDecodeError as exc:
         print(f"not valid JSON: {exc}", file=sys.stderr)
+        return 2
+    except ProfileNotFound as exc:
+        print(f"{exc}".strip("\n"), file=sys.stderr)
         return 2
 
 

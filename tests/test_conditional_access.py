@@ -22,8 +22,11 @@ import pytest
 from m365_governance import conditional_access, registry
 from m365_governance.collecting import SLICES, State
 from m365_governance.connecting import tenant_host
+from m365_governance.engine import evaluate
 from m365_governance.graph import GraphReader
+from m365_governance.loader import load_rules
 from m365_governance.resources import packaged
+from m365_governance.results import Outcome
 from m365_governance.validator import validate_evidence_document
 
 TENANT = "https://contoso-admin.sharepoint.com"
@@ -196,7 +199,13 @@ def test_unresolved_directory_ids_are_left_exactly_as_they_arrived():
 
 
 def test_an_unknown_future_value_survives_without_becoming_a_pass():
-    """An enum Microsoft has not shipped yet is carried, not corrected."""
+    """An enum Microsoft has not shipped yet is carried, not corrected.
+
+    AND IT DID BECOME A PASS. The name said so and nothing checked it: the state
+    was copied as observed, `CA-STATE-001` compares it with one member, and a
+    value equal to no member passed. The policy is still carried as it arrived;
+    the state a rule reads is recorded as not read.
+    """
     future = {**POLICY, "state": "unknownFutureValue"}
 
     collected = _collect(_tenant(**{POLICIES: _ok(future)}))
@@ -208,6 +217,12 @@ def test_an_unknown_future_value_survives_without_becoming_a_pass():
     )
     raw = document["facts"]["conditional_access_policies"]["policy"]["value"]
     assert raw["state"] == "unknownFutureValue"
+    state = document["facts"]["conditional_access_policies"]["policy_state"]
+    assert state["state"] == "partial"
+    assert validate_evidence_document(document, SCHEMAS) == []
+    rules = [loaded.data for loaded in load_rules(packaged("rules"))]
+    outcomes = {r.rule_id: r.outcome for r in evaluate(rules, document).results}
+    assert outcomes["CA-STATE-001"] is Outcome.UNKNOWN
 
 
 def test_every_document_declares_the_evidence_contract_and_validates():

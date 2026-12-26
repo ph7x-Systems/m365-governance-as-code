@@ -39,10 +39,15 @@ from pathlib import Path
 
 #: What the registration asks for, and nothing more. Without named permissions
 #: PnP asks for AllSites.FullControl, Group.ReadWrite.All, User.ReadWrite.All
-#: and TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets:
-#: SharePoint answers its permission and tenant-setting reads only under
-#: AllSites.FullControl (AllSites.Read fails them, docs/COLLECTOR-LIVE-MATRIX.md),
-#: and Microsoft Graph is needed only to sign in.
+#: and TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets.
+#: SharePoint's admin reads, the tenant's settings and its sites, are documented
+#: only under AllSites.FullControl, and a sign-in holding AllSites.Read was
+#: refused the list of sites (docs/COLLECTOR-LIVE-MATRIX.md); PnP infers the
+#: same for the site collection administrators, and declares AllSites.Read as
+#: the least for most reads of a site itself. `data/access.json` says what each
+#: collection needs, for each kind of sign-in. No Microsoft Graph permission
+#: beyond signing in is declared here: a Graph read asks for its collector's
+#: scopes when it signs in.
 SHAREPOINT_PERMISSIONS = ("AllSites.FullControl",)
 GRAPH_PERMISSIONS = ("User.Read",)
 APPLICATION_NAME = "M365 Governance"

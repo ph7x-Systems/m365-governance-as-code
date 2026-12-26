@@ -10,6 +10,38 @@ from m365_governance.cli import main
 HOST = "contoso.sharepoint.com"
 
 
+@pytest.fixture(autouse=True)
+def every_inspection_is_held_to_its_contract(monkeypatch):
+    """Each inspection a test here builds is validated against the contract it
+    declares, so a branch that writes a field the schema does not describe
+    fails where the branch is exercised, not in a consumer.
+
+    The packaged fixtures reach only some branches. These tests reach the
+    rest: a connected group's owners, a guest read that was refused, a policy
+    whose definition was not returned."""
+    from m365_governance.validator import _registry
+
+    contracts = _registry()
+
+    def held(build):
+        def checked(*args, **kwargs):
+            document = build(*args, **kwargs)
+            problems = contracts.problems(json.loads(json.dumps(document)))
+            assert not problems, f"{build.__name__}: {problems[:3]}"
+            return document
+
+        return checked
+
+    for name in (
+        "external_access",
+        "ownership",
+        "app_exposure",
+        "ca_coverage",
+        "difference",
+    ):
+        monkeypatch.setattr(scenarios, name, held(getattr(scenarios, name)))
+
+
 def _site(name, capability, *, at="2026-11-11T10:00:00Z", state="observed"):
     fact = (
         {"state": "observed", "value": capability}
@@ -903,6 +935,34 @@ def test_the_comparison_command_reads_two_files_and_refuses_what_is_not_one(
     assert main(["inspect-diff", str(first), str(junk)]) == 2
 
 
+def test_the_comparison_command_holds_each_file_to_the_inspection_contract(
+    tmp_path, capsys
+):
+    """Two keys were the whole check: a file with `rows` and `scenario` was
+    compared as if this engine had written it, and a comparison could be fed
+    back in as one of its own sides."""
+    first = tmp_path / "a.json"
+    first.write_text(json.dumps(scenarios.ownership([_owned("a", named=1)])))
+
+    lookalike = tmp_path / "lookalike.json"
+    lookalike.write_text(json.dumps({"scenario": "ownership", "rows": []}))
+    assert main(["inspect-diff", str(first), str(lookalike)]) == 2
+    assert "is not an inspection" in capsys.readouterr().err
+
+    forged = json.loads(first.read_text())
+    forged["rows"][0]["standing"] = "probably-fine"
+    other = tmp_path / "forged.json"
+    other.write_text(json.dumps(forged))
+    assert main(["inspect-diff", str(first), str(other)]) == 2
+    assert "standing" in capsys.readouterr().err
+
+    compared = tmp_path / "compared.json"
+    assert main(["inspect-diff", str(first), str(first), "--format", "json"]) == 0
+    compared.write_text(capsys.readouterr().out)
+    assert main(["inspect-diff", str(compared), str(first)]) == 2
+    assert "is not an inspection" in capsys.readouterr().err
+
+
 GROUP = "11111111-2222-4333-8444-555555555555"
 
 
@@ -1114,3 +1174,155 @@ def test_without_service_principals_nothing_is_said_about_signing_in():
     inspection = scenarios.app_exposure([_registered(1, [])])
     assert _exposed(inspection, 1)["can_sign_in_here"] == "[not-collected]"
     assert inspection["service_principals"] == {"state": "not-collected"}
+
+
+# ---------------------------------------------------------------------------
+# one site, however its address was spelt; one document, however often used
+# ---------------------------------------------------------------------------
+
+
+def _guests_met(name, ids, *, address=None):
+    document = _site(name, None)
+    address = address or f"https://{HOST}/sites/{name}"
+    document["resource"]["native_id"] = address
+    document["resource"]["url"] = address
+    document["facts"] = {
+        "site_guests": {
+            "guests": {"state": "observed", "value": len(ids)},
+            "guest_object_ids": {"state": "observed", "value": list(ids)},
+        }
+    }
+    return document
+
+
+def test_one_site_read_twice_with_two_spellings_is_one_row():
+    """SharePoint addresses a site case-insensitively. A sharing read through
+    a typed --site-url and the admin centre's enumeration spelt one address
+    two ways, and the inspection showed two sites with half a story each."""
+    sharing = _site("Partners", "ExternalUserAndGuestSharing")
+    sharing["resource"]["url"] += "/"
+    sharing["resource"]["native_id"] = sharing["resource"]["url"]
+    met = _guests_met("partners", ["g-1", "g-2"])
+
+    inspection = scenarios.external_access([sharing, met])
+
+    assert inspection["sites"]["in_the_evidence"] == 1
+    (row,) = inspection["rows"]
+    assert row["site_capability"] == "ExternalUserAndGuestSharing"
+    assert row["guests_met"] == 2
+
+
+def test_a_document_used_twice_is_counted_once_in_the_sources():
+    """A site whose only read is its list of users is a row and the source of
+    the guests join; it was counted in both places."""
+    met = _guests_met("legal", ["g-1"])
+    inspection = scenarios.external_access([met])
+    assert inspection["sources"]["documents"] == 1
+
+
+def test_the_packaged_partners_documents_describe_one_site():
+    """The two packaged fixtures about Partners name it by a composite id and
+    by its address. Both carry the address, and the join uses it."""
+    from conftest import DATA
+
+    folder = DATA / "fixtures" / "sharepoint"
+    documents = [
+        json.loads((folder / name).read_text(encoding="utf-8"))
+        for name in (
+            "site-sharing-anyone-default-direct.json",
+            "site-guests-two-met.json",
+        )
+    ]
+    inspection = scenarios.external_access(documents)
+    assert inspection["sites"]["in_the_evidence"] == 1
+    assert inspection["sources"]["documents"] == 2
+
+
+def test_ownership_joins_one_site_however_its_address_was_spelt():
+    owned = _site("Finance", None)
+    owned["facts"] = {
+        "owners": {
+            "state": "observed",
+            "direct_count": {"state": "observed", "value": 2},
+            "group_count": {"state": "observed", "value": 0},
+        }
+    }
+    listed = _enumerated("finance")
+    inspection = scenarios.ownership([owned, listed])
+    assert len(inspection["rows"]) == 1
+
+
+# --- evidence in a shape the contract leaves open ---------------------------------
+
+
+def test_an_owners_read_that_cannot_be_counted_is_not_a_site_with_too_few():
+    """A count written as text, or a list written as an object, raised in the
+    middle of the join or was compared as though it were a number of people."""
+    as_text = _owned("text", named=2)
+    as_text["facts"]["owners"]["direct_count"] = {"state": "observed", "value": "2"}
+    as_object = _owned("object", named=1)
+    del as_object["facts"]["owners"]["direct_count"]
+    as_object["facts"]["owners"]["direct"] = {"principal_id": "u0"}
+
+    inspection = scenarios.ownership([as_text, as_object, _owned("fine", named=2)])
+
+    for name in ("Text", "Object"):
+        row = _row(inspection, name)
+        assert row["owners_read"] == "[invalid]"
+        assert row["standing"] == "not-established"
+        assert "not a site with no administrators" in row["because"]
+    assert _row(inspection, "Fine")["standing"] == "meets"
+
+
+def test_a_credential_that_is_not_an_object_is_counted_as_undated():
+    """It raised, and the whole inspection with it."""
+    odd = _registered(1, ["2027-06-01T00:00:00Z"])
+    odd["facts"]["application"]["credentials"]["value"].append("not-a-credential")
+
+    row = _exposed(scenarios.app_exposure([odd]), 1)
+
+    assert row["standing"] == "not-established"
+    assert row["because"] == "1 credentials carry no end date"
+    assert row["later"] == 1
+
+
+def test_a_definition_in_another_shape_is_not_read_as_naming_every_user():
+    """`"All" in "All"` is true of a string too, so an `includeUsers` written
+    as text was read as a policy over every user."""
+    text = _policy("text", users={"includeUsers": "All"})
+    flat = _policy("flat")
+    flat["facts"]["conditional_access_policies"]["policy"]["value"]["conditions"] = [
+        "users"
+    ]
+    numbered = _policy("numbered", controls=(1, "mfa"))
+
+    inspection = scenarios.ca_coverage([text, flat, numbered])
+
+    for name in ("text", "flat"):
+        row = _covered(inspection, name)
+        assert row["static_scope"] == "not-established"
+        assert row["in_force"] == "not-established"
+        assert "cannot read" in row["because"]
+    assert _covered(inspection, "numbered")["controls"] == "1, mfa"
+
+
+def test_the_command_reads_a_malformed_credential_and_still_answers(tmp_path, capsys):
+    odd = _registered(1, ["2027-06-01T00:00:00Z"])
+    odd["facts"]["application"]["credentials"]["value"] = ["not-a-credential"]
+    (tmp_path / "app.json").write_text(json.dumps(odd))
+
+    code = main(
+        [
+            "governance",
+            "inspect",
+            "app-exposure",
+            "--evidence",
+            str(tmp_path),
+            "--format",
+            "json",
+        ]
+    )
+
+    assert code == 0
+    row = json.loads(capsys.readouterr().out)["rows"][0]
+    assert row["standing"] == "not-established"

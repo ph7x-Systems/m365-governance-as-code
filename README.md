@@ -49,10 +49,9 @@ whether the finding was a rule Microsoft enforces, a limit it imposes, advice
 it gives, or our own opinion. This project is that distinction, made
 executable and made impossible to skip.
 
-**Status:** `1.0.0b6`. A thirteen-mode collector validated against a live
-tenant, and a suite at 90 per cent coverage. What ships is what `doctor`,
-`list-rules` and `--help` report; counts are not restated here, because a
-number in prose is a second place for them to be wrong.
+**Status:** `1.0.0b11`, a pre-release. What ships is what `m365g engine
+doctor`, `m365g rule list` and `--help` report; counts are not restated here,
+because a number in prose is a second place for them to be wrong.
 
 Beta because the model has stopped moving: the outcomes, the
 resolution order, the basis types and the evidence schema are frozen, and
@@ -95,7 +94,7 @@ sudo zypper install pipx   # openSUSE
 Then, in a **new shell** on any of the three:
 
 ```bash
-pipx install m365-governance-as-code==1.0.0b6
+pipx install m365-governance-as-code==1.0.0b11
 m365g doctor
 m365g --version
 ```
@@ -137,10 +136,10 @@ If you would rather manage the environment yourself:
 
 ```bash
 python3 -m venv .venv
-./.venv/bin/pip install m365-governance-as-code==1.0.0b6
+./.venv/bin/pip install m365-governance-as-code==1.0.0b11
 ```
 
-The `==` is not optional yet. `1.0.0b6` is a pre-release under PEP 440, and pip
+The `==` is not optional yet. `1.0.0b11` is a pre-release under PEP 440, and pip
 skips pre-releases unless a version is pinned or `--pre` is given, so plain
 `pipx install m365-governance-as-code` resolves to nothing until there is a
 stable release.
@@ -204,9 +203,11 @@ every run.
   opens; you sign in and consent. It asks for SharePoint `AllSites.FullControl`
   and Microsoft Graph `User.Read` and nothing else, where PnP's default would
   also ask for Group.ReadWrite.All, User.ReadWrite.All and
-  TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets;
-  SharePoint answers its permission and tenant-setting reads only under
-  AllSites.FullControl ([COLLECTOR-LIVE-MATRIX](docs/COLLECTOR-LIVE-MATRIX.md)).
+  TermStore.ReadWrite.All. The collectors call only PnP `Get-` cmdlets.
+  SharePoint's admin reads, the tenant's settings and its sites, are documented
+  only under AllSites.FullControl, and a sign-in holding AllSites.Read was
+  refused the list of sites
+  ([COLLECTOR-LIVE-MATRIX](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/COLLECTOR-LIVE-MATRIX.md)).
 - **It already exists:** give `setup` its id.
 - **You are not an administrator:** `setup` writes
   `m365-governance-admin-request.txt`, which says what an administrator runs and
@@ -231,7 +232,7 @@ to a plain file. `m365g status` says which connection is active without
 reaching the tenant, `m365g connection list` shows every stored one, and
 `m365g logout` removes the stored sign-in. Without `login` every command signs
 in for itself and leaves nothing behind. The reads outside SharePoint do not use a
-session; [docs/CLI.md](docs/CLI.md) names them and says why.
+session; [docs/CLI.md](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/CLI.md) names them and says why.
 
 **A read answers in the terminal, and the evidence is a separate thing.**
 `m365g spo site list` prints what was read; `--output json|csv|md` chooses the
@@ -260,15 +261,15 @@ consumer to match on whatever PnP.PowerShell printed.
 
 **`run` says what it will not do before it does anything.** Every collection
 this engine holds appears in the plan with a verdict, including the ones your
-target cannot reach:
+target cannot reach. Abridged, for a target that names only the admin address,
+with no token and no certificate:
 
 ```text
-Plan: 10 of 11 collections
-
-  run      sites            every site this identity can enumerate
+  run      sites              every site this identity can enumerate
   ...
-  not run  conditional-access  reads Microsoft Graph, and this engine never
-                              acquires a token: set one to include it
+  not run  owners             reads one site, and no site address is configured
+  ...
+  not run  conditional-access reads Microsoft Graph, and this run has no token for it: set M365_GOVERNANCE_GRAPH_TOKEN, or give the registration's certificate (--client-id, --tenant-id, --certificate-path) so one is minted
 ```
 
 A collection that was not attempted is not a resource that is not there, and no
@@ -347,7 +348,7 @@ By group. The earlier name of each is in the second column and still works:
 | `migration read` · `migration verify` | `migration-read` · `migration-verify` | What a move actually moved, from a read before it and one after |
 
 `--output text|json|csv|md` chooses how a result is shown wherever a command
-has those forms; [docs/CLI.md](docs/CLI.md) holds the full table of names, the
+has those forms; [docs/CLI.md](https://github.com/ph7x-Systems/m365-governance-as-code/blob/main/docs/CLI.md) holds the full table of names, the
 session rules and the precedence of the earlier spellings.
 
 ### When something does not work
@@ -380,7 +381,8 @@ Evidence that moved:
 It reports the rule version alongside the outcome, because a result that moved
 because somebody edited the rule is not a result that moved because somebody
 removed an owner. `--fail-on-regression` exits non-zero when any rule left
-`pass`, including for `unknown`: losing the answer is a regression too.
+`pass`, including for `unknown`: losing the answer is a regression too. It names
+each result that left on standard error, and the report is unchanged.
 
 ---
 

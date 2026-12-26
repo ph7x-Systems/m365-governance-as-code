@@ -9,7 +9,9 @@
     "identity_kind": "application",
     "scopes": [
       "Policy.Read.All",
-      "RoleManagement.Read.Directory"
+      "RoleManagement.Read.Directory",
+      "Policy.Read.AuthenticationMethod",
+      "User.Read.All"
     ],
     "acquisition": "collected",
     "tenant": {
@@ -19,9 +21,13 @@
   },
   "coverage": {
     "requested": [
-      "authentication_methods_policy"
+      "authentication_methods_policy",
+      "authorization_policy",
+      "global_administrators"
     ],
     "completed": [
+      "global_administrators",
+      "authorization_policy",
       "authentication_methods_policy"
     ],
     "unavailable": {}
@@ -35,12 +41,12 @@
       "host": "contoso.sharepoint.com"
     },
     "scope": "tenant",
-    "display_name": "Authentication methods policy",
     "parent": {
       "workload": "entra",
       "type": "tenant",
       "native_id": "contoso.sharepoint.com"
-    }
+    },
+    "display_name": "Authentication methods policy"
   },
   "facts": {
     "authentication_methods_policy": {
@@ -52,7 +58,7 @@
           "description": "The tenant-wide policy that controls authentication methods.",
           "lastModifiedDateTime": "2026-08-01T09:00:00Z",
           "policyVersion": "1.5",
-          "policyMigrationState": "premigration",
+          "policyMigrationState": "preMigration",
           "registrationEnforcement": {
             "authenticationMethodsRegistrationCampaign": {
               "snoozeDurationInDays": 1,
@@ -77,10 +83,10 @@
       },
       "policy_migration_state": {
         "state": "observed",
-        "value": "premigration",
+        "value": "preMigration",
         "raw": {
           "field": "policyMigrationState",
-          "value": "premigration"
+          "value": "preMigration"
         }
       },
       "method_sms": {

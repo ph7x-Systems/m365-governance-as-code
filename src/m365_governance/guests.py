@@ -55,6 +55,10 @@ PATH = f"users?$filter=userType eq 'Guest'&$select={','.join(SELECT)}&$top=999"
 
 REQUESTED = [AREA]
 
+#: Every request this collector makes, in order. A dry run prints exactly
+#: this, and a test holds it to the requests a collection actually sends.
+PLAN = (PATH,)
+
 ORIGIN = Origin(
     collector="graph-guests",
     collector_version="1.0.0",
