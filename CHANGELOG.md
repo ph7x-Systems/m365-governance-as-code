@@ -100,6 +100,20 @@ paths was a refusal that exited as a result.
   fails `nothing` and `evaluate` called it `never`. Both commands accept both
   words, so no pipeline written with either breaks.
 
+This one changes no exit code.
+
+- **The engine is checked against PnP.PowerShell 3.5.0**, the latest stable
+  release, which setup already installs. The source register reads its
+  licence, contribution terms and documentation at `v3.5.0`; the licence is
+  unchanged, MIT and byte for byte the text of `v3.4.1`. The properties of
+  the four types the collectors name in `-Includes` were read again from its
+  assemblies: 3.5.0 adds `CopilotSearchOptOut` to a site,
+  `ExtendedSharePointPermissionOfflineDaysForLibrary` to a list and
+  `DefaultMainLinkScope` to the admin centre's record of a site, removes
+  none, and every property a collector includes is still there. The source
+  baseline, read again at 3.5.0, shows nothing a collector calls or passes
+  moved. No collector has run against a tenant on 3.5.0 yet.
+
 ### Fixed
 
 - **No SharePoint collection is published as needing `Sites.Read.All` for
