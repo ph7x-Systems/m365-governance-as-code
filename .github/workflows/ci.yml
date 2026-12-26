@@ -63,7 +63,7 @@ jobs:
       - name: PnP.PowerShell, for the surface and drift gates
         if: matrix.python-version == '3.13'
         shell: pwsh
-        run: Install-Module PnP.PowerShell -RequiredVersion 3.3.0 -Force -Scope CurrentUser -AllowClobber
+        run: Install-Module PnP.PowerShell -RequiredVersion 3.5.0 -Force -Scope CurrentUser -AllowClobber
 
       - name: ./tools/release-check.sh
         # The wheel and clean-install gates answer a question that does not

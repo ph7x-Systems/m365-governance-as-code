@@ -112,7 +112,9 @@ This one changes no exit code.
   `DefaultMainLinkScope` to the admin centre's record of a site, removes
   none, and every property a collector includes is still there. The source
   baseline, read again at 3.5.0, shows nothing a collector calls or passes
-  moved. No collector has run against a tenant on 3.5.0 yet.
+  moved, and continuous integration now installs 3.5.0, where it installed
+  3.3.0, so it checks the surface the baseline records. No collector has run
+  against a tenant on 3.5.0 yet.
 
 ### Fixed
 
