@@ -12,6 +12,14 @@ Checked against the Microsoft Graph v1.0 reference on 11 November 2026, and
 the directory-settings rows that `tenant-governance` and `conditional-access`
 read on 26 December 2026. A cell that was not read from the reference says so.
 
+**What each collection needs, per kind of sign-in, is not this page.** It is
+`src/m365_governance/data/access.json`: one cell for a person signing in and
+one for an application, every collection, each with the sources that establish
+it, read on 26 December 2026. The capability manifest publishes it as
+`collector.access`, and `m365g collector describe NAME` prints it. This page
+is per operation and earlier, and where one of its cells says `not
+established` and the record documents it, the record was read later.
+
 | Operation | Least privileged scope | Delegated / application | Role the signed-in person needs | Consent | Alternative |
 |---|---|---|---|---|---|
 | Guests: `GET /users?$filter=userType eq 'Guest'` | `User.Read.All`. `User.ReadBasic.All` is listed first for `GET /users`, and whether it returns `userType` is not established | both; `User.Read.All` is the least application permission | not established for this filter | administrator | none found |

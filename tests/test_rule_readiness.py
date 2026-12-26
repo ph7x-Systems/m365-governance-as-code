@@ -238,3 +238,20 @@ def test_a_permission_nobody_established_is_declared_rather_than_invented(tabela
         "measuring"
     )
     assert all(r["checks"]["permission_declared"] for r in table["detail"])
+
+
+def test_least_privilege_is_established_only_where_every_read_is_documented(table):
+    """Per kind of sign-in. A collector that names a permission and leaves a
+    read open establishes nothing for the rule, and neither does a name no
+    source gives: this counted `Sites.Read.All` as established."""
+    from m365_governance import access
+
+    for rule in table["detail"]:
+        established = rule["permission_established_as"]
+        assert rule["permission_established"] == bool(established)
+        for kind in access.KINDS:
+            documented = bool(rule["capabilities"]) and all(
+                access.cell(c, kind)["requirement"] == "documented"
+                for c in rule["capabilities"]
+            )
+            assert (kind in established) == documented, (rule["id"], kind)

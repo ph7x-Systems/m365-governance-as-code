@@ -43,6 +43,32 @@ ships in a release of its own.
   the collector, what it reads and the permissions recorded for it, rendered
   from the collector catalogue by the same lines `collector describe` prints,
   so the two cannot disagree.
+- **What each kind of sign-in needs, per collection: `collector.access`, and
+  capability manifest `1.6.0`.** A collection is run by a person signing in or
+  by an application holding a certificate, and the two need different things:
+  delegated permissions and, where a source names one, a role, or application
+  permissions and, for Exchange Online, a role group. Every collection now carries one
+  cell for each, read from `data/access.json`, with the permission named on
+  its resource (SharePoint and Microsoft Graph publish permissions under the
+  same names), the roles that are enough, the Microsoft or PnP pages that say
+  so, what they leave open, and the application a person signs in through. A
+  cell is `documented`, `partly-documented`, `not-established` or
+  `not-supported`, and the record is refused, never published, when a cell
+  breaks that vocabulary. The runs of each kind come from the proof registry,
+  and a run taken without authorization for its connection step says so
+  there. No record of a run that read names every grant and the role its
+  sign-in held, so a run says the reads completed under that sign-in and never
+  that it held what the cell lists. PnP PowerShell's declarations count as
+  documented and its permission tool's inferences do not, both read at
+  `v3.5.0`. `1.5.0` is archived unchanged and both digests are in the ledger.
+- **The run plan names the cell for the sign-in that run makes**, as a person
+  or as the application, and both for a Graph token handed in through the
+  environment, whose kind the engine cannot know. A run reads Microsoft Graph
+  only with that token or as the application, and the plan never says a
+  person signs in to it. `collector describe`, `rule show` and the help of
+  each grouped read print both cells, and `collector describe` their runs,
+  the sources and what they leave open. The capability map has a column for
+  each.
 
 ### Changed
 
@@ -75,6 +101,29 @@ paths was a refusal that exited as a result.
   words, so no pipeline written with either breaks.
 
 ### Fixed
+
+- **No SharePoint collection is published as needing `Sites.Read.All` for
+  either kind of sign-in.** Seven declared it as their one list. PnP declares
+  it only among an application's alternatives, for every read of one of the
+  seven (`permissions`), for some reads of three (`classification`,
+  `modernity`, `customization`) and for none of the other three (`agents`,
+  `spfx`, `owners`), and nobody signing in was ever asked for it. An application holding it alone was not refused the reads
+  of six of them, which is not reading them: it returned no administrator for
+  a site whose administrator a person's sign-in saw in the same minute. Each
+  cell now names what a source establishes for its kind, and
+  `not-established` where none does.
+- **The single `permissions` list keeps its `1.5.0` meaning**, least privilege
+  as a source establishes it. It names permissions only where every kind of
+  sign-in the engine makes for the collection is documented with the same
+  ones, which holds for `applications`, `service-principals`, `groups`,
+  `conditional-access` and `licensing`, and says `not-established` everywhere
+  else, where it named `User.Read.All` for `guests`, four permissions for
+  `tenant-governance`, `Exchange.ManageAsApp` for `forwarding` and one
+  person's and one application's permission merged for the SharePoint
+  collections: no sign-in holds those lists. The command reference reads it
+  unchanged. The readiness table counts a rule's least privilege as
+  established only for a kind of sign-in under which every read it rests on
+  is documented: 26 of 39, down from 30.
 
 - **The tenant gate counted a rule as run against a tenant when only its
   collector had been.** It read proof from the collector, so a rule added to a

@@ -3,7 +3,7 @@
  "rules": 39,
  "rule_ready": 39,
  "collectable": 39,
- "least_privilege_established": 30,
+ "least_privilege_established": 26,
  "tenant_proven": 39,
  "product_path": 18,
  "by_service": {
@@ -28,6 +28,10 @@
     "Policy.Read.All"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -67,6 +71,10 @@
     "Policy.Read.All"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -106,6 +114,10 @@
     "Policy.Read.All"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -143,12 +155,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -186,12 +198,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -229,12 +241,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -272,12 +284,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -315,12 +327,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -358,12 +370,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -401,12 +413,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -444,12 +456,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -487,12 +499,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -530,12 +542,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -573,12 +585,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -616,12 +628,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -659,12 +671,12 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "Policy.Read.AuthenticationMethod",
-    "RoleManagement.Read.Directory",
-    "User.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -700,9 +712,13 @@
     "Get-RemoteDomain"
    ],
    "permissions": [
-    "Exchange.ManageAsApp"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -738,9 +754,13 @@
     "Get-RemoteDomain"
    ],
    "permissions": [
-    "Exchange.ManageAsApp"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -778,7 +798,10 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -814,9 +837,10 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -852,9 +876,10 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -890,9 +915,10 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -928,9 +954,10 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -966,9 +993,10 @@
     "Get-PnPListItem"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1004,9 +1032,10 @@
     "Get-PnPListItem"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1042,9 +1071,10 @@
     "Get-PnPListItem"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1082,9 +1112,10 @@
     "Get-PnPPage"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1122,9 +1153,10 @@
     "Get-PnPPage"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1162,9 +1194,10 @@
     "Get-PnPPage"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1202,9 +1235,12 @@
     "Get-PnPTenantSite -Identity"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "permission_established": true,
+   "permission_established_as": [
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1244,7 +1280,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1284,7 +1324,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1321,7 +1365,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1358,7 +1406,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1398,7 +1450,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1438,10 +1494,10 @@
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
-    "Sites.Read.All",
     "not-established"
    ],
    "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1481,10 +1537,10 @@
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
-    "Sites.Read.All",
     "not-established"
    ],
    "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1521,7 +1577,11 @@
    "permissions": [
     "not-established"
    ],
-   "permission_established": false,
+   "permission_established": true,
+   "permission_established_as": [
+    "delegated",
+    "application"
+   ],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,
@@ -1557,9 +1617,10 @@
     "Get-PnPApp"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
-   "permission_established": true,
+   "permission_established": false,
+   "permission_established_as": [],
    "checks": {
     "basis_explicit": true,
     "source_cited": true,

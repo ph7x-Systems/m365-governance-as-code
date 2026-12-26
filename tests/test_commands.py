@@ -177,8 +177,12 @@ def test_show_rule_prints_the_collector_permissions_and_not_its_own(capsys):
     assert feeding
     _, out, _ = run(capsys, "show-rule", "SPO-SHARE-003", "--rules", str(RULES))
     section = out.split("ACQUIRED", 1)[1]
+    from m365_governance import access
+
     for chosen in feeding:
-        assert f"Permissions  {', '.join(chosen['permissions'])}" in section
+        for label, kind in (("Person", "delegated"), ("Application", "application")):
+            summary = access.summary(chosen["access"][kind])
+            assert f"{label:<12} {summary}" in section
 
 
 def test_show_rule_says_when_no_collector_produces_the_evidence(capsys, tmp_path):

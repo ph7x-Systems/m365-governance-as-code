@@ -35,6 +35,7 @@
     "https://ph7x.com/schemas/m365-governance/capability-manifest/1.3.0": "ddb56df1893d3a25b5554136732014a05e1a08ea73140bbe5a7870e20d55160a",
     "https://ph7x.com/schemas/m365-governance/capability-manifest/1.4.0": "ee7165f11b46c461a31142145ec6ef7237d419fc85a85466f6d17a1ea4a92bd3",
     "https://ph7x.com/schemas/m365-governance/capability-manifest/1.5.0": "be532d0daa1252df6a456a0c4aa3a9e05ead10c10345c7ce11475a7c40b11d0f",
+    "https://ph7x.com/schemas/m365-governance/capability-manifest/1.6.0": "1971d68c0acaf44e6c8df1c14087683f03579449a6d93a39aa722a5970b39325",
     "https://ph7x.com/schemas/m365-governance/collection/1.0.0": "6283a2f038717dad38ce892ed18ae0c0682fd70833cda43d340bdbba9faa6c4a",
     "https://ph7x.com/schemas/m365-governance/collection/2.0.0": "08f1d5e2ea29a90bb7ded4d3d8b3051c27dcc314e021534f592e4aa217663912",
     "https://ph7x.com/schemas/m365-governance/command-reference/1.0.0": "870eea1a6ef83c6262a61c7976196f2249ee56744091136a0bd47ad74c6e7be0",

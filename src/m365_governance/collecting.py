@@ -189,7 +189,16 @@ class Slice:
     #: names paths, and a consumer asking "what does this product touch" was
     #: reading a prose table that nothing kept true.
     reads: tuple[str, ...] = ()
-    #: Least privilege for this slice, as Microsoft documents it.
+    #: The scopes this engine asks for when it signs a person in, where it
+    #: names any. The Graph collectors ask for these, and the licensing
+    #: collector asks Microsoft Graph PowerShell for the same list; the
+    #: SharePoint and Exchange collectors name none, so this is empty for them.
+    #:
+    #: WHAT EACH KIND OF SIGN-IN NEEDS IS NOT THIS. It was, as one list for two
+    #: identities, and under SharePoint it said `Sites.Read.All`, which PnP
+    #: declares only for an application, and for some of those reads only.
+    #: `data/access.json` holds a cell per kind with its resource, role and
+    #: source, and a test holds these scopes to the delegated cell.
     permissions: tuple[str, ...] = ()
     #: What a run against a real tenant has established, as a value rather
     #: than a sentence. See `Live`.
@@ -362,7 +371,6 @@ SLICES = {
             describes="the Copilot agents in one site, and the sources each declares",
             shaped_like="site-agents-with-sources",
             reads=("Get-PnPWeb", "Get-PnPCopilotAgent"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "sites",
@@ -385,13 +393,11 @@ SLICES = {
             describes="every site this identity can enumerate",
             shaped_like="site-storage-comfortable",
             reads=("Get-PnPTenantSite",),
-            # NOT ESTABLISHED, and deliberately empty. This declared
-            # `AllSites.FullControl`, which is not an application role in the
-            # Entra model at all: it is a name from the retired ACS one. The
-            # tenant read was refused with Sites.Read.All on the administration
-            # surface as well as the site one, so the surface is not the
-            # reason and the minimum is simply unknown. An invented name is
-            # worse than an admitted gap.
+            # WHAT EACH SIGN-IN NEEDS IS THE ACCESS RECORD'S. This declared
+            # `AllSites.FullControl` once, as though an application held it,
+            # and it is a delegated permission and no application role. The
+            # admin API's own page names both kinds, each on SharePoint's
+            # resource, and `data/access.json` carries them with that page.
             permissions=(),
         ),
         Slice(
@@ -404,7 +410,6 @@ SLICES = {
             describes="who administers one site",
             shaped_like="site-named-and-group-admins",
             reads=("Get-PnPWeb", "Get-PnPSiteCollectionAdmin"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "modernity",
@@ -415,7 +420,6 @@ SLICES = {
             describes="how one site is built: template, branding, publishing",
             shaped_like="site-modern-publishing-on",
             reads=("Get-PnPWeb", "Get-PnPList", "Get-PnPFeature", "Get-PnPPage"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "sharing",
@@ -475,7 +479,6 @@ SLICES = {
             describes="what a site records about the kind of content it holds",
             shaped_like="site-class-group-unlabelled",
             reads=("Get-PnPWeb", "Get-PnPSite"),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "permissions",
@@ -491,7 +494,6 @@ SLICES = {
             # and it feeds three.
             also_shaped_like=("list-scopes-within-recommended",),
             reads=("Get-PnPList", "Get-PnPListItem"),
-            permissions=("Sites.Read.All",),
         ),
         # SpfxCatalog only. The catalog is one call and feeds SPO-SPFX-001;
         # SpfxPages is a second, expensive mode whose evidence no rule reads
@@ -506,7 +508,6 @@ SLICES = {
             describes="a site's app catalog: which solutions lag their version",
             shaped_like="site-spfx-behind",
             reads=("Get-PnPWeb", "Get-PnPApp"),
-            permissions=("Sites.Read.All",),
             # A tenant address is not required and is not ignored: with one
             # this reads the tenant app catalog, without one the site's own.
             optional_tenant=True,
@@ -846,7 +847,6 @@ SLICES = {
                 "Get-HostedOutboundSpamFilterPolicy",
                 "Get-RemoteDomain",
             ),
-            permissions=("Exchange.ManageAsApp",),
             # THE SECOND SURFACE IS NAMED AND HAS NOT BEEN RUN. Microsoft Graph
             # exposes `hostedOutboundSpamFilterPolicy` through Tenant
             # Configuration Management, carrying `AutoForwardingMode` -- so the
@@ -893,7 +893,6 @@ SLICES = {
                 "Get-PnPTenantCdnOrigin -CdnType Public|Private",
                 "Get-PnPTenantCdnPolicies -CdnType Public",
             ),
-            permissions=("Sites.FullControl.All",),
         ),
         Slice(
             "sites-sharing",
@@ -1013,7 +1012,6 @@ SLICES = {
                 # which no site read returns. Undeclared until 2026-12-26.
                 "Get-PnPTenantSite -Identity",
             ),
-            permissions=("Sites.Read.All",),
         ),
         Slice(
             "licensing",

@@ -40,6 +40,7 @@ from pathlib import Path
 from . import (
     COMMAND,
     __version__,
+    access,
     applications,
     assessment,
     bundling,
@@ -1985,7 +1986,13 @@ def _cmd_run(args) -> int:
         certificate=bool(args.certificate_path),
     )
     doing = running.attempted(steps)
-    sys.stderr.write(running.describe(steps))
+    sys.stderr.write(
+        running.describe(
+            steps,
+            certificate=bool(args.certificate_path),
+            token=bool(os.environ.get(graph_slice.TOKEN_VARIABLE)),
+        )
+    )
     # What this run's selection needs and this machine could not attempt. A
     # target's own scope (no site, no admin address), a collection no selected
     # rule reads and the operator's `--only` are printed in the plan and are not
@@ -2628,6 +2635,9 @@ def _collectors(rules: Path | None = None) -> list[dict]:
                 "reads": list(collector.get("reads") or chosen.reads),
                 "permissions": list(collector.get("permissions") or [])
                 or ["not-established"],
+                # What each kind of sign-in needs, as the manifest publishes it:
+                # the list above cannot say which sign-in holds which.
+                "access": collector.get("access") or access.published(name),
                 "needs": [
                     flag
                     for flag, wanted in (
@@ -2686,6 +2696,18 @@ def _reached(stages: dict) -> str:
     return f"{first} {stages.get(first, 'not-attempted')}"
 
 
+def _runs(observed: list[dict]) -> str:
+    """The runs of one kind of sign-in, with an authorization caveat kept."""
+    if not observed:
+        return "no run of this kind recorded"
+    return "run " + ", ".join(
+        f"{run['observed_at']} ({run['authorization']})"
+        if run.get("authorization")
+        else run["observed_at"]
+        for run in observed
+    )
+
+
 def _acquisition_lines(
     chosen: dict, indent: str = "  ", between: list[str] | None = None
 ) -> list[str]:
@@ -2696,10 +2718,17 @@ def _acquisition_lines(
     permission a rule needs is never typed a second time: it is the
     collector's, read from the same catalogue entry."""
     state = chosen["live_validation_state"]
+    person, application = (chosen["access"][kind] for kind in access.KINDS)
     return [
         f"{indent}Service      {chosen['service']} ({chosen['source']})",
         f"{indent}Reads        {'; '.join(chosen['reads']) or 'not recorded'}",
-        f"{indent}Permissions  {', '.join(chosen['permissions'])}",
+        # PER KIND OF SIGN-IN. One `Permissions` line described two
+        # identities, and was right for one of them at best.
+        f"{indent}Person       {access.summary(person)}",
+        f"{indent}             through {person['signs_in_through']}; "
+        f"{_runs(person['observed'])}",
+        f"{indent}Application  {access.summary(application)}",
+        f"{indent}             {_runs(application['observed'])}",
         f"{indent}Needs        {' '.join(chosen['needs']) or 'the connection only'}",
         *(between or []),
         f"{indent}State        {state}: {_VERIFIED.get(state, state)}",
@@ -2822,6 +2851,17 @@ def _cmd_collector(args) -> int:
             ],
         ),
     ]
+    # WHAT THE SOURCES LEAVE OPEN, per kind of sign-in, with the pages that
+    # say it: a permission somebody is asked to grant is checkable or it is
+    # an assertion.
+    lines += ["", f"  What the sources say, read {chosen['access']['checked']}:"]
+    for kind, label in (
+        ("delegated", "As a person"),
+        ("application", "As the application"),
+    ):
+        found = chosen["access"][kind]
+        lines.append(f"    {label}: {found['requirement']}. {found['gap']}".rstrip())
+        lines += [f"      {source}" for source in found["sources"]]
     # THE SECOND SURFACE, in the capability map's words, so the two never say
     # it differently: what the same facts could be read from, whether they
     # were compared, and what a comparison found.
@@ -4107,7 +4147,10 @@ def _read_help(given: list[str]) -> str | None:
         {},
     )
     collector = entry.get("collector", {})
-    permissions = collector.get("permissions") or ["not-established"]
+    # PER KIND OF SIGN-IN, as `collector describe` prints it. One `Permissions`
+    # line described two identities, and was right for one of them at best.
+    held = collector.get("access") or access.published(flat[1])
+    person, application = held["delegated"], held["application"]
     name = f"{_invoked_as()} {group.name} {' '.join(path)}"
     address = "--site-url SITE" if chosen.needs_site else ""
     if chosen.needs_tenant:
@@ -4116,8 +4159,8 @@ def _read_help(given: list[str]) -> str | None:
     rules = ", ".join(entry.get("consumed_by") or []) or "none yet"
     if chosen.source == "graph":
         signs_in = (
-            "as the active connection (`login`) for the scope above, or with "
-            "a certificate, or with a token the operator supplies"
+            "as the active connection (`login`) for the scope beside Person, or "
+            "with a certificate, or with a token the operator supplies"
         )
     elif chosen.collector.name == collecting.COLLECTOR.name:
         signs_in = "as the active connection (`login`), or with --client-id"
@@ -4132,7 +4175,9 @@ def _read_help(given: list[str]) -> str | None:
             f"  {chosen.describes}.",
             "",
             f"  Reads        {', '.join(collector.get('reads') or ['not recorded'])}",
-            f"  Permissions  {', '.join(permissions)}",
+            f"  Person       {access.summary(person)}",
+            f"               through {person['signs_in_through']}",
+            f"  Application  {access.summary(application)}",
             f"  Needs        {address or 'no address beyond the connection'}",
             f"  Signs in     {signs_in}",
             f"  Feeds rules  {rules}",
@@ -4144,9 +4189,9 @@ def _read_help(given: list[str]) -> str | None:
             f"  {example} --evidence-out ./evidence",
             "",
             "What is printed is a view. --evidence-out keeps the evidence, which",
-            "is what rules evaluate. `not-established` under Permissions means",
-            "no least-privilege set has been proved for this read, not that it",
-            "needs none.",
+            "is what rules evaluate. `not-established` beside Person or",
+            "Application means no source has settled what that sign-in needs",
+            "for this read, not that it needs nothing.",
             "",
             f"Every option: {_invoked_as()} collect {flat[1]} --help",
             "(the same command)",

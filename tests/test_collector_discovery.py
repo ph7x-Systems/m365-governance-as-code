@@ -17,7 +17,10 @@ def test_every_collector_is_listed_with_a_command_that_runs_it(capsys):
     listed = _listed(capsys)
     assert set(listed) == set(collecting.SLICES)
     assert listed["hubs"]["command"] == "m365g spo hub list"
-    assert listed["guests"]["permissions"] == ["User.Read.All"]
+    assert listed["groups"]["permissions"] == ["GroupMember.Read.All"]
+    # One list for two kinds of sign-in names a permission only where both
+    # are documented with it: a person's read of the guests is not.
+    assert listed["guests"]["permissions"] == ["not-established"]
     # A permission nobody established is said to be that, never left empty.
     assert all(c["permissions"] for c in listed.values())
 

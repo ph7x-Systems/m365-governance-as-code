@@ -56,13 +56,29 @@ def test_each_capability_carries_what_its_slice_declares():
 
 
 def test_a_permission_nobody_established_says_so_rather_than_being_empty():
-    """An invented permission is worse than an admitted gap: somebody grants it."""
+    """An invented permission is worse than an admitted gap: somebody grants it.
+
+    The single list is derived from the access record, and names a permission
+    only where every kind of sign-in the engine makes for the collection is
+    documented with the same ones: a list merged from two kinds is held by
+    neither."""
+    from m365_governance import access
+
     for capability in MANIFEST["capabilities"]:
+        name = capability["name"]
         permissions = capability["collector"]["permissions"]
-        assert permissions, capability["name"]
-        chosen = collecting.SLICES[capability["name"]]
-        if not chosen.permissions:
-            assert permissions == ["not-established"]
+        assert permissions == access.flat(name), name
+        if permissions == ["not-established"]:
+            continue
+        made = [
+            access.cell(name, kind)
+            for kind in access.KINDS
+            if access.cell(name, kind)["requirement"] != "not-supported"
+        ]
+        assert made, name
+        for found in made:
+            assert found["requirement"] == "documented", name
+            assert sorted(access.names(found)) == sorted(permissions), name
 
 
 def test_the_rules_a_capability_supports_are_the_ones_that_can_decide():

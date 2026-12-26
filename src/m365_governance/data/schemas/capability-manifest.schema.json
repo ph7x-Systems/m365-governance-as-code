@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.5.0",
+  "$id": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.6.0",
   "title": "Capability manifest",
   "description": "What this engine can do, in one document a consumer can read without cloning it. WHY IT EXISTS. Every fact in here already lived somewhere: the slice registry knew the collectors, the rule files knew the rules and their basis, the schema registry knew the contracts, and each slice knew what a real tenant had established about it. Nothing joined them, so any consumer wanting the whole picture rebuilt it by hand — and a hand-built copy of a fact this engine owns is a second authority that goes stale in silence. IT IS DERIVED AND NEVER STORED. There is no file in the tree to refresh and no generator to forget: it is computed from the objects it describes at the moment it is asked for, so it cannot drift from them. WHAT IT IS NOT: state, a queue or a roadmap. A capability is here because it is implemented and shipping. Planned work has no entry, and a capability nobody has run against a tenant says exactly that in `live_validation` rather than being left out to look better.",
   "type": "object",
@@ -17,7 +17,7 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "const": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.5.0",
+      "const": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.6.0",
       "description": "The exact contract this document claims, which must be the $id of the schema validating it."
     },
     "engine_version": {
@@ -120,6 +120,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "access",
         "kind",
         "live_validation",
         "live_validation_state",
@@ -154,7 +155,7 @@
             "type": "string"
           },
           "minItems": 1,
-          "description": "Least privilege, as a source establishes it. `not-established` is a real answer and appears where no source has settled it: an invented permission would be worse than an admitted gap, because somebody would grant it."
+          "description": "Least privilege, as a source establishes it. `not-established` is a real answer and appears where no source has settled it: an invented permission would be worse than an admitted gap, because somebody would grant it. One list is that only where every kind of sign-in this engine makes for the collection is `documented` in `access` with the same permissions, which it then names without their resource; anywhere else it is `not-established`, and `access` says what each kind needs, with the resource, the role and the source."
         },
         "live_validation": {
           "type": "string",
@@ -299,6 +300,9 @@
               }
             }
           }
+        },
+        "access": {
+          "$ref": "#/$defs/access"
         }
       }
     },
@@ -521,6 +525,296 @@
         "withholds": {
           "type": "string",
           "description": "What this engine refuses to conclude here even when it can observe it, and why. Empty where nothing has been decided yet."
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application",
+        "checked",
+        "delegated"
+      ],
+      "description": "WHAT EACH KIND OF SIGN-IN NEEDS. A collection is run by a person signing in or by an application holding a certificate, and they need different things: a person holds delegated permissions and, where a source names one, a role, and an application holds application permissions and, for Exchange Online, a role group of its own. One list of permissions described both and was right for one at best. Each cell comes from the engine's access record with the sources that establish it; `observed` comes from the proof registry.",
+      "properties": {
+        "checked": {
+          "type": "string",
+          "format": "date",
+          "description": "The day the sources were read."
+        },
+        "delegated": {
+          "$ref": "#/$defs/access_delegated"
+        },
+        "application": {
+          "$ref": "#/$defs/access_application"
+        }
+      }
+    },
+    "access_delegated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gap",
+        "observed",
+        "permissions",
+        "requirement",
+        "roles",
+        "signs_in_through",
+        "sources"
+      ],
+      "description": "A person signing in: delegated permissions, and the role the person holds where a source names one.",
+      "properties": {
+        "requirement": {
+          "enum": [
+            "documented",
+            "partly-documented",
+            "not-established"
+          ],
+          "description": "How much of this cell a source settles. `documented`: every read this collection makes. `partly-documented`: some of them, and `gap` says which are not. `not-established`: none, and no permission or role is listed, because one listed would be granted."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(Microsoft Graph|Office 365 SharePoint Online|Office 365 Exchange Online): \\S+$"
+          },
+          "description": "Each named with its resource, because SharePoint and Microsoft Graph publish permissions under the same names and a grant on the wrong one grants nothing the read uses. Held together, and between them they cover the reads a source documents; where a source lists alternatives, the least is named."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Alternatives, the narrowest first: any one of them, with the permissions, is what a source documents as enough."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^https://"
+          },
+          "description": "The pages that establish this cell."
+        },
+        "gap": {
+          "type": "string",
+          "description": "What the sources leave open, and anything measured about it."
+        },
+        "signs_in_through": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The application the person signs in through, which is where the delegated permissions are consented. The Exchange and licensing collectors hand their module no application, and each module signs the person in through its own."
+        },
+        "observed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/access_observation"
+          },
+          "description": "The runs of this kind whose reads the proof registry records as made, DERIVED from it. A run says the reads completed under this kind of sign-in, never that it held what this cell lists: no record of a run that read names every grant and the role its sign-in held. Empty is a real answer."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "enum": [
+                  "not-established",
+                  "not-supported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "maxItems": 0
+              },
+              "roles": {
+                "maxItems": 0
+              },
+              "gap": {
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "enum": [
+                  "documented",
+                  "partly-documented"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "const": "partly-documented"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "gap": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "access_application": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gap",
+        "observed",
+        "permissions",
+        "requirement",
+        "roles",
+        "sources"
+      ],
+      "description": "An application holding a certificate: application permissions, and for Exchange Online a role on its service principal.",
+      "properties": {
+        "requirement": {
+          "enum": [
+            "documented",
+            "partly-documented",
+            "not-established",
+            "not-supported"
+          ],
+          "description": "How much of this cell a source settles. `documented`: every read this collection makes. `partly-documented`: some of them, and `gap` says which are not. `not-established`: none, and no permission or role is listed, because one listed would be granted. `not-supported`: this engine makes no application sign-in for the collection."
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(Microsoft Graph|Office 365 SharePoint Online|Office 365 Exchange Online): \\S+$"
+          },
+          "description": "Each named with its resource, because SharePoint and Microsoft Graph publish permissions under the same names and a grant on the wrong one grants nothing the read uses. Held together, and between them they cover the reads a source documents; where a source lists alternatives, the least is named, except SharePoint's Sites.Selected, which reads nothing until each site is granted to the application and is named in `gap` instead."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Alternatives, the narrowest first: any one of them, with the permissions, is what a source documents as enough."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^https://"
+          },
+          "description": "The pages that establish this cell."
+        },
+        "gap": {
+          "type": "string",
+          "description": "What the sources leave open, and anything measured about it."
+        },
+        "observed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/access_observation"
+          },
+          "description": "The runs of this kind whose reads the proof registry records as made, DERIVED from it. A run says the reads completed under this kind of sign-in, never that it held what this cell lists: no record of a run that read names every grant and the role its sign-in held. Empty is a real answer."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "enum": [
+                  "not-established",
+                  "not-supported"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "maxItems": 0
+              },
+              "roles": {
+                "maxItems": 0
+              },
+              "gap": {
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "enum": [
+                  "documented",
+                  "partly-documented"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "requirement": {
+                "const": "partly-documented"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "gap": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "access_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_at"
+      ],
+      "description": "One run of this kind of sign-in, as the proof registry records it.",
+      "properties": {
+        "observed_at": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of the run."
+        },
+        "authorization": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Present where the proof record states one. A run made without authorization for its connection step stays a run, and says so here, because the breach travels with the observation."
         }
       }
     }

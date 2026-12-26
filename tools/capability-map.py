@@ -37,7 +37,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from m365_governance import capabilities  # noqa: E402
+from m365_governance import access, capabilities  # noqa: E402
 
 RULES = ROOT / "src" / "m365_governance" / "data" / "rules"
 REGISTER = ROOT / "src" / "m365_governance" / "data" / "candidate-surfaces.json"
@@ -88,7 +88,7 @@ def collected(manifest: dict) -> list[dict]:
                 "area": c["name"],
                 "endpoints": col["reads"],
                 "api_version": api_version(col),
-                "permissions": col["permissions"],
+                "access": col["access"],
                 "resource": c["produces"]["resource_type"],
                 "rules": c.get("consumed_by", []),
                 "live": col["live_validation_state"],
@@ -125,24 +125,38 @@ def render(manifest: dict, register: dict) -> str:
 
     add("## Collected today")
     add("")
-    add("| Service | Area | API | Least privilege | Produces | Rules | Live |")
-    add("| --- | --- | --- | --- | --- | --- | --- |")
+    add(
+        "| Service | Area | API | As a person | As the application | Produces "
+        "| Rules | Live |"
+    )
+    add("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in have:
-        perms = ", ".join(r["permissions"])
+        person, application = (
+            access.summary(r["access"][kind]) for kind in access.KINDS
+        )
         add(
             f"| {SERVICE.get(r['service'], r['service'])} | `{r['area']}` | "
-            f"{r['api_version']} | {cell(perms)} | `{r['resource']}` | "
-            f"{len(r['rules'])} | {r['live']} |"
+            f"{r['api_version']} | {cell(person)} | {cell(application)} | "
+            f"`{r['resource']}` | {len(r['rules'])} | {r['live']} |"
         )
     add("")
-    add("### What the manifest does not record")
+    add("### What each kind of sign-in needs")
     add("")
-    add("Whether a capability works with an **application** identity, a")
-    add("**delegated** one, or both. Every collected row above is therefore")
-    add("`not established` on that column, and the candidate rows below carry it")
-    add("because their sources publish it. This is a real gap: the difference")
-    add("decides whether a capability can run unattended, and it is currently")
-    add("discoverable only by running the collector.")
+    add("A person signing in holds delegated permissions and an administrator")
+    add("role; an application holding a certificate holds application")
+    add("permissions and, for Exchange Online, a role group of its own. Each cell")
+    add("is the capability manifest's `collector.access`, read from")
+    add("`src/m365_governance/data/access.json` with the sources that establish")
+    add(
+        "it, sources read "
+        + manifest["capabilities"][0]["collector"]["access"]["checked"]
+        + "."
+    )
+    add("A permission is named with its resource, and roles are alternatives.")
+    add("`not-established` is a requirement nobody has settled, never one that")
+    add("is not needed. A run of a kind says the reads completed under that")
+    add("sign-in, not that it held what the cell lists: no proof record names a")
+    add("grant or a role.")
     add("")
 
     add("## Endpoints, by capability")
@@ -156,6 +170,28 @@ def render(manifest: dict, register: dict) -> str:
         for endpoint in r["endpoints"]:
             add(f"- `{endpoint}`")
         add("")
+        for kind, label in (
+            ("delegated", "As a person"),
+            ("application", "As the application"),
+        ):
+            found = r["access"][kind]
+            runs = ", ".join(
+                run["observed_at"]
+                + (f" ({run['authorization']})" if run.get("authorization") else "")
+                for run in found["observed"]
+            )
+            through = (
+                f" Signs in through {found['signs_in_through']}."
+                if "signs_in_through" in found
+                else ""
+            )
+            needs = access.summary(found, requirement=False)
+            add(
+                f"**{label}** (`{found['requirement']}`)"
+                + (f": {needs}." if needs else ".")
+                + f"{through} Runs: {runs or 'none recorded'}. {found['gap']}".rstrip()
+            )
+            add("")
         if r["limitation"]:
             add(f"**Known limitation.** {r['limitation']}.")
             add("")

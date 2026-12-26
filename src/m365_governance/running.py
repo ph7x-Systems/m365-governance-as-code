@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from . import access
 from .collecting import SLICES, Slice, application_problem, organization_problem
 
 
@@ -187,7 +188,27 @@ def attempted(steps: list[Step]) -> list[Step]:
     return [step for step in steps if step.planned is Planned.ATTEMPT]
 
 
-def describe(steps: list[Step]) -> str:
+def signing_in(step: Step, *, certificate: bool, token: bool) -> tuple[str, ...]:
+    """Which kinds of sign-in one step can make in this run.
+
+    A PowerShell collection signs in as the application when a certificate is
+    given, and signs a person in otherwise. A Microsoft Graph collection never
+    signs a person in during a run: its token is the one handed in through the
+    environment, spent first and either kind, because the engine did not mint
+    it and cannot say whose it is, or one minted from the certificate, as the
+    application. With neither, the plan does not attempt it."""
+    if step.slice.source == "graph":
+        return access.KINDS if token else ("application",)
+    return ("application",) if certificate else ("delegated",)
+
+
+#: How each kind reads in the plan.
+AS = {"delegated": "as a person", "application": "as the application"}
+
+
+def describe(
+    steps: list[Step], *, certificate: bool = False, token: bool = False
+) -> str:
     """The plan, for a person, before anything reaches a tenant."""
     doing = attempted(steps)
     # The widest name sets the column. A fixed sixteen ran `conditional-access`,
@@ -197,24 +218,41 @@ def describe(steps: list[Step]) -> str:
     for step in doing:
         lines.append(f"  run      {step.name:{width}} {step.slice.describes}")
     if doing:
-        # WHAT THE PERSON APPROVING THE PLAN IS ABOUT TO EXERCISE. The plan
-        # named every read and none of the permissions behind them, which a
-        # caller had to collect one `collector describe` at a time. Read from
-        # the slice, the same field the capability manifest publishes, so the
-        # permission is never typed a second time.
+        # WHAT THE PERSON APPROVING THE PLAN IS ABOUT TO EXERCISE, FOR THE
+        # SIGN-IN THIS RUN MAKES. One list per collection described two
+        # identities, and a person signing in and an application holding a
+        # certificate need different things for the same reads. Read from the
+        # access record the capability manifest publishes, so the permission
+        # is never typed a second time.
+        either = any(
+            len(signing_in(step, certificate=certificate, token=token)) > 1
+            for step in doing
+        )
         lines += [
             "",
-            "  Permissions each one needs, as recorded for it (`collector "
-            "describe NAME`).",
-            "  `not-established` is a permission nobody has measured, never one "
-            "that is not",
-            "  needed. The plan reads no grant: `connect` asks the tenant what "
-            "this identity",
-            "  may read.",
+            "  Permissions each one needs for the sign-in this run makes, as "
+            "recorded for it",
+            "  (`collector describe NAME`). A person signs in unless a "
+            "certificate is given,",
+            "  and never to Microsoft Graph, which a run reads with the token in the",
+            "  environment or as the application.",
+            *(
+                [
+                    "  A token in the environment can be either kind, so both "
+                    "are shown for it."
+                ]
+                if either
+                else []
+            ),
+            "  `not-established` is a need no source has settled, never one that "
+            "is not there.",
+            "  The plan reads no grant: `connect` asks the tenant what this "
+            "identity may read.",
         ]
         for step in doing:
-            needs = ", ".join(step.slice.permissions) or "not-established"
-            lines.append(f"  needs    {step.name:{width}} {needs}")
+            for kind in signing_in(step, certificate=certificate, token=token):
+                needs = access.summary(access.cell(step.name, kind))
+                lines.append(f"  needs    {step.name:{width}} {AS[kind]}: {needs}")
     skipped = [s for s in steps if s.planned is not Planned.ATTEMPT]
     if skipped:
         lines.append("")

@@ -75,31 +75,105 @@ def test_what_was_not_attempted_is_written_where_a_person_reads_it():
     assert "is not a resource that is not" in said
 
 
-def test_the_plan_names_the_permissions_of_what_would_run_and_only_those():
-    """What a person approving the plan is about to exercise, read from the
-    same field the capability manifest publishes, and never typed again."""
-    from m365_governance import capabilities
+def _needs(said: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for line in said.splitlines():
+        if line.startswith("  needs    "):
+            out.setdefault(line.split()[1], []).append(line.split(None, 2)[2])
+    return out
 
-    steps = running.plan(site_url=None, tenant_url=TENANT, has_graph_token=True)
+
+def test_the_plan_names_the_permissions_of_what_would_run_and_only_those():
+    """What a person approving the plan is about to exercise, for the sign-in
+    this run makes, read from the access record the manifest publishes and
+    never typed again."""
+    from m365_governance import access
+
+    # No certificate and no token: the plan attempts no Graph collection, and
+    # the flags given to it and to the plan's text are the ones `run` gives.
+    steps = running.plan(site_url=SITE, tenant_url=TENANT, has_graph_token=False)
     said = running.describe(steps)
-    needs = {
-        line.split()[1]: line.split(None, 2)[2]
-        for line in said.splitlines()
-        if line.startswith("  needs    ")
-    }
-    published = {
-        c["name"]: c["collector"]["permissions"]
-        for c in capabilities.manifest(None)["capabilities"]
-        if "collector" in c
-    }
+    needs = _needs(said)
 
     assert set(needs) == {step.name for step in running.attempted(steps)}
+    assert needs
     for name, granted in needs.items():
-        assert granted == ", ".join(published[name])
-    assert needs["tenant-governance"].startswith("Policy.Read.All")
+        # A person signs in, and only that cell is shown.
+        assert granted == [
+            f"as a person: {access.summary(access.cell(name, 'delegated'))}"
+        ]
     # A permission nobody measured is said to be that, not left blank.
-    assert needs["sites"] == "not-established"
+    assert needs["owners"] == ["as a person: not-established"]
+    # And a permission is never named without the resource it is granted on.
+    assert needs["sites"] == [
+        "as a person: Office 365 SharePoint Online AllSites.FullControl; "
+        "as SharePoint Administrator"
+    ]
     assert "`connect` asks the tenant" in said
+
+
+def test_a_certificate_plan_names_what_the_application_needs():
+    """A run that names the certificate signs in as the application for every
+    collection it attempts, and asks for no person's permission."""
+    from m365_governance import access
+
+    steps = running.plan(
+        site_url=None, tenant_url=TENANT, has_graph_token=True, certificate=True
+    )
+    needs = _needs(running.describe(steps, certificate=True))
+
+    assert needs
+    assert "licensing" not in needs
+    for name, granted in needs.items():
+        assert granted == [
+            f"as the application: {access.summary(access.cell(name, 'application'))}"
+        ]
+    assert needs["sites"] == [
+        "as the application: Office 365 SharePoint Online Sites.FullControl.All"
+    ]
+
+
+def test_a_token_from_the_environment_is_shown_as_either_kind():
+    """The engine did not mint a token it was handed and cannot say whose it
+    is, so a Graph collection shows both cells and says why."""
+    steps = running.plan(site_url=None, tenant_url=TENANT, has_graph_token=True)
+    said = running.describe(steps, token=True)
+    needs = _needs(said)
+
+    assert [line.split(":")[0] for line in needs["groups"]] == [
+        "as a person",
+        "as the application",
+    ]
+    assert needs["tenant-governance"][0].startswith(
+        "as a person: Microsoft Graph Policy.Read.All"
+    )
+    # The SharePoint collections still sign a person in.
+    assert [line.split(":")[0] for line in needs["sites"]] == ["as a person"]
+    assert "can be either kind" in said
+
+
+def test_a_run_never_signs_a_person_in_to_microsoft_graph():
+    """`run` reads Microsoft Graph with the token in the environment or one it
+    mints from the certificate, and never acquires a delegated one, so the plan
+    shows no person's cell for a Graph collection unless a token of unknown
+    kind was handed in."""
+    steps = running.plan(
+        site_url=None, tenant_url=TENANT, has_graph_token=True, certificate=True
+    )
+    graph = [s for s in running.attempted(steps) if s.slice.source == "graph"]
+
+    assert graph
+    for step in graph:
+        for certificate in (False, True):
+            assert running.signing_in(step, certificate=certificate, token=False) == (
+                "application",
+            )
+            assert running.signing_in(step, certificate=certificate, token=True) == (
+                "delegated",
+                "application",
+            )
+    said = running.describe(steps, certificate=True)
+    assert "never to Microsoft Graph" in said
 
 
 def test_a_plan_that_runs_nothing_names_no_permission():

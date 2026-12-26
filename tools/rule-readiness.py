@@ -175,12 +175,35 @@ def endpoints(caps: list[str], by_name: dict) -> list[tuple[str, str]]:
 def permissions(caps: list[str], by_name: dict) -> list[str]:
     """The least privilege each surface needs, as the collector records it.
 
+    The manifest's single list, which names a permission only where every
+    kind of sign-in the collector makes is documented with the same ones, so
+    nothing here merges a person's needs with an application's.
+
     `not-established` is kept rather than filtered. It is a recorded answer:
     the manifest's own comment says least privilege is written where a source
     establishes it and invented nowhere, and a gate that demanded a scope here
     would be asking somebody to make one up."""
     return [
         p for c in caps if c in by_name for p in by_name[c]["collector"]["permissions"]
+    ]
+
+
+def established_as(caps: list[str], by_name: dict) -> list[str]:
+    """The kinds of sign-in under which a source documents every read a rule
+    rests on.
+
+    PER KIND, AND ONLY WHERE IT IS DOCUMENTED. This counted a rule as
+    established when its collectors named any permission, and under SharePoint
+    the name was `Sites.Read.All`, which PnP declares only for an application,
+    and for some of those reads and not others. A
+    `partly-documented` cell names a permission and leaves a read open, so it
+    establishes nothing for the rule either."""
+    feeding = [by_name[c]["collector"]["access"] for c in caps if c in by_name]
+    return [
+        kind
+        for kind in ("delegated", "application")
+        if feeding
+        and all(cell[kind]["requirement"] == "documented" for cell in feeding)
     ]
 
 
@@ -277,7 +300,8 @@ def readiness(
         "capabilities": caps,
         "endpoints": [read for _, read in reads],
         "permissions": sorted(set(scopes)),
-        "permission_established": bool(scopes) and "not-established" not in scopes,
+        "permission_established": bool(established_as(caps, by_name)),
+        "permission_established_as": established_as(caps, by_name),
         "checks": checks,
         "rule_ready": all(checks.values()),
         "tenant_proven": tenant,
@@ -347,7 +371,7 @@ def as_text(table: dict) -> str:
         "",
         f"  {table['collectable']} collectable · "
         f"{table['least_privilege_established']} with least privilege "
-        f"established",
+        f"documented for one kind of sign-in at least",
         "  " + " · ".join(f"{n} {s}" for s, n in table["by_service"].items()),
     ]
     unfinished = [r for r in table["detail"] if not r["rule_ready"]]

@@ -201,7 +201,7 @@
     "GET /v1.0/users?$filter=userType eq 'Guest' ($select of six properties, none of which names a person)"
    ],
    "permissions": [
-    "User.Read.All"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -306,10 +306,7 @@
     "GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)"
    ],
    "permissions": [
-    "Policy.Read.All",
-    "RoleManagement.Read.Directory",
-    "Policy.Read.AuthenticationMethod",
-    "User.Read.All"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -374,7 +371,7 @@
     "Get-RemoteDomain"
    ],
    "permissions": [
-    "Exchange.ManageAsApp"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -664,7 +661,7 @@
     "Get-PnPCopilotAgent"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -699,7 +696,7 @@
     "Get-PnPTenantCdnPolicies -CdnType Public"
    ],
    "permissions": [
-    "Sites.FullControl.All"
+    "not-established"
    ],
    "needs": [
     "--tenant-url"
@@ -732,7 +729,7 @@
     "Get-PnPSite"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -772,7 +769,7 @@
     "Get-PnPTenantSite -Identity"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -841,7 +838,7 @@
     "Get-PnPPage"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -878,7 +875,7 @@
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -914,7 +911,7 @@
     "Get-PnPListItem"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"
@@ -1130,7 +1127,7 @@
     "Get-PnPApp"
    ],
    "permissions": [
-    "Sites.Read.All"
+    "not-established"
    ],
    "needs": [
     "--site-url"

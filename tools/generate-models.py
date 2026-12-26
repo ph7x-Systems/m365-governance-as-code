@@ -158,6 +158,9 @@ CONSTRAINT = {
     # to list. `maximum` arriving is what exposed it.
     "minimum",
     "maximum",
+    # A list that must be empty in one branch: the access record lists no
+    # permission where none is established, and a C# list cannot say so.
+    "maxItems",
 }
 
 PRIMITIVE = {

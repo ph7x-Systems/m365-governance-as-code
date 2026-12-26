@@ -8,47 +8,56 @@ is derived from the capability manifest and the candidate half from
 
 ## Collected today
 
-| Service | Area | API | Least privilege | Produces | Rules | Live |
-| --- | --- | --- | --- | --- | --- | --- |
-| Microsoft Entra ID | `applications` | v1.0 | Application.Read.All | `tenant` | 0 | full |
-| Microsoft Entra ID | `conditional-access` | v1.0 | Policy.Read.All | `conditional-access-policy` | 3 | full |
-| Microsoft Entra ID | `groups` | v1.0 | GroupMember.Read.All | `tenant` | 0 | full |
-| Microsoft Entra ID | `guests` | v1.0 | User.Read.All | `tenant` | 0 | full |
-| Microsoft Entra ID | `service-principals` | v1.0 | Application.Read.All | `tenant` | 0 | full |
-| Microsoft Entra ID | `tenant-governance` | v1.0 | Policy.Read.All, RoleManagement.Read.Directory, Policy.Read.AuthenticationMethod, User.Read.All | `authorization-policy` | 13 | full |
-| Exchange Online | `forwarding` | powershell | Exchange.ManageAsApp | `tenant` | 2 | full |
-| Microsoft 365 | `licensing` | powershell + v1.0 | LicenseAssignment.Read.All, User.Read.All, Reports.Read.All, ReportSettings.Read.All | `tenant` | 0 | partial |
-| SharePoint Online | `activity` | powershell | not-established | `site` | 1 | full |
-| SharePoint Online | `agents` | powershell | Sites.Read.All | `site` | 0 | full |
-| SharePoint Online | `brand-center` | powershell | Sites.FullControl.All | `tenant` | 0 | full |
-| SharePoint Online | `classification` | powershell | Sites.Read.All | `site` | 4 | full |
-| SharePoint Online | `customization` | powershell | Sites.Read.All | `site` | 1 | full |
-| SharePoint Online | `hubs` | powershell | not-established | `tenant` | 0 | full |
-| SharePoint Online | `modernity` | powershell | Sites.Read.All | `site` | 3 | full |
-| SharePoint Online | `owners` | powershell | Sites.Read.All | `site` | 2 | full |
-| SharePoint Online | `permissions` | powershell | Sites.Read.All | `list` | 3 | full |
-| SharePoint Online | `sharing` | powershell | not-established | `site` | 3 | full |
-| SharePoint Online | `sites` | powershell | not-established | `site` | 1 | full |
-| SharePoint Online | `sites-guests` | powershell | not-established | `site` | 0 | full |
-| SharePoint Online | `sites-owners` | powershell | not-established | `site` | 2 | full |
-| SharePoint Online | `sites-sharing` | powershell | not-established | `site` | 3 | full |
-| SharePoint Online | `spfx` | powershell | Sites.Read.All | `site` | 1 | partial |
-| SharePoint Online | `tenant-sharing` | powershell | not-established | `tenant` | 2 | full |
+| Service | Area | API | As a person | As the application | Produces | Rules | Live |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Microsoft Entra ID | `applications` | v1.0 | Microsoft Graph Application.Read.All; as Global Reader | Microsoft Graph Application.Read.All | `tenant` | 0 | full |
+| Microsoft Entra ID | `conditional-access` | v1.0 | Microsoft Graph Policy.Read.All; as Global Reader | Microsoft Graph Policy.Read.All | `conditional-access-policy` | 3 | full |
+| Microsoft Entra ID | `groups` | v1.0 | Microsoft Graph GroupMember.Read.All; as Directory Readers | Microsoft Graph GroupMember.Read.All | `tenant` | 0 | full |
+| Microsoft Entra ID | `guests` | v1.0 | Microsoft Graph User.Read.All (partly-documented) | Microsoft Graph User.Read.All | `tenant` | 0 | full |
+| Microsoft Entra ID | `service-principals` | v1.0 | Microsoft Graph Application.Read.All; as Global Reader | Microsoft Graph Application.Read.All | `tenant` | 0 | full |
+| Microsoft Entra ID | `tenant-governance` | v1.0 | Microsoft Graph Policy.Read.All, RoleManagement.Read.Directory, Policy.Read.AuthenticationMethod, User.Read.All; as Global Reader (partly-documented) | Microsoft Graph Policy.Read.All, RoleManagement.Read.Directory, User.Read.All | `authorization-policy` | 13 | full |
+| Exchange Online | `forwarding` | powershell | as View-Only Organization Management, or Global Reader | Office 365 Exchange Online Exchange.ManageAsApp; as a custom role group holding View-Only Configuration and View-Only Recipients, or Global Reader | `tenant` | 2 | full |
+| Microsoft 365 | `licensing` | powershell + v1.0 | Microsoft Graph LicenseAssignment.Read.All, User.Read.All, Reports.Read.All, ReportSettings.Read.All; as Reports Reader | not-supported | `tenant` | 0 | partial |
+| SharePoint Online | `activity` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator (partly-documented) | Office 365 SharePoint Online Sites.FullControl.All | `site` | 1 | full |
+| SharePoint Online | `agents` | powershell | not-established | not-established | `site` | 0 | full |
+| SharePoint Online | `brand-center` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `tenant` | 0 | full |
+| SharePoint Online | `classification` | powershell | Office 365 SharePoint Online AllSites.Read (partly-documented) | Office 365 SharePoint Online Sites.Read.All (partly-documented) | `site` | 4 | full |
+| SharePoint Online | `customization` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator (partly-documented) | Office 365 SharePoint Online Sites.FullControl.All | `site` | 1 | full |
+| SharePoint Online | `hubs` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `tenant` | 0 | full |
+| SharePoint Online | `modernity` | powershell | Office 365 SharePoint Online AllSites.Read; as SharePoint Administrator (partly-documented) | Office 365 SharePoint Online Sites.Read.All (partly-documented) | `site` | 3 | full |
+| SharePoint Online | `owners` | powershell | not-established | not-established | `site` | 2 | full |
+| SharePoint Online | `permissions` | powershell | Office 365 SharePoint Online AllSites.Read (partly-documented) | Office 365 SharePoint Online Sites.Read.All (partly-documented) | `list` | 3 | full |
+| SharePoint Online | `sharing` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `site` | 3 | full |
+| SharePoint Online | `sites` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `site` | 1 | full |
+| SharePoint Online | `sites-guests` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator (partly-documented) | Office 365 SharePoint Online Sites.FullControl.All (partly-documented) | `site` | 0 | full |
+| SharePoint Online | `sites-owners` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator (partly-documented) | Office 365 SharePoint Online Sites.FullControl.All (partly-documented) | `site` | 2 | full |
+| SharePoint Online | `sites-sharing` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `site` | 3 | full |
+| SharePoint Online | `spfx` | powershell | not-established | not-established | `site` | 1 | partial |
+| SharePoint Online | `tenant-sharing` | powershell | Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator | Office 365 SharePoint Online Sites.FullControl.All | `tenant` | 2 | full |
 
-### What the manifest does not record
+### What each kind of sign-in needs
 
-Whether a capability works with an **application** identity, a
-**delegated** one, or both. Every collected row above is therefore
-`not established` on that column, and the candidate rows below carry it
-because their sources publish it. This is a real gap: the difference
-decides whether a capability can run unattended, and it is currently
-discoverable only by running the collector.
+A person signing in holds delegated permissions and an administrator
+role; an application holding a certificate holds application
+permissions and, for Exchange Online, a role group of its own. Each cell
+is the capability manifest's `collector.access`, read from
+`src/m365_governance/data/access.json` with the sources that establish
+it, sources read 2026-12-26.
+A permission is named with its resource, and roles are alternatives.
+`not-established` is a requirement nobody has settled, never one that
+is not needed. A run of a kind says the reads completed under that
+sign-in, not that it held what the cell lists: no proof record names a
+grant or a role.
 
 ## Endpoints, by capability
 
 **`applications`** — Microsoft Entra ID, v1.0, proof `positive-acquisition-observed`
 
 - `GET /v1.0/applications ($select of eight properties; a credential's hint and a certificate's bytes are never kept)`
+
+**As a person** (`documented`): Microsoft Graph Application.Read.All; as Global Reader. Signs in through the application registration `--client-id` names. Runs: 2026-11-12. For a person, Microsoft Graph lists a non-admin member with default user permissions first, without a qualifier, and Directory Readers for the standard properties. Whether a person holding no role reads the credential lists this collection reads is not established, so the role named is Global Reader, which Entra documents as reading everything a Global Administrator can. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph Application.Read.All. Runs: none recorded. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
 
 Second surface: none named (`not-yet-established`).
 
@@ -58,6 +67,10 @@ Second surface: none named (`not-yet-established`).
 - `GET /v1.0/identity/conditionalAccess/namedLocations`
 - `GET /v1.0/policies/identitySecurityDefaultsEnforcementPolicy`
 
+**As a person** (`documented`): Microsoft Graph Policy.Read.All; as Global Reader. Signs in through the application registration `--client-id` names. Runs: none recorded. Microsoft Graph's pages for the policies and the named locations also list Security Reader, Security Administrator and Global Secure Access Administrator for the standard properties, which they do not define, and its page for the security defaults policy names no role; Entra names Security Reader as the least role for reading Conditional Access, and both pages list Global Reader without that limit. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph Policy.Read.All. Runs: 2026-08-24. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
 Second surface: none named (`not-yet-established`).
 
 **`groups`** — Microsoft Entra ID, v1.0, proof `positive-acquisition-observed`
@@ -66,17 +79,29 @@ Second surface: none named (`not-yet-established`).
 - `GET /v1.0/groups/{id}/owners ($select=id)`
 - `GET /v1.0/groups/{id}/members ($select=id)`
 
+**As a person** (`documented`): Microsoft Graph GroupMember.Read.All; as Directory Readers. Signs in through the application registration `--client-id` names. Runs: 2026-11-12. A group whose membership is hidden also needs Member.Read.Hidden, which the engine does not ask for, so what the members read returns for such a group is not established. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph GroupMember.Read.All. Runs: none recorded. A group whose membership is hidden also needs Member.Read.Hidden, which the engine does not ask for, so what the members read returns for such a group is not established. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
 Second surface: none named (`not-yet-established`).
 
 **`guests`** — Microsoft Entra ID, v1.0, proof `positive-acquisition-observed`
 
 - `GET /v1.0/users?$filter=userType eq 'Guest' ($select of six properties, none of which names a person)`
 
+**As a person** (`partly-documented`): Microsoft Graph User.Read.All. Signs in through the application registration `--client-id` names. Runs: 2026-11-12. User.Read.All is the least permission that returns the properties this collection selects, which are outside the basic profile. Microsoft names no role for the read: whether a person without one can read other users depends on the tenant's authorization policy, and a guest cannot run it. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph User.Read.All. Runs: none recorded. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
 Second surface: none named (`not-yet-established`).
 
 **`service-principals`** — Microsoft Entra ID, v1.0, proof `positive-acquisition-observed`
 
 - `GET /v1.0/servicePrincipals ($select of eight properties; a credential's hint and a certificate's bytes are never kept)`
+
+**As a person** (`documented`): Microsoft Graph Application.Read.All; as Global Reader. Signs in through the application registration `--client-id` names. Runs: 2026-11-12. For a person, Microsoft Graph lists a non-admin member with default user permissions first, without a qualifier, and Directory Readers for the standard properties. Whether a person holding no role reads the credential lists this collection reads is not established, so the role named is Global Reader, which Entra documents as reading everything a Global Administrator can. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph Application.Read.All. Runs: none recorded. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
 
 Second surface: none named (`not-yet-established`).
 
@@ -87,6 +112,10 @@ Second surface: none named (`not-yet-established`).
 - `GET /v1.0/roleManagement/directory/roleAssignments ($filter on the Global Administrator template, $select only)`
 - `GET /v1.0/users/{id}?$select=id,onPremisesSyncEnabled (once per principal, so that no display name is ever received)`
 
+**As a person** (`partly-documented`): Microsoft Graph Policy.Read.All, RoleManagement.Read.Directory, Policy.Read.AuthenticationMethod, User.Read.All; as Global Reader. Signs in through the application registration `--client-id` names. Runs: none recorded. The authorization policy page names no role, and whether Global Reader reads every property the rules read is not established. Policy.Read.AuthenticationMethod adds nothing beside Policy.Read.All, which the authentication methods policy also accepts; it is asked for because a delegated sign-in asks for every scope the collection declares. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
+**As the application** (`documented`): Microsoft Graph Policy.Read.All, RoleManagement.Read.Directory, User.Read.All. Runs: 2026-08-24. Policy.Read.All covers the authentication methods policy, so an application needs no Policy.Read.AuthenticationMethod. The engine obtains its Microsoft Graph token through a PnP connection to the tenant's SharePoint address; what that connection needs of the registration beyond these permissions is not established.
+
 **Known limitation.** the authentication methods policy publishes what a tenant permits and never what anybody registered or used. A method disabled here can still be the only one a user holds, and a method enabled here can have nobody on it: registration is a separate surface with a separate permission and this does not read it. The policy can also target a method at named groups, so a tenant-wide state is not a statement about who is in scope.
 
 Second surface: roleManagement/directory/roleEligibilityScheduleInstances, for the assignments Privileged Identity Management holds as eligible rather than active (`not-yet-established`).
@@ -95,6 +124,10 @@ Second surface: roleManagement/directory/roleEligibilityScheduleInstances, for t
 
 - `Get-HostedOutboundSpamFilterPolicy`
 - `Get-RemoteDomain`
+
+**As a person** (`documented`): as View-Only Organization Management, or Global Reader. Signs in through the ExchangeOnlineManagement module's own application. Runs: 2026-11-12. No API permission is involved: the person signs in through the module's own application, and Exchange role-based access control decides. Which roles each cmdlet needs can be listed only from a connected session, and that has not been run.
+
+**As the application** (`documented`): Office 365 Exchange Online Exchange.ManageAsApp; as a custom role group holding View-Only Configuration and View-Only Recipients, or Global Reader. Runs: none recorded. Exchange.ManageAsApp lets the application connect, and the role decides which cmdlets run. The custom role group, with the application's service principal as its member, holds the two roles View-Only Organization Management holds, grants nothing outside Exchange Online, and is narrower than a directory role.
 
 Second surface: Microsoft Graph Tenant Configuration Management: hostedOutboundSpamFilterPolicy (`named-not-run`).
 
@@ -105,6 +138,10 @@ Second surface: Microsoft Graph Tenant Configuration Management: hostedOutboundS
 - `GET /v1.0/admin/reportSettings`
 - `GET /v1.0/reports/getOffice365ActiveUserDetail`
 
+**As a person** (`documented`): Microsoft Graph LicenseAssignment.Read.All, User.Read.All, Reports.Read.All, ReportSettings.Read.All; as Reports Reader. Signs in through the Microsoft Graph PowerShell SDK's own application. Runs: 2026-08-22 (not-authorized-for-the-connection-step). Reports Reader is the narrowest role Microsoft lists that reaches the usage report in per-user detail; Global Reader and Usage Summary Reports Reader reach tenant-level data only. The subscribed SKUs and the users need no role: Entra gives every member the right to read all licensing subscriptions and to list every user, the roles the SKU page names are for a person acting on another user, which that read is not, and a guest cannot list users. The commercial subscriptions, which this engine does not ask the collector to read, need Organization.Read.All as well.
+
+**As the application** (`not-supported`). Runs: none recorded. The collector signs in as an application only with a certificate thumbprint from the machine's store, which this engine never passes; a run that names a certificate does not collect licensing.
+
 **Known limitation.** admin/reportSettings is served by the global service only: not by US Government L4, US Government L5 (DOD) or China operated by 21Vianet. In those clouds the concealment setting cannot be read at all, so whether a usage figure is identifiable stays unknown and no collector can close it.
 
 Second surface: admin/cloudLicensing/assignments, which publishes licence assignment as a collection rather than as a property of each user, and is available in beta only (`named-not-run`).
@@ -114,12 +151,20 @@ Second surface: admin/cloudLicensing/assignments, which publishes licence assign
 - `Get-PnPWeb`
 - `Get-PnPTenantSite`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17. The admin centre read is documented. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site, so the access to each site a person needs is not established.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Sites.FullControl.All is the most privileged SharePoint application permission, and PnP says the most privileged scope covers the others and that a tenant-wide one needs nothing assigned on the site, so the site reads need nothing more. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
+
 Second surface: the site usage report, a separate pipeline published behind live activity (`named-not-run`).
 
 **`agents`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPWeb`
 - `Get-PnPCopilotAgent`
+
+**As a person** (`not-established`). Signs in through the application registration `--client-id` names. Runs: 2026-08-10. PnP declares nothing for Get-PnPWeb or Get-PnPCopilotAgent; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised.
+
+**As the application** (`not-established`). Runs: none recorded. PnP declares nothing for Get-PnPWeb or Get-PnPCopilotAgent; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything.
 
 Second surface: none named (`not-yet-established`).
 
@@ -130,12 +175,20 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPTenantCdnOrigin -CdnType Public|Private`
 - `Get-PnPTenantCdnPolicies -CdnType Public`
 
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: 2026-08-24. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
+
 Second surface: none named (`not-yet-established`).
 
 **`classification`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPWeb`
 - `Get-PnPSite`
+
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.Read. Signs in through the application registration `--client-id` names. Runs: 2026-08-17. PnP declares four delegated permissions for Get-PnPSite as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised.
+
+**As the application** (`partly-documented`): Office 365 SharePoint Online Sites.Read.All. Runs: none recorded. PnP declares five application permissions for Get-PnPSite as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. PnP declares nothing for Get-PnPWeb; from what the cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything.
 
 Second surface: none named (`not-yet-established`).
 
@@ -146,11 +199,19 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPList -Identity SitePages`
 - `Get-PnPTenantSite -Identity`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11. AllSites.FullControl, with SharePoint Administrator, is documented for the admin centre's record of the site, the only read that returns DenyAddAndCustomizePages; without it the collection completes and records that fact as not read. PnP declares AllSites.Read for Get-PnPList, which AllSites.FullControl covers, and its permission tool maps it to Read on the site. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Sites.FullControl.All is documented for the admin centre's record of the site, the only read that returns DenyAddAndCustomizePages; without it the collection completes and records that fact as not read. Sites.FullControl.All is the most privileged SharePoint application permission, and PnP says the most privileged scope covers the others and that a tenant-wide one needs nothing assigned on the site, so the site reads need nothing more. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
+
 Second surface: none named (`not-yet-established`).
 
 **`hubs`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPHubSite`
+
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
 
 Second surface: none named (`not-yet-established`).
 
@@ -161,12 +222,20 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPFeature`
 - `Get-PnPPage`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.Read; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17. PnP's page for Get-PnPPage says listing every page of a site, which this collection does, requires SharePoint Online administrator permissions; PnP declares no permission for Get-PnPPage, and its permission tool infers only AllSites.Read and Read on the site. PnP declares four delegated permissions for Get-PnPList as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site.
+
+**As the application** (`partly-documented`): Office 365 SharePoint Online Sites.Read.All. Runs: none recorded. PnP declares five application permissions for Get-PnPList as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. For listing every page, PnP's page for Get-PnPPage says SharePoint Online administrator permissions are required and names nothing for an application, while its permission tool infers the same as for a site read. PnP declares nothing for Get-PnPWeb or Get-PnPFeature; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything.
+
 Second surface: none named (`not-yet-established`).
 
 **`owners`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPWeb`
 - `Get-PnPSiteCollectionAdmin`
+
+**As a person** (`not-established`). Signs in through the application registration `--client-id` names. Runs: 2026-08-17. PnP declares nothing for Get-PnPWeb or Get-PnPSiteCollectionAdmin; from what each cmdlet does, PnP's permission tool infers, for Get-PnPSiteCollectionAdmin, AllSites.FullControl and a site collection administrator on the site, and calls that a least privilege estimate that may need to be raised.
+
+**As the application** (`not-established`). Runs: none recorded. PnP declares nothing for Get-PnPWeb or Get-PnPSiteCollectionAdmin; from what each cmdlet does, PnP's permission tool infers, for Get-PnPSiteCollectionAdmin, Sites.Selected with the application a site collection administrator of the site, or Sites.FullControl.All, and calls that a least privilege estimate that may need to be raised. Under SharePoint's Sites.Read.All alone, on 2026-08-18, neither read was refused and Get-PnPSiteCollectionAdmin returned nobody for a site whose administrator a delegated read saw in the same minute, so that permission is known not to be enough.
 
 Second surface: none named (`none-exists`).
 
@@ -175,17 +244,29 @@ Second surface: none named (`none-exists`).
 - `Get-PnPList`
 - `Get-PnPListItem`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.Read. Signs in through the application registration `--client-id` names. Runs: 2026-08-17. PnP declares four delegated permissions for Get-PnPList and Get-PnPListItem as alternatives, the least being AllSites.Read; its permission tool maps that to Read on the site, which the person needs on top. This collection calls Get-PnPListItem only with --count-unique-scopes. Both reads load HasUniqueRoleAssignments, and PnP also says that reading permissions needs the Enumerate Permissions right, which only Full Control holds; whether Read on the site is enough to read that property is not established.
+
+**As the application** (`partly-documented`): Office 365 SharePoint Online Sites.Read.All. Runs: none recorded. PnP declares five application permissions for Get-PnPList and Get-PnPListItem as alternatives; the least is Sites.Selected, which reaches only the sites granted to the application, one grant each, and the least that reaches every site is Sites.Read.All. Both reads load HasUniqueRoleAssignments, and PnP also says that reading permissions needs the Enumerate Permissions right, which only Full Control holds; whether Sites.Read.All is enough to read that property is not established. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything.
+
 Second surface: none named (`not-yet-established`).
 
 **`sharing`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPTenantSite -Identity`
 
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Whether the admin centre's record of a site needs any right on the site itself is not established.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
+
 Second surface: none named (`not-yet-established`).
 
 **`sites`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPTenantSite`
+
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17, 2026-11-11. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. A sign-in holding AllSites.Read alone was refused this read on 2026-08-17.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried.
 
 Second surface: the same sites read individually rather than enumerated (`compared`).
 
@@ -195,6 +276,10 @@ Second surface: the same sites read individually rather than enumerated (`compar
 - `Get-PnPTenantId -TenantUrl`
 - `Get-PnPUser`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-12. The enumeration through the admin centre is documented. PnP declares nothing for Get-PnPUser, which runs on each site; from what the cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site.
+
+**As the application** (`partly-documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. The enumeration is documented, and a tenant-wide application permission needs nothing assigned on a site; PnP declares nothing for Get-PnPUser, and whether it answers an application at all is not established.
+
 Second surface: none named (`not-yet-established`).
 
 **`sites-owners`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
@@ -203,12 +288,20 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPTenantId -TenantUrl`
 - `Get-PnPSiteCollectionAdmin`
 
+**As a person** (`partly-documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11. The enumeration through the admin centre is documented. PnP declares nothing for Get-PnPSiteCollectionAdmin, which runs on each site; from what the cmdlet does, PnP's permission tool infers AllSites.FullControl and a site collection administrator on the site, and calls that a least privilege estimate that may need to be raised. A SharePoint Administrator has no automatic access to a site. On 2026-11-11 a delegated administrator was refused on some sites.
+
+**As the application** (`partly-documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. The enumeration is documented, and PnP's permission tool infers Sites.FullControl.All for Get-PnPSiteCollectionAdmin as well, as an estimate. Under SharePoint's Sites.Read.All alone, on 2026-08-18, Get-PnPSiteCollectionAdmin returned nobody for a site whose administrator a delegated read saw, and whether it returns a site's administrators under Sites.FullControl.All is not established.
+
 Second surface: none named (`not-yet-established`).
 
 **`sites-sharing`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPTenantSite`
 - `Get-PnPTenantSite -Identity`
+
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
 
 Second surface: none named (`not-yet-established`).
 
@@ -217,11 +310,19 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPWeb`
 - `Get-PnPApp`
 
+**As a person** (`not-established`). Signs in through the application registration `--client-id` names. Runs: 2026-11-11. PnP declares nothing for Get-PnPWeb or Get-PnPApp; from what each cmdlet does, PnP's permission tool infers AllSites.Read and Read on the site, and calls that a least privilege estimate that may need to be raised.
+
+**As the application** (`not-established`). Runs: none recorded. PnP declares nothing for Get-PnPWeb or Get-PnPApp; from what each cmdlet does, PnP's permission tool infers Sites.Selected with a Read grant on the site, or Sites.Read.All, and calls that a least privilege estimate that may need to be raised. An application holding SharePoint's Sites.Read.All alone was not refused these reads on 2026-08-18, in a measurement docs/NEXT-SLICE.md recorded at a1615d1 and the proof registry does not hold; not being refused is not shown to be reading everything.
+
 Second surface: none named (`not-yet-established`).
 
 **`tenant-sharing`** — SharePoint Online, powershell, proof `vertical-path-proven`
 
 - `Get-PnPTenant`
+
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-08. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+
+**As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: 2026-08-24. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried.
 
 Second surface: Microsoft Graph GET /admin/sharepoint/settings (`not-observable-with-current-authority`).
 
