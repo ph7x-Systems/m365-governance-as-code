@@ -2599,13 +2599,26 @@ def _cmd_inspect(args) -> int:
 
 #: How a live validation state reads to a person. The contract value is shown
 #: beside it, so the word never replaces what it stands for.
+#: What each live state says, keyed by the value the capability manifest
+#: publishes. The keys were spelt as the proof registry spells them, with an
+#: underscore, so a collector in either middle state would have printed its
+#: bare value and been counted as verified; and the sentence for
+#: `negative-only` said a directory had refused it, which is not what
+#: docs/LIVE-VALIDATION.md, the owner of the vocabulary, says the state means.
 _VERIFIED = {
     "none": "contract-tested only: it has not read a directory",
-    "negative_only": "a directory refused it: the refusal path is proved",
-    "provider_only": "its transport read a directory; this collector did not",
+    "negative-only": (
+        "it ran against a directory and found nothing to report: reporting "
+        "something is unproved"
+    ),
+    "provider-only": "its transport read a directory; this collector did not",
     "partial": "read a directory for some of what it covers",
     "full": "read a directory",
 }
+
+#: The states in which the collector's own path read a directory and returned
+#: what it reads: what `tenant_verified` says.
+_READ_A_DIRECTORY = ("partial", "full")
 
 
 def _collectors(rules: Path | None = None) -> list[dict]:
@@ -2649,7 +2662,7 @@ def _collectors(rules: Path | None = None) -> list[dict]:
                 "feeds_rules": list(entry.get("consumed_by") or []),
                 "consumer": chosen.consumed_by,
                 "live_validation_state": state,
-                "tenant_verified": state not in ("none", "negative_only"),
+                "tenant_verified": state in _READ_A_DIRECTORY,
                 "proof_stages": (collector.get("proof") or {}).get("stages", {}),
                 "limitations": [
                     limit
@@ -2815,12 +2828,22 @@ def _cmd_collector(args) -> int:
                 print(f"\n{service}")
             state = c["live_validation_state"]
             print(f"  {c['command'].ljust(width)}  {_VERIFIED.get(state, state)}")
-        whole = sum(1 for c in known if c["live_validation_state"] == "full")
-        verified = sum(1 for c in known if c["tenant_verified"])
+        # ONE COUNT PER STATE. The middle two were counted as having read a
+        # directory for part of what they cover, which neither has.
+        counts = {state: 0 for state in _VERIFIED}
+        for c in known:
+            counts[c["live_validation_state"]] += 1
+        told = [
+            f"{counts['full']} read a directory",
+            f"{counts['partial']} read one for part of what they cover",
+        ]
+        if counts["provider-only"]:
+            told.append(f"{counts['provider-only']} only through their transport")
+        if counts["negative-only"]:
+            told.append(f"{counts['negative-only']} found nothing to report there")
+        told.append(f"{counts['none']} did not")
         print(
-            f"\n{len(known)} collectors: {whole} read a directory, "
-            f"{verified - whole} read one for part of what they cover, "
-            f"{len(known) - verified} did not. "
+            f"\n{len(known)} collectors: {', '.join(told)}. "
             f"`{COMMAND} collector describe NAME` says what each reads and what "
             "its proof did not cover."
         )

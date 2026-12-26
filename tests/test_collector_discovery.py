@@ -1,6 +1,8 @@
 """Discovering the collectors: what is listed, and what it may claim."""
 
+import copy
 import json
+import re
 
 import pytest
 
@@ -34,7 +36,7 @@ def test_tenant_verified_is_what_the_registry_holds_and_nothing_typed(
     for name, entry in listed.items():
         state = live_proof.established_state(name)
         assert entry["live_validation_state"] == state, name
-        assert entry["tenant_verified"] == (state not in ("none", "negative_only"))
+        assert entry["tenant_verified"] == (state in ("partial", "full"))
     assert listed["forwarding"]["tenant_verified"] is False
 
 
@@ -46,6 +48,40 @@ def test_removing_the_proof_removes_the_claim_from_the_listing(capsys, monkeypat
         [r for r in kept if r.get("collector") != "hubs"],
     )
     assert _listed(capsys)["hubs"]["tenant_verified"] is False
+
+
+def test_a_collector_in_a_middle_state_is_said_in_words_and_not_verified(
+    capsys, monkeypatch
+):
+    """The listing keyed its sentences on the registry's spelling and the
+    manifest publishes another, so a collector that found nothing, or that only
+    its transport had read, printed its bare state and was counted as verified.
+    Neither has read a directory for what it covers."""
+    kept = live_proof._registry()["records"]
+
+    def as_state(name: str, state: str) -> dict:
+        record = copy.deepcopy(next(r for r in kept if r.get("collector") == name))
+        record["establishes"] = state
+        return record
+
+    monkeypatch.setitem(
+        live_proof._registry(),
+        "records",
+        [r for r in kept if r.get("collector") not in ("hubs", "spfx")]
+        + [as_state("hubs", "negative_only"), as_state("spfx", "provider_only")],
+    )
+    listed = _listed(capsys)
+    assert listed["hubs"]["live_validation_state"] == "negative-only"
+    assert listed["spfx"]["live_validation_state"] == "provider-only"
+    assert listed["hubs"]["tenant_verified"] is False
+    assert listed["spfx"]["tenant_verified"] is False
+
+    assert main(["collector", "list"]) == 0
+    out = capsys.readouterr().out
+    assert "found nothing to report: reporting something is unproved" in out
+    assert "its transport read a directory; this collector did not" in out
+    assert not re.search(r"\s(negative|provider)-only$", out, re.MULTILINE)
+    assert "1 only through their transport, 1 found nothing to report there" in out
 
 
 def test_describe_says_what_the_proof_did_not_cover(capsys, forwarding_never_ran):
