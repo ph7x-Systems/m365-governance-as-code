@@ -386,6 +386,57 @@ def _coverage_lines(run: Run) -> list[str]:
     return lines
 
 
+#: Under the heading of every report over many documents that has one.
+_NOT_COLLECTED = (
+    "Asked for and not read. A rule over any of it answers `unknown`, or had "
+    "nothing to run on, and neither is a pass."
+)
+
+#: How many resources a line names before it gives only their number.
+_NAMED = 5
+
+
+def _not_collected(runs: list[Run]) -> list[tuple[str, str, str, str, list[str]]]:
+    """Every area the evidence says was asked for and not read, said once.
+
+    THE REPORT OVER SEVERAL DOCUMENTS NEVER SAID IT. A report over one document
+    lists what it could not read, and the report over many listed nothing: a
+    refused directory policy read as three resources with nothing to look at,
+    the refusal on none of its lines.
+
+    ONCE PER REASON, AND NOT ONCE PER RESOURCE. A collection writes its coverage
+    on every document it produces, so the resources of one directory read each
+    carry the same refusal, and a site collection writes each site's own. One
+    service, one area, one state and one reason are one line, naming the
+    resources whose evidence records it.
+
+    RESOURCES, AND NOT DOCUMENTS. A run is one resource, often composed from
+    several documents, and its coverage is what they recorded together, so what
+    a line can count is the resources. They are told apart by identity, never
+    by name: two sites can share a title.
+    """
+    found: dict[tuple[str, str, str, str], dict[tuple, str]] = {}
+    for run in runs:
+        unavailable = (run.coverage or {}).get("unavailable") or {}
+        workload = (run.resource or {}).get("workload") or "?"
+        for area, info in unavailable.items():
+            info = info or {}
+            reason = (workload, area, info.get("state", "?"), info.get("detail", ""))
+            found.setdefault(reason, {})[identity_module.key(run.resource)] = (
+                identity_module.label(run.resource)
+            )
+    return [
+        (*reason, sorted(names.values())) for reason, names in sorted(found.items())
+    ]
+
+
+def _recorded_for(names: list[str]) -> str:
+    noun = "resource" if len(names) == 1 else "resources"
+    if len(names) > _NAMED:
+        return f"In the evidence of {len(names)} {noun}."
+    return f"In the evidence of {len(names)} {noun}: {', '.join(names)}."
+
+
 #: How each state reads at the top of a report. Wording only — WHICH state a
 #: run is in is the engine's judgement, arriving on the document, and this maps
 #: it to a sentence rather than working it out again.
@@ -887,6 +938,17 @@ def many_to_markdown(value: list[Run] | RunSet) -> str:
         lines.append(f"> **Identity: {disclosure.label}.** {disclosure.sentence}")
         lines.append("")
 
+    not_collected = _not_collected(runs)
+    if not_collected:
+        lines.append("## Not collected")
+        lines.append("")
+        lines.append(_NOT_COLLECTED)
+        lines.append("")
+        for workload, area, state, detail, names in not_collected:
+            lines.append(f"- `{workload}` · `{area}` — {state}: {_esc_md(detail)}")
+            lines.append(f"  {_esc_md(_recorded_for(names))}")
+        lines.append("")
+
     lines.append("## Summary")
     lines.append("")
     # WITHOUT `n produced an answer`, WHICH IS PASS PLUS FAIL, BOTH BELOW.
@@ -1038,6 +1100,21 @@ def many_to_html(value: list[Run] | RunSet) -> str:
         parts.append(
             f'<p class="warn"><strong>Identity: {_esc(disclosure.label)}.'
             f"</strong> {_esc(disclosure.sentence)}</p>"
+        )
+
+    not_collected = _not_collected(runs)
+    if not_collected:
+        rows = "".join(
+            f"<tr><td><code>{_esc(workload)}</code></td><td><code>{_esc(area)}"
+            f"</code></td><td>{_esc(state)}</td><td>{_esc(detail)}</td>"
+            f"<td>{_esc(_recorded_for(names))}</td></tr>"
+            for workload, area, state, detail, names in not_collected
+        )
+        parts.append("<h2>Not collected</h2>")
+        parts.append(f'<p class="warn">{_esc(_NOT_COLLECTED)}</p>')
+        parts.append(
+            "<table><tr><th>Service</th><th>Block</th><th>State</th><th>Why</th>"
+            f"<th>In the evidence of</th></tr>{rows}</table>"
         )
 
     parts.append("<h2>Summary</h2>")

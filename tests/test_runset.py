@@ -211,6 +211,103 @@ def test_the_delegated_warning_survives_the_many_resource_report(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# what was asked for and not read
+# ---------------------------------------------------------------------------
+
+
+def _refused_collection():
+    """A directory read with the authorization policy refused, as the collector
+    writes it: three documents, each carrying the run's coverage."""
+    import base64
+
+    from m365_governance import tenant_governance
+    from m365_governance.graph import GraphReader
+
+    denied = json.dumps({"error": {"code": "Authorization_RequestDenied"}})
+
+    def transport(url, _token):
+        if "authorizationPolicy" in url:
+            return (403, denied, {})
+        if "roleAssignments" in url:
+            assignment = {"id": "a", "principalId": "p", "directoryScopeId": "/"}
+            return (200, json.dumps({"value": [assignment]}), {})
+        if "/users/" in url:
+            return (200, json.dumps({"id": "p", "onPremisesSyncEnabled": None}), {})
+        return (200, json.dumps({"id": "authenticationMethodsPolicy"}), {})
+
+    claims = json.dumps({"tid": "c0ffee00-0000-4000-8000-000000000001", "roles": ["x"]})
+    token = "h." + base64.urlsafe_b64encode(claims.encode()).decode().rstrip("=") + ".s"
+    reader = GraphReader(token, transport=transport, sleep=lambda _: None)
+    documents = tenant_governance.collect(
+        reader, "https://contoso-admin.sharepoint.com", "2026-12-26T09:00:00Z"
+    ).documents
+    rules = [loaded.data for loaded in load_rules(RULES)]
+    return RunSet([evaluate(rules, document) for document in documents])
+
+
+def test_the_report_over_many_documents_says_what_was_not_read():
+    """It said nothing. A refused directory policy read as three resources and
+    a table of passes, and the refusal was on none of its lines."""
+    markdown = many_to_markdown(_refused_collection())
+
+    section = markdown.split("## Not collected", 1)[1].split("## Summary", 1)[0]
+    assert "`entra` · `authorization_policy` — permission-denied" in section
+    assert "Policy.Read.All" in section
+    # Once, although each of the three documents carries it.
+    assert section.count("authorization_policy") == 1
+    assert "In the evidence of 3 resources: " in section
+    assert "Authorization policy" in section
+
+
+def test_the_html_report_says_the_same():
+    html = many_to_html(_refused_collection())
+
+    assert "<h2>Not collected</h2>" in html
+    assert "<code>authorization_policy</code>" in html
+    assert html.count("<code>authorization_policy</code>") == 1
+    assert "In the evidence of 3 resources: " in html
+
+
+def test_many_resources_with_one_reason_are_counted_rather_than_named():
+    template = evidence("site-owners-not-collected")
+    rules = [loaded.data for loaded in load_rules(RULES)]
+    runs = []
+    for n in range(7):
+        document = json.loads(json.dumps(template))
+        document["resource"]["native_id"] = f"contoso,site,{n}"
+        document["resource"]["display_name"] = f"Site {n}"
+        runs.append(evaluate(rules, document))
+
+    markdown = many_to_markdown(RunSet(runs))
+
+    assert "In the evidence of 7 resources." in markdown
+    assert "Site 3" not in markdown.split("## Summary", 1)[0]
+
+
+def test_two_resources_that_share_a_name_are_two():
+    """Counted by identity. Two sites can carry one title, and a count taken
+    over names reported one site where there were two."""
+    template = evidence("site-owners-not-collected")
+    rules = [loaded.data for loaded in load_rules(RULES)]
+    runs = []
+    for n in range(2):
+        document = json.loads(json.dumps(template))
+        document["resource"]["native_id"] = f"contoso,site,{n}"
+        document["resource"]["display_name"] = "Team Site"
+        runs.append(evaluate(rules, document))
+
+    markdown = many_to_markdown(RunSet(runs))
+
+    assert "In the evidence of 2 resources: Team Site, Team Site." in markdown
+
+
+def test_nothing_unread_adds_no_section():
+    run_set = RunSet([_run_for("site-two-owners")])
+    assert "Not collected" not in many_to_markdown(run_set)
+    assert "Not collected" not in many_to_html(run_set)
+
+
+# ---------------------------------------------------------------------------
 # report re-reads what evaluate wrote
 # ---------------------------------------------------------------------------
 

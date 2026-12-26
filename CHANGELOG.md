@@ -235,6 +235,17 @@ paths was a refusal that exited as a result.
   account that was read still passes, and with none read it answers
   `unknown`. The assignments the other two role rules count were read whole,
   and those rules still decide.
+- **A report over a run set never said what was not read.** Each document
+  records the areas it asked for and could not read, and the report of a
+  single run lists them. The report of a run set did not, and it is what
+  `governance run` prints, what `evidence evaluate` prints for a directory and
+  what `governance report` prints for a run set or an assessment. A collection
+  whose authorization policy was refused read as three resources and a table
+  of results, the refusal on none of its lines, and a site whose owners were
+  read in part showed only one rule's `unknown`. It now has a
+  `Not collected` section, in Markdown and in HTML, that gives each area once
+  with its state and reason and names the resources whose evidence records
+  it, told apart by identity, up to five and counted beyond that.
 
 ## 1.0.0b10 — 2026-11-12
 
