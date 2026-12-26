@@ -1,7 +1,8 @@
 """The groups collector, proved against a stand-in service.
 
 CONTRACT-TESTED, and nothing more is claimed: no test here reaches a
-directory, and the proof registry holds no record for this collector.
+directory. The proof registry holds one record for this collector, a
+delegated read of 2026-11-12, and these tests add nothing to it.
 """
 
 import base64
@@ -16,8 +17,8 @@ USER = "#microsoft.graph.user"
 PRINCIPAL = "#microsoft.graph.servicePrincipal"
 
 
-def _token() -> str:
-    body = {"tid": "c0ffee00-0000-4000-8000-000000000001", "roles": ["x"]}
+def _token(**claims) -> str:
+    body = {"tid": "c0ffee00-0000-4000-8000-000000000001", "roles": ["x"], **claims}
     payload = base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip("=")
     return f"header.{payload}.signature"
 
@@ -59,8 +60,8 @@ def _service(listed, owners=None, members=None, refuse=()):
     return transport
 
 
-def _collect(transport):
-    reader = GraphReader(_token(), transport=transport, sleep=lambda _: None)
+def _collect(transport, token=None):
+    reader = GraphReader(token or _token(), transport=transport, sleep=lambda _: None)
     return groups.collect(reader, TENANT, AT)
 
 
@@ -140,6 +141,72 @@ def test_a_team_is_a_group_that_says_so_and_silence_is_not_no():
     assert _facts(collected, "group-1")["is_team"]["value"] is True
     assert _facts(collected, "group-2")["is_team"]["value"] is False
     assert _facts(collected, "group-3")["is_team"]["state"] == "missing"
+
+
+HIDDEN = "HiddenMembership"
+
+
+def _hidden(token):
+    """Two groups whose membership is hidden, one of them refusing its
+    members, beside one that is not hidden."""
+    return _collect(
+        _service(
+            [_group(1, visibility=HIDDEN), _group(2), _group(3, visibility=HIDDEN)],
+            owners={"group-1": _people(USER)},
+            members={"group-1": _people(USER, PRINCIPAL), "group-2": _people(USER)},
+            refuse={("group-3", "members")},
+        ),
+        token,
+    )
+
+
+def _tenant(collected):
+    return next(d for d in collected.documents if d["resource"]["type"] == "tenant")
+
+
+def test_a_hidden_membership_is_not_counted_without_the_permission_to_list_it():
+    """THE COUNTER-CHECK. Microsoft Graph lists the members of a group whose
+    membership is hidden only with Member.Read.Hidden, so what came back
+    without it is published as what came back and never as the number."""
+    collected = _hidden(_token(roles=["GroupMember.Read.All"]))
+    hidden = _facts(collected, "group-1")
+    for field, value in (("members", 2), ("user_members", 1)):
+        assert hidden[field]["state"] == "partial"
+        assert hidden[field]["value"] == value
+        assert "not established as the number" in hidden[field]["detail"]
+        assert (
+            "Member.Read.Hidden, which this read did not hold"
+            in (hidden[field]["detail"])
+        )
+    assert hidden["owners"] == {"state": "observed", "value": 1}
+    assert _facts(collected, "group-2")["members"] == {"state": "observed", "value": 1}
+    assert _facts(collected, "group-3")["members"]["state"] == "permission-denied"
+    coverage = _tenant(collected)["coverage"]
+    assert coverage["completed"] == []
+    assert coverage["unavailable"]["groups"] == {
+        "state": "partial",
+        "detail": "1 of 3 groups did not return their owners or their members; "
+        "1 of 3 groups have hidden membership, whose members this read is not "
+        "established to have listed. Each says so in its own document.",
+    }
+
+
+def test_an_application_holding_the_permission_counts_a_hidden_membership():
+    collected = _hidden(_token(roles=["GroupMember.Read.All", "Member.Read.Hidden"]))
+    hidden = _facts(collected, "group-1")
+    assert hidden["members"] == {"state": "observed", "value": 2}
+    assert hidden["user_members"] == {"state": "observed", "value": 1}
+    detail = _tenant(collected)["coverage"]["unavailable"]["groups"]["detail"]
+    assert "hidden" not in detail
+
+
+def test_a_person_holding_the_permission_is_shown_only_what_they_may_see():
+    """DELEGATED, Member.Read.Hidden reads hidden memberships only where the
+    signed-in person has access to them, so holding it settles nothing."""
+    token = _token(roles=None, scp="GroupMember.Read.All Member.Read.Hidden")
+    hidden = _facts(_hidden(token), "group-1")
+    assert hidden["members"]["state"] == "partial"
+    assert "only where they may see them" in hidden["members"]["detail"]
 
 
 def test_a_refused_listing_is_not_a_directory_with_no_groups():

@@ -120,6 +120,15 @@ This one changes no exit code.
 
 ### Fixed
 
+- **A group whose membership is hidden had its members counted as observed.**
+  Microsoft Graph lists the members of such a group only with
+  `Member.Read.Hidden`, which the collector does not ask for, and the access
+  record already said that what such a read returns is not established. Its
+  member counts are `partial` now, the number returned and never the number,
+  unless an application holding `Member.Read.Hidden` read them: a person
+  holding it is shown members only where they may see them. The coverage says
+  how many groups that is. The one run on record did not record whether any
+  group it read was one.
 - **The README linked three pages by a relative path**, which resolves on
   GitHub and not on PyPI, where the README is the project page: the page of
   1.0.0b10 carries all three. They are absolute now, and a test refuses a

@@ -58,6 +58,11 @@ PATH = (
     f"&$select={','.join(SELECT)}&$top=999"
 )
 OWNERS = "groups/{id}/owners?$select=id&$top=999"
+
+#: Microsoft Graph v1.0 does not list a service principal as a group's member,
+#: a known issue its page for listing members names, with the beta endpoint as
+#: the way round it. A Microsoft 365 group cannot have one as a member, so no
+#: count read here is short of one, and nothing here needs the beta endpoint.
 MEMBERS = "groups/{id}/members?$select=id&$top=999"
 
 REQUESTED = [AREA]
@@ -78,6 +83,38 @@ ADDRESSABLE = {"created_at": "createdDateTime", "visibility": "visibility"}
 
 USER = "#microsoft.graph.user"
 
+#: A group whose membership only some can list, as Microsoft Graph spells its
+#: visibility. Compared without case.
+HIDDEN = "hiddenmembership"
+
+#: What lists the members of such a group. Microsoft's page for listing members
+#: says it is required as well, and does not say what a read without it is
+#: given. A refusal is recorded as one; a list that does come back is not
+#: established to be the whole membership.
+SEES_HIDDEN = "Member.Read.Hidden"
+
+
+def _unseen(reader: GraphReader) -> str | None:
+    """Why the members of a hidden membership group are not established under
+    this identity, or None when it lists them.
+
+    A PERSON IS SHOWN WHAT THEY MAY SEE. The permission, delegated, reads
+    hidden memberships only where the signed-in person has access to them, so
+    only an application holding it is shown every one.
+    """
+    identity = reader.identity
+    if SEES_HIDDEN not in identity.scopes:
+        return (
+            "its membership is hidden, and Microsoft Graph lists the members of "
+            f"such a group only with {SEES_HIDDEN}, which this read did not hold"
+        )
+    if identity.kind != "application":
+        return (
+            f"its membership is hidden, and a person holding {SEES_HIDDEN} is "
+            "shown its members only where they may see them"
+        )
+    return None
+
 
 @dataclass
 class Collected:
@@ -93,7 +130,7 @@ class Collected:
         return not self.unavailable
 
 
-def _counted(read: Read, what: str) -> dict[str, Any]:
+def _counted(read: Read, what: str, unseen: str | None = None) -> dict[str, Any]:
     """How many of a relationship were returned, by kind, or why not.
 
     A READ THAT ENDED EARLY PUBLISHES NO COUNT. Two owners read before a
@@ -109,6 +146,24 @@ def _counted(read: Read, what: str) -> dict[str, Any]:
         }
         return {what: absent, f"user_{what}": dict(absent)}
     users = sum(1 for item in read.items if item.get("@odata.type") == USER)
+    if unseen is not None:
+        # WHAT CAME BACK, AS A LOWER BOUND AND NEVER AS THE NUMBER. Each item
+        # returned is a member, so the count is at least that; what was not
+        # returned cannot be told from what was.
+        return {
+            what: {
+                "state": "partial",
+                "value": len(read.items),
+                "detail": f"{len(read.items)} {what} were returned, which is not "
+                f"established as the number: {unseen}.",
+            },
+            f"user_{what}": {
+                "state": "partial",
+                "value": users,
+                "detail": f"{users} user {what} were returned, which is not "
+                f"established as the number: {unseen}.",
+            },
+        }
     return {
         what: {"state": "observed", "value": len(read.items)},
         f"user_{what}": {"state": "observed", "value": users},
@@ -134,8 +189,16 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
         for owners, members in relations.values()
         if owners.unavailable is not None or members.unavailable is not None
     )
+    unseen = _unseen(reader)
+    hidden = {
+        str(item["id"])
+        for item in groups
+        if str(item.get("visibility") or "").lower() == HIDDEN
+        and unseen is not None
+        and relations[str(item["id"])][1].unavailable is None
+    }
 
-    if read.unavailable is None and not refused:
+    if read.unavailable is None and not refused and not hidden:
         outcome.completed.append(AREA)
     elif read.unavailable is not None:
         outcome.unavailable[AREA] = {
@@ -143,10 +206,20 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
             "detail": read.unavailable.detail,
         }
     else:
+        said = []
+        if refused:
+            said.append(
+                f"{refused} of {len(groups)} groups did not return their owners "
+                "or their members"
+            )
+        if hidden:
+            said.append(
+                f"{len(hidden)} of {len(groups)} groups have hidden membership, "
+                "whose members this read is not established to have listed"
+            )
         outcome.unavailable[AREA] = {
             "state": "partial",
-            "detail": f"{refused} of {len(groups)} groups did not return their "
-            "owners or their members. Each says so in its own document.",
+            "detail": "; ".join(said) + ". Each says so in its own document.",
         }
     coverage = {
         "requested": list(outcome.requested),
@@ -213,7 +286,11 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
                         ),
                         "is_team": team,
                         **_counted(owners, "owners"),
-                        **_counted(members, "members"),
+                        **_counted(
+                            members,
+                            "members",
+                            unseen if identifier in hidden else None,
+                        ),
                     }
                 },
             )
