@@ -138,13 +138,37 @@ def test_no_pnp_record_signs_in_with_a_certificate_before_the_collector_could(
 def test_a_corrected_identity_says_what_it_replaced_and_why(registry):
     corrected = [r for r in registry["records"] if "identity_corrected" in r]
 
-    assert len(corrected) == 10
+    assert len(corrected) == 11
     for record in corrected:
         note = record["identity_corrected"]
         assert set(note) == {"on", "was", "because"}, record["collector"]
         assert note["was"] != record["identity_kind"]
         assert record["provenance"] == live_proof.MIGRATED
     assert "CORRECTED ON 2026-12-26" in registry["_on_migration"]
+
+
+def test_the_licensing_run_of_august_is_the_sign_in_its_observations_record(
+    registry,
+):
+    """The migration wrote a certificate for it. The sanitized observations of
+    the evening before record a person signing in, which the collector wrote
+    only when it was given no thumbprint, and the engine has never handed this
+    collector one."""
+    from m365_governance.loader import load_json
+    from m365_governance.resources import packaged
+
+    (record,) = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "licensing" and r["observed_at"] == "2026-08-22"
+    ]
+    assert record["identity_kind"].startswith("delegated")
+    assert "identity_corrected" in record
+    for name in ("tenant-graph-modules-absent.json", "tenant-assignment-observed.json"):
+        provenance = load_json(packaged("fixtures") / "licensing" / name)["provenance"]
+        assert provenance["identity_kind"] == "delegated", name
+        assert provenance["client_id"] == "", name
+    assert SLICES["licensing"].takes_certificate is False
 
 
 def test_the_spfx_refusal_of_august_is_not_counted_as_this_collectors(registry):
