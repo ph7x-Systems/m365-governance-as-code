@@ -171,6 +171,21 @@ paths was a refusal that exited as a result.
   permissions, the capability map and the command reference say the same, and
   a test reads the scopes from the collector and holds the declaration to
   them. No delegated licensing run has been observed under either list.
+- **The proof registry said ten August SharePoint runs signed in as an
+  application.** The records migrated from the collector live matrix gave the
+  runs of 2026-08-08, 2026-08-10 and 2026-08-17 an application sign-in, nine of
+  them with a certificate. The matrix recorded browser prompts and a device
+  login and never a certificate, the sandbox records of those runs say a person
+  signed in, and the SharePoint collector could not take a certificate until
+  2026-08-18. Each record now carries the sign-in its source records, with the
+  value it replaced and why, and a test holds every PnP record before that date
+  to a delegated sign-in. The spfx record of 2026-08-08 also says that its `403`
+  came from `Get-PnPEntraIDAppPermission`, a read the sandbox validation made
+  and the collector never did; the 2026-11-11 run decides that collector's
+  state, so no published state changes. The live matrix no longer lists that
+  refusal as the collector's, and the spfx live note, which said a site
+  catalog had been observed, says what the records hold: a tenant catalog,
+  and no site catalog.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

@@ -521,11 +521,18 @@ SLICES = {
             # nothing behind its version leaves the finding exactly as unproved
             # as an empty one does. The description is widened rather than a
             # fifth value added: the value already meant this.
+            #
+            # IT SAID BOTH SCOPES HAD BEEN OBSERVED, until 2026-12-26. The site
+            # catalog of one solution is described by the commit that closed
+            # this path (a1615d1) and by no record: the registry and the live
+            # matrix hold the tenant catalog alone, and an observation nothing
+            # records is not counted.
             live_note=(
-                "both scopes observed: a tenant catalog of ten solutions and a "
-                "site catalog of one. No solution in either was behind its "
-                "catalog version, so the finding branch has not been produced "
-                "by a real catalog"
+                "a tenant catalog of ten solutions observed, none reporting an "
+                "installed version, because a tenant catalog records installation "
+                "per site. No recorded run has read a site catalog, so no "
+                "solution has been compared with its catalog version and the "
+                "finding branch has not been produced by a real catalog"
             ),
         ),
         Slice(

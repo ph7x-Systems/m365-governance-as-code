@@ -41,7 +41,7 @@ to exercise.
 | `permissions` | ✓ | `completed`, 17 docs | — | n.a. | `SPO-LIST-001/002/003` | **live-validated** |
 | `agents` | ✓ | 0 agents, 2026-08-10 | — | n.a. | **none**, by decision | **live-validated** |
 | `tenant-sharing` | ✓ | 3 properties, 2026-08-08 | — | n.a. | `SPO-SHARE-003`, `SPO-SHARE-004` | **live-validated** |
-| `spfx` | ✓ | a tenant catalog of 10 solutions, 2026-11-11; no site catalog | `403 Forbidden`, 2026-08-08 | n.a. | `SPO-SPFX-001` | **partially live-validated** |
+| `spfx` | ✓ | a tenant catalog of 10 solutions, 2026-11-11; no site catalog | not observed: the `403` of 2026-08-08 was a read this collector does not make | n.a. | `SPO-SPFX-001` | **partially live-validated** |
 | `conditional-access` | ✓ | `completed`, 11 docs: every area it covers, none refused, 2026-08-24; 30 results, 6 `fail` | `403` without `Policy.Read.All`, 2026-08-17 | none at 10 items | `CA-STATE-001`, `CA-SCOPE-001`, `CA-RECOVERY-001` | **live-validated** |
 | `customization` | ✓ | `completed`, 1 doc, every fact observed, 2026-11-11 | — | n.a. | `SPO-SCRIPT-001` | **live-validated** |
 | `sites-sharing` | ✓ | `partial` enumeration, 53 docs, each site read by its own address, 2026-11-11 | — | none at 53 sites | `SPO-SHARE-001/002/005` | **live-validated** |
@@ -110,9 +110,11 @@ working rather than failing: a rule that cannot decide from what was read says
 so instead of passing. A run that had returned green everywhere would be the
 result worth distrusting.
 
-**All eleven now have a positive live read.** `spfx` was refused by one tenant
-in August with `403 Forbidden`, which stays a valid row, and read a tenant
-catalog from another in November.
+**All eleven now have a positive live read.** `spfx` read a tenant catalog in
+November. The `403 Forbidden` this row once carried for August came from
+`Get-PnPEntraIDAppPermission`, which the sandbox validation ran beside the
+collectors and the collector never calls, so it was never this collector's
+refusal.
 
 Before this file existed, five collectors had never been read from a tenant at
 all and nobody could say which five.
@@ -196,8 +198,9 @@ does not block shipping; it stays unproved until a tenant large enough exists.
 
 ### 2. `spfx` has read a tenant catalog and never a site catalog
 
-**Not a defect in the collector.** One tenant refused the API permission in
-August; another returned its tenant catalog in November. A tenant catalog
+**Not a defect in the collector.** One tenant returned its tenant catalog in
+November. The August refusal once listed here was of the SPFx service
+principal's API permissions, a different read. A tenant catalog
 records installation per site, so `SPO-SPFX-001` consumed that evidence and
 answered `unknown`. The comparison it exists to make needs a site catalog,
 which no recorded run has read.

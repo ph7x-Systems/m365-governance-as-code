@@ -105,6 +105,78 @@ def test_the_migrated_set_is_closed(registry):
     assert "THE SET IS CLOSED" in registry["_on_migration"]
 
 
+#: The commit that gave the SharePoint collector a certificate sign-in, and its
+#: date. A PnP record before it that names a certificate names a sign-in the
+#: collector could not make.
+CERTIFICATE_SIGN_IN = ("b7041c6", "2026-08-18")
+
+
+def test_no_pnp_record_signs_in_with_a_certificate_before_the_collector_could(
+    registry,
+):
+    """The migration wrote `certificate credential` on ten August records.
+
+    The matrix they transcribe recorded browser prompts and a device login, and
+    never a certificate. A record of that kind is held to the date its sign-in
+    became possible, so the same transcription cannot return.
+    """
+    commit, since = CERTIFICATE_SIGN_IN
+    impossible = [
+        (r["collector"], r["observed_at"])
+        for r in registry["records"]
+        if r["acquisition_method"] == "pnp-powershell"
+        and r["observed_at"] < since
+        and not str(r["identity_kind"]).startswith("delegated")
+    ]
+
+    assert not impossible, (
+        f"PnP records naming an application sign-in before {commit} "
+        f"({since}), when the collector first took a certificate: {impossible}"
+    )
+
+
+def test_a_corrected_identity_says_what_it_replaced_and_why(registry):
+    corrected = [r for r in registry["records"] if "identity_corrected" in r]
+
+    assert len(corrected) == 10
+    for record in corrected:
+        note = record["identity_corrected"]
+        assert set(note) == {"on", "was", "because"}, record["collector"]
+        assert note["was"] != record["identity_kind"]
+        assert record["provenance"] == live_proof.MIGRATED
+    assert "CORRECTED ON 2026-12-26" in registry["_on_migration"]
+
+
+def test_the_spfx_refusal_of_august_is_not_counted_as_this_collectors(registry):
+    """It was `Get-PnPEntraIDAppPermission`, a read the collector never made."""
+    august = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "spfx" and r["observed_at"] == "2026-08-08"
+    ]
+
+    assert len(august) == 1
+    assert "Get-PnPEntraIDAppPermission" in august[0]["contradiction"]
+    collector = SLICES["spfx"].collector.parent / "modules" / "Spfx.psm1"
+    assert "Get-PnPEntraIDAppPermission" not in collector.read_text(encoding="utf-8")
+    # The stronger record decides the state, so the transcription lowers nothing.
+    assert live_proof.established_state("spfx") == "partial"
+
+
+def test_the_spfx_note_observes_no_catalog_the_records_do_not_hold(registry):
+    """It said a site catalog of one had been observed, and no record holds one."""
+    site_catalog_read = [
+        r
+        for r in registry["records"]
+        if r["collector"] == "spfx"
+        and "site catalog" in str(r.get("coverage"))
+        and "was not" not in str(r.get("coverage"))
+    ]
+
+    if not site_catalog_read:
+        assert "No recorded run has read a site catalog" in SLICES["spfx"].live_note
+
+
 def test_every_record_declares_a_known_provenance(registry):
     unknown = {
         r["collector"]: r.get("provenance")
