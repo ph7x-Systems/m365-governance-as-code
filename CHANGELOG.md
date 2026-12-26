@@ -208,6 +208,19 @@ paths was a refusal that exited as a result.
   reference names. The Security Defaults reference names none, and the refusal
   says so rather than borrowing a role. A test holds every request a Graph
   collector plans to a recorded least privilege.
+- **A refused read of the directory's own policies hid the rules over it.**
+  When `tenant-governance` was refused the authorization policy, the
+  authentication methods policy or the Global Administrator assignments, it
+  filed the refusal under the tenant, and a rule is evaluated only against
+  documents of its own resource type. So every rule over the refused area did
+  not run, rather than answering `unknown`, and a report over the collection
+  counted no rule unknown. Each refusal is now filed as the resource it is
+  about: the rules over it answer `unknown`, and a comparison with a run that
+  read it compares one resource. The packaged refused fixtures already showed
+  that shape, written by hand, which is why no test noticed; the generator
+  writes them now. A refused Conditional Access read is still a fact about the
+  tenant, because its policies are a population and a refusal names none of
+  them.
 
 ## 1.0.0b10 — 2026-11-12
 

@@ -165,17 +165,30 @@ def token() -> str:
     return f"header.{payload}.signature"
 
 
-def routed(*, roles, authorization, methods=None):
+#: What Microsoft Graph answers an identity that may not read a surface.
+DENIED = {
+    "error": {
+        "code": "Authorization_RequestDenied",
+        "message": "Insufficient privileges to complete the operation.",
+    }
+}
+
+
+def routed(*, roles, authorization, methods=None, refuses=()):
     """A transport that answers the four shapes this collector asks for.
 
     The principal probe is the interesting one: it answers `404` for anything
     that is not a user, which is how the collector tells a service principal
-    from a person without ever asking what either is called.
+    from a person without ever asking what either is called. A surface named in
+    `refuses` answers `403`, as the service does when the identity holds no
+    permission that reads it.
     """
     accounts = {a["principalId"]: synced for a, synced in roles}
     methods = methods_policy() if methods is None else methods
 
     def transport(url, _token):
+        if any(surface in url for surface in refuses):
+            return (403, json.dumps(DENIED), {})
         if ROLES in url:
             return (200, json.dumps({"value": [a for a, _ in roles]}), {})
         if "/users/" in url:
@@ -222,6 +235,7 @@ class Case:
     authorization: dict
     methods: dict | None = None
     observed_at: str = OBSERVED_AT
+    refuses: tuple[str, ...] = ()
 
 
 #: Each entry exists to put at least one rule on a side of its condition it is
@@ -366,6 +380,29 @@ CASES = {
         ),
         METHODS_OBSERVED_AT,
     ),
+    # REFUSED, AND FILED UNDER THE RESOURCE THE READ WOULD HAVE DESCRIBED. Each
+    # surface here is a singleton of the tenant, so its identity is known before
+    # it is read, and every rule over it is shown a tenant saying no rather than
+    # nothing at all. The rest of the collection is read as usual.
+    "entra-authorization-policy-closed-defaults-refused": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        refuses=(POLICY,),
+    ),
+    "entra-global-administrators-all-synced-refused": Case(
+        ROLES_DOCUMENT,
+        [assignment(n, synced=True) for n in range(1, 4)],
+        policy(allowInvitesFrom="adminsAndGuestInviters"),
+        refuses=(ROLES,),
+    ),
+    "entra-authentication-methods-refused": Case(
+        METHODS_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(),
+        observed_at=METHODS_OBSERVED_AT,
+        refuses=(METHODS,),
+    ),
 }
 
 
@@ -379,6 +416,7 @@ def documents() -> dict[str, dict]:
                 roles=case.roles,
                 authorization=case.authorization,
                 methods=case.methods,
+                refuses=case.refuses,
             ),
             sleep=lambda _: None,
         )

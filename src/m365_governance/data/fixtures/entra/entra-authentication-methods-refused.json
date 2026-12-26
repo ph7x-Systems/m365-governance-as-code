@@ -9,7 +9,9 @@
     "identity_kind": "application",
     "scopes": [
       "Policy.Read.All",
-      "RoleManagement.Read.Directory"
+      "RoleManagement.Read.Directory",
+      "Policy.Read.AuthenticationMethod",
+      "User.Read.All"
     ],
     "acquisition": "collected",
     "tenant": {
@@ -19,13 +21,18 @@
   },
   "coverage": {
     "requested": [
-      "authentication_methods_policy"
+      "authentication_methods_policy",
+      "authorization_policy",
+      "global_administrators"
     ],
-    "completed": [],
+    "completed": [
+      "global_administrators",
+      "authorization_policy"
+    ],
     "unavailable": {
       "authentication_methods_policy": {
         "state": "permission-denied",
-        "detail": "authenticated and not permitted to read policies/authenticationMethodsPolicy. Least privilege for this surface is Policy.Read.AuthenticationMethod, and a delegated identity additionally needs a directory role such as Global Reader or Authentication Policy Administrator."
+        "detail": "authenticated and not permitted to read policies/authenticationMethodsPolicy. Least privilege for this surface is Policy.Read.AuthenticationMethod, and a delegated identity additionally needs a directory role such as Global Reader or Authentication Policy Administrator. {\"error\": {\"code\": \"Authorization_RequestDenied\", \"message\": \"Insufficient privileges to complete the operation.\"}}"
       }
     }
   },
@@ -38,17 +45,17 @@
       "host": "contoso.sharepoint.com"
     },
     "scope": "tenant",
-    "display_name": "Authentication methods policy",
     "parent": {
       "workload": "entra",
       "type": "tenant",
       "native_id": "contoso.sharepoint.com"
-    }
+    },
+    "display_name": "Authentication methods policy"
   },
   "facts": {
     "authentication_methods_policy": {
       "state": "permission-denied",
-      "detail": "authenticated and not permitted to read policies/authenticationMethodsPolicy. Least privilege for this surface is Policy.Read.AuthenticationMethod, and a delegated identity additionally needs a directory role such as Global Reader or Authentication Policy Administrator."
+      "detail": "authenticated and not permitted to read policies/authenticationMethodsPolicy. Least privilege for this surface is Policy.Read.AuthenticationMethod, and a delegated identity additionally needs a directory role such as Global Reader or Authentication Policy Administrator. {\"error\": {\"code\": \"Authorization_RequestDenied\", \"message\": \"Insufficient privileges to complete the operation.\"}}"
     }
   }
 }

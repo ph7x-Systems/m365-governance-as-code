@@ -95,11 +95,20 @@ ORIGIN = Origin(
     source_system="Microsoft Entra ID",
 )
 
-#: Which resource type each area produces.
+#: Which resource type each area produces. Each is a singleton of the tenant,
+#: known before it is read, so an area that is refused is refused as this
+#: resource and the rules over it answer `unknown` rather than never running.
 TYPES = {
     "global-administrators": "privileged-role-summary",
     "authorization-policy": "authorization-policy",
     "authentication-methods-policy": "authentication-methods-policy",
+}
+
+#: What each of those resources is called, read or refused.
+DISPLAY = {
+    "global-administrators": "Global Administrator assignments",
+    "authorization-policy": "Authorization policy",
+    "authentication-methods-policy": "Authentication methods policy",
 }
 
 #: What a rule may address, per area, as `fact name -> the property it reads`.
@@ -201,7 +210,15 @@ def collect(reader: GraphReader, tenant_url: str, observed_at: str) -> Collected
         if read.unavailable is not None:
             outcome.documents.append(
                 graph_slice.refusal(
-                    area, read, reader, host, observed_at, coverage, ORIGIN
+                    area,
+                    read,
+                    reader,
+                    host,
+                    observed_at,
+                    coverage,
+                    ORIGIN,
+                    resource_type=TYPES[area],
+                    display_name=DISPLAY[area],
                 )
             )
             continue
@@ -231,7 +248,7 @@ def _document_for(
     family = graph_slice.key(area)
     if area == "global-administrators":
         facts = {family: _privileged_summary(read.items, reader)}
-        display = "Global Administrator assignments"
+        display = DISPLAY[area]
     elif area == "authentication-methods-policy":
         item = read.items[0] if read.items else {}
         facts = {
@@ -243,7 +260,7 @@ def _document_for(
                 **_method_states(item),
             }
         }
-        display = "Authentication methods policy"
+        display = DISPLAY[area]
     else:
         item = read.items[0] if read.items else {}
         facts = {
@@ -263,7 +280,7 @@ def _document_for(
                 **_consent_policies(item),
             }
         }
-        display = "Authorization policy"
+        display = DISPLAY[area]
 
     return graph_slice.document(
         reader,

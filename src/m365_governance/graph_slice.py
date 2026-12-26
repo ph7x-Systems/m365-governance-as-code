@@ -189,25 +189,39 @@ def refusal(
     observed_at: str,
     coverage: dict[str, Any],
     origin: Origin,
+    *,
+    resource_type: str = "tenant",
+    display_name: str | None = None,
 ) -> dict[str, Any]:
-    """An area that could not be read, as a fact about the tenant.
+    """An area that could not be read, as a fact about what it would describe.
 
     THIS DOCUMENT IS THE POINT OF EVERY SLICE. Without it a denied read leaves
     the same directory as a tenant that genuinely has nothing configured, and a
     rule over that evidence would pass. With it the rule sees a fact whose state
     is not `observed` and answers `unknown`, which is the honest answer and the
     one nobody can act on by mistake.
+
+    WHICH RESOURCE IT IS ABOUT DECIDES WHICH RULES SEE IT. A rule is evaluated
+    against documents of its own resource type, so a refusal filed under the
+    tenant reaches no rule that judges anything else. An area that enumerates a
+    population names no member when it is refused, and the tenant is the only
+    resource there is to say it about. An area whose resource is known before
+    it is read -- one of the tenant's own policies, a summary of the tenant --
+    is refused as that resource: `resource_type` names it, the rules over it
+    answer `unknown`, and a comparison with a run that read it compares one
+    resource rather than reporting one gone and another arrived.
     """
     assert read.unavailable is not None
+    tenant_wide = resource_type == "tenant"
     return document(
         reader,
         host,
         observed_at,
         coverage,
         origin,
-        resource_type="tenant",
+        resource_type=resource_type,
         native_id=host,
-        display_name=host,
+        display_name=host if tenant_wide or display_name is None else display_name,
         facts={
             key(area): {
                 "state": coverage_state(read.unavailable.state),
