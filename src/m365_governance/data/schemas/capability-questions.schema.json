@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ph7x.com/schemas/m365-governance/capability-questions/1.0.0",
+  "title": "What this engine can defensibly answer about a real tenant",
+  "description": "What `m365g capabilities --questions --format json` writes: one entry per rule, saying what decides it, whether the collections that feed it produce that evidence, the permissions they rest on, and what runs against a real tenant have established about the path underneath. Every value is derived from the capability manifest of the same engine and nothing is kept by hand. It reaches no tenant and reads no evidence, so `yes` says a question can be answered, never what the answer is.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "engine_version",
+    "questions"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://ph7x.com/schemas/m365-governance/capability-questions/1.0.0"
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The engine that derived the document."
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/question"
+      },
+      "description": "One entry per rule of the manifest, in its order."
+    }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "answerable",
+        "because",
+        "evidence",
+        "evidence_available",
+        "fed_by",
+        "permission_basis",
+        "live_validation_state"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rule's identifier."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rule's title, which is the question it answers."
+        },
+        "answerable": {
+          "enum": [
+            "yes",
+            "no",
+            "unknown"
+          ],
+          "description": "`no` where no collection feeds the rule. `yes` only where every collection that feeds it is `full` and the facts it reads are among what they produce. `unknown` everywhere else, which is never a `yes` somebody has not confirmed: it is a path that has not been observed reaching the answer."
+        },
+        "because": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why the entry is what it is, in the words of what is missing, or of what was observed for a `yes`."
+        },
+        "evidence": {
+          "$ref": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.6.0#/$defs/rule/properties/evidence_requirements",
+          "description": "The fact paths the rule reads: its `evidence_requirements` in the capability manifest."
+        },
+        "evidence_available": {
+          "type": "boolean",
+          "description": "Whether every fact the rule reads is produced by a collection that feeds it, judged from the fixtures that define each shape a collection writes. `false` where no collection feeds it."
+        },
+        "fed_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "description": "The capabilities whose `consumed_by` names the rule, sorted. Empty where none does."
+        },
+        "permission_basis": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Every value of the single `permissions` list of a collection that feeds the rule, sorted, so `not-established` is carried wherever one of them says it, beside any permission another names. `not-established` alone where no collection feeds the rule. What each kind of sign-in needs is the manifest's `access`, not this list."
+        },
+        "live_validation_state": {
+          "$ref": "https://ph7x.com/schemas/m365-governance/capability-manifest/1.6.0#/$defs/collector/properties/live_validation_state",
+          "description": "The weakest live validation state among the collections that feed the rule, and `none` where no collection does."
+        }
+      }
+    }
+  }
+}

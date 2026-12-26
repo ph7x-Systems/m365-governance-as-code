@@ -118,6 +118,16 @@ This one changes no exit code.
 
 ### Fixed
 
+- **`capabilities --questions --format json` declared the capability
+  manifest's contract.** A document of its shape lacks five of the seven
+  fields the manifest requires and carries one it forbids, so a consumer that
+  validated it against what it declared found six errors. It declares
+  `capability-questions/1.0.0` now, a schema written from the code that
+  produces it, whose live validation state and evidence paths are the
+  manifest's own definitions. It is in the ledger and travels in the contract
+  bundle, a test holds what the command prints to it, and the help of
+  `--format` says which contract each form is. A consumer that read the
+  document by its fields sees no other change.
 - **`collector list` says what a collector in a middle state has done.** It
   keyed its sentences on the proof registry's spelling, `negative_only` and
   `provider_only`, and the manifest publishes `negative-only` and

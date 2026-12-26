@@ -215,6 +215,29 @@ def test_the_command_prints_the_same_document_it_publishes(capsys):
         assert capability["name"] in text
 
 
+def test_the_questions_the_command_prints_are_the_contract_they_declare(capsys):
+    """`--questions --format json` declared the capability manifest's contract.
+
+    A document of its shape lacks five of the seven fields the manifest
+    requires and carries one the manifest forbids, so a consumer that validated
+    what it was told it had been given found six errors and no question. It
+    declares a contract of its own shape now, and what the command prints is
+    held to it.
+    """
+    from m365_governance.cli import main
+
+    assert main(["capabilities", "--questions", "--format", "json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+
+    assert printed["$schema"] == registry.contract("capability-questions")
+    assert printed["$schema"] != MANIFEST["$schema"]
+    assert list(SCHEMAS.validator(printed["$schema"]).iter_errors(printed)) == []
+    assert printed == json.loads(json.dumps(capabilities.questions(None)))
+    assert [entry["id"] for entry in printed["questions"]] == [
+        rule["id"] for rule in MANIFEST["rules"]
+    ]
+
+
 def test_the_command_reaches_no_tenant_and_reads_no_evidence():
     """It describes the engine. A network or a tenant would be a different
     command, and this one has no argument that could name either."""

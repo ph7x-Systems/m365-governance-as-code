@@ -73,6 +73,10 @@
       "digest": "1971d68c0acaf44e6c8df1c14087683f03579449a6d93a39aa722a5970b39325",
       "path": "schemas/capability-manifest.schema.json"
     },
+    "https://ph7x.com/schemas/m365-governance/capability-questions/1.0.0": {
+      "digest": "63b27036dd126613fe1855ca6cafa76f28ed9e8ca5fba5bffffc11e71d38aa53",
+      "path": "schemas/capability-questions.schema.json"
+    },
     "https://ph7x.com/schemas/m365-governance/collection/1.0.0": {
       "digest": "6283a2f038717dad38ce892ed18ae0c0682fd70833cda43d340bdbba9faa6c4a",
       "path": "schemas/archive/collection-1.0.0.schema.json"
@@ -190,5 +194,5 @@
       "path": "schemas/run.schema.json"
     }
   },
-  "set_digest": "49db8b330e75fe1d7fdfb7e1ddf5160e6af8f2b02baf407b346630f72391f4f7"
+  "set_digest": "8d356217ed3f113a8ea74b9af77c6f01933cc38205801342c6cdb25ca0dd008b"
 }

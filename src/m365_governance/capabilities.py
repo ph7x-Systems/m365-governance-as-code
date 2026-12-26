@@ -33,6 +33,10 @@ from .resources import packaged
 #: The contract this document declares. Consumers read `$schema` and validate.
 CONTRACT = "capability-manifest"
 
+#: The contract `questions()` declares. It declared the manifest's, which a
+#: document of its shape fails on every field the manifest requires.
+QUESTIONS = "capability-questions"
+
 
 def manifest(rules: Path | None = None) -> dict[str, Any]:
     """The whole picture, assembled from the parts that own each piece."""
@@ -335,7 +339,7 @@ def questions(rules: Path | None = None) -> dict[str, Any]:
             }
         )
     return {
-        "$schema": registry.contract(CONTRACT),
+        "$schema": registry.contract(QUESTIONS),
         "engine_version": _version(),
         "questions": out,
     }

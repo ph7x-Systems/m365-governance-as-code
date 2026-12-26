@@ -567,6 +567,10 @@ def check_closure(schemas: dict) -> None:
             # before any schema held it.
             "inspection",
             "command-reference",
+            # What `capabilities --questions` writes, a projection of the
+            # manifest for the same reason. It declared the manifest's own
+            # contract before a schema of its shape existed.
+            "capability-questions",
             # The register an organisation writes and the review made from it
             # and an assessment. Roots for the same reason: validated and
             # projected as JSON, and nothing contains either.

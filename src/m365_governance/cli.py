@@ -333,7 +333,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--format",
         choices=("text", "json"),
         default="text",
-        help="json is the published capability-manifest contract",
+        help="json is a published contract: capability-manifest, or "
+        "capability-questions with --questions",
     )
     caps.add_argument(
         "--domains",
