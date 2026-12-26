@@ -1561,11 +1561,14 @@ GRAPH_SLICES = {
 
 
 def _collect_from_graph(args, chosen) -> int:
-    """The Graph half of `collect`, which acquires nothing.
+    """The Graph half of `collect`.
 
-    The token comes from the environment because this engine never obtains one.
-    A missing token is a refusal with the command that produces it, not a stack
-    trace and not an attempt to sign somebody in.
+    A token in the environment is spent first, and reaches no directory to get
+    another. Without one, the token is minted from the registration's
+    certificate, or, with no certificate, obtained by signing in as a person
+    through the registration, for the scopes this collector declares. Without
+    a token, and without what either of those needs, it is a refusal with the
+    command that produces one, not a stack trace.
 
     The project file is not read again here: `collect` resolved it before
     choosing a slice, and reading it twice would report the same file twice to

@@ -44,7 +44,8 @@ def test_a_tenant_target_cannot_reach_what_needs_one_site():
 
 
 def test_graph_is_not_attempted_without_a_token():
-    """This engine never acquires one, so its absence is a fact about the run."""
+    """A run spends a token it holds or mints one from a certificate, so with
+    neither, its absence is a fact about the run."""
     steps = running.plan(site_url=SITE, tenant_url=TENANT, has_graph_token=False)
     verdicts = {step.name: step.planned for step in steps}
 

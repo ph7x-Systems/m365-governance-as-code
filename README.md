@@ -259,15 +259,15 @@ consumer to match on whatever PnP.PowerShell printed.
 
 **`run` says what it will not do before it does anything.** Every collection
 this engine holds appears in the plan with a verdict, including the ones your
-target cannot reach:
+target cannot reach. Abridged, for a target that names only the admin address,
+with no token and no certificate:
 
 ```text
-Plan: 10 of 11 collections
-
-  run      sites            every site this identity can enumerate
+  run      sites              every site this identity can enumerate
   ...
-  not run  conditional-access  reads Microsoft Graph, and this engine never
-                              acquires a token: set one to include it
+  not run  owners             reads one site, and no site address is configured
+  ...
+  not run  conditional-access reads Microsoft Graph, and this run has no token for it: set M365_GOVERNANCE_GRAPH_TOKEN, or give the registration's certificate (--client-id, --tenant-id, --certificate-path) so one is minted
 ```
 
 A collection that was not attempted is not a resource that is not there, and no
