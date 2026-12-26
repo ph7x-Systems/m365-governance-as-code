@@ -1510,15 +1510,21 @@ def incomplete_coverage(written: list[Path]) -> list[str]:
     quiet about it would be the same rounding-up the outcome states exist to
     stop.
     """
-    short = []
+    # Said once per reason, with the documents it is in counted. A delegated
+    # enumeration of 53 sites wrote 53 documents with one gap between them, and
+    # the run printed that sentence 53 times with a different file name in
+    # front of it (observed against a tenant on 2026-12-26), which buries the
+    # one fact the reader needed. Nothing is lost: every document carries its
+    # own coverage, and the manifest names every document it wrote.
+    said: dict[str, list[str]] = {}
     for path in written:
         document = _evidence(path)
         if document is None:
-            short.append(f"{path.name}: cannot be read as evidence")
+            said.setdefault("cannot be read as evidence", []).append(path.name)
             continue
         coverage = document.get("coverage")
         if not isinstance(coverage, dict):
-            short.append(f"{path.name}: no coverage recorded")
+            said.setdefault("no coverage recorded", []).append(path.name)
             continue
         missing = sorted(
             set(coverage.get("requested") or []) - set(coverage.get("completed") or [])
@@ -1533,11 +1539,16 @@ def incomplete_coverage(written: list[Path]) -> list[str]:
                 for area, entry in unavailable.items()
                 if area in missing
             )
-            short.append(
-                f"{path.name}: {', '.join(missing)} not read"
-                + (f" ({reasons})" if reasons else "")
-            )
-    return short
+            gap = f"{', '.join(missing)} not read"
+            if reasons:
+                gap += f" ({reasons})"
+            said.setdefault(gap, []).append(path.name)
+    return [
+        f"{names[0]}: {gap}"
+        if len(names) == 1
+        else f"{len(names)} of {len(written)} documents: {gap}"
+        for gap, names in said.items()
+    ]
 
 
 def _reason(entry: Any) -> str:

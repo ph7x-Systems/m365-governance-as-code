@@ -168,6 +168,28 @@ def test_nothing_written_is_nothing_to_report():
     assert incomplete_coverage([]) == []
 
 
+def test_a_gap_many_documents_share_is_said_once(tmp_path):
+    """Once per reason, with how many documents it is in.
+
+    A delegated enumeration of 53 sites wrote 53 documents with the same gap,
+    and the run printed the same sentence 53 times with a different file name
+    in front of it (observed against a tenant on 2026-12-26). Each document
+    still carries its own coverage, so saying it once loses nothing.
+    """
+    gap = {"enumeration": {"state": "partial", "detail": "a delegated identity"}}
+    shared = [
+        _evidence(tmp_path / f"{name}.json", ["enumeration", "sites"], ["sites"], gap)
+        for name in ("a", "b", "c")
+    ]
+    other = _evidence(tmp_path / "d.json", ["items", "sites"], ["sites"])
+
+    assert incomplete_coverage([*shared, other]) == [
+        "3 of 4 documents: enumeration not read "
+        "(enumeration: partial — a delegated identity)",
+        "d.json: items not read",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # progress
 # ---------------------------------------------------------------------------

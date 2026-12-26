@@ -14,6 +14,17 @@ Work merged after `1.0.0b11` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
 
+### Fixed
+
+- **A gap many evidence documents share was said once per document.** A
+  delegated enumeration of 53 sites wrote 53 documents with the same gap, and
+  the collection's account, the run's summary and the collector's own output
+  each printed the same sentence 53 times, with a different file name in front
+  of it. That was observed against a tenant on 2026-12-26. A gap is now said
+  once per reason, with how many of the documents it is in, and a gap in one
+  document still names it. Nothing is lost: every document carries its own
+  coverage, and the manifest names every document it wrote.
+
 ## 1.0.0b11 — 2026-12-26
 
 A review of the failures an organisation has accepted, what each kind of
