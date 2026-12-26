@@ -145,10 +145,29 @@ def _one_tenant(evidence: list[dict]) -> dict:
         )
     if len(hosts) > 1:
         # One directory identity and several hosts is the multi-geo case
-        # answered properly: the id settles it and the hosts are addresses.
-        # Which host to record is then a choice, so it is not made — the id is
-        # the identity and the host is dropped to the one the id was read with.
-        hosts = {sorted(hosts)[0]}
+        # answered properly: the id settles it for every document that carries
+        # it, and their hosts are addresses of one tenant.
+        #
+        # IT SETTLES NOTHING FOR A DOCUMENT THAT DOES NOT CARRY IT. That
+        # document's host is all that says which tenant it is about, so it is
+        # one tenant with the rest only if its host is one the id was read at.
+        # It used to be folded in whatever its host, and the assessment
+        # recorded whichever host sorted first: evidence from two tenants, one
+        # of whose collections read no directory id, became one assessment.
+        read_at = {t.get("host") for t in tenants if t.get("id") and t.get("host")}
+        unanchored = hosts - read_at
+        if unanchored:
+            raise Mismatch(
+                f"this evidence carries the directory identity {sorted(ids)[0]}, "
+                f"read at {', '.join(sorted(read_at)) or 'no host'}, and is also "
+                f"about {', '.join(sorted(unanchored))}, where no document read "
+                "a directory identity, so nothing establishes that they are one "
+                "tenant. Assess them separately, or collect them again: every "
+                "collection of this version files its evidence under the "
+                "tenant's host"
+            )
+        # Which of the id's hosts to record is a choice; the id is the identity.
+        hosts = {sorted(read_at)[0]}
 
     return {"id": sorted(ids)[0] if ids else None, "host": sorted(hosts)[0]}
 

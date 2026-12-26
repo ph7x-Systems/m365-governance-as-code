@@ -111,6 +111,14 @@ paths was a refusal that exited as a result.
   passes `--tenant-id`, and a value that is not that domain is refused before
   any process starts: `collect forwarding` exits 2, and the plan of `run`
   shows forwarding as not attempted and attempts the rest.
+- **An assessment folded a second tenant's evidence into the first.** When
+  some documents carried a directory identity and another carried none at a
+  different host, the assessment accepted all of them and recorded whichever
+  host sorted first. A document without the identity is now one tenant with
+  the rest only if its host is a host the identity was read at; otherwise the
+  assessment is refused, naming both. Evidence from before this version filed
+  Exchange and licensing documents under the address it was given, so a mix
+  of those and Graph evidence is refused until they are collected again.
 - **`governance run --profile NAME` planned every collector.** It read the
   name as a path, did not find it, and planned the whole collection for a
   selection of two rules. The plan now resolves the profile the way the

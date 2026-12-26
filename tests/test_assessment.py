@@ -185,6 +185,55 @@ def test_the_directory_identity_settles_what_hosts_cannot():
     assert manifest["tenant"]["id"] == directory
 
 
+def test_a_host_no_directory_identity_was_read_at_is_not_folded_into_one():
+    """One directory identity, read at one host, and a document at another
+    host that carries none.
+
+    It was accepted, and recorded as whichever host sorted first. The id says
+    which directory the documents carrying it were read in; it says nothing
+    about a document that does not carry it. Folding that document in would
+    make one assessment of evidence that may be two tenants', so it refuses
+    and names both hosts.
+    """
+    run_set, documents = one("site-spfx-current")
+    elsewhere = json.loads((FIXTURES / "site-modern-clean.json").read_text())
+    elsewhere["provenance"]["tenant"]["host"] = "fabrikam.sharepoint.com"
+    documents[0]["provenance"]["tenant"]["id"] = "9a1f0c7e-0000-4000-8000-00000000dead"
+    assert elsewhere["provenance"]["tenant"]["id"] is None
+
+    with pytest.raises(assessment.Mismatch) as refusal:
+        assessment.build(
+            RunSet(run_set.runs + [evaluate(rules(), elsewhere)]),
+            documents + [elsewhere],
+            engine_version="0.3.0",
+            created_at="2026-08-08T18:00:00Z",
+        )
+    assert "fabrikam.sharepoint.com" in str(refusal.value)
+    assert "contoso.sharepoint.com" in str(refusal.value)
+
+
+def test_a_document_without_the_identity_at_its_host_is_the_same_tenant():
+    """No id on one document, but the host it names is a host the id was read
+    at: the host decides for it, as it does when no id was read at all."""
+    run_set, documents = one("site-spfx-current")
+    same = json.loads((FIXTURES / "site-modern-clean.json").read_text())
+    satellite = json.loads((FIXTURES / "site-modern-clean.json").read_text())
+    satellite["resource"]["native_id"] = "contoso,site,emea"
+    satellite["provenance"]["tenant"]["host"] = "contoso-emea.sharepoint.com"
+    directory = "9a1f0c7e-0000-4000-8000-00000000dead"
+    documents[0]["provenance"]["tenant"]["id"] = directory
+    satellite["provenance"]["tenant"]["id"] = directory
+    assert same["provenance"]["tenant"]["id"] is None
+
+    manifest = assessment.build(
+        RunSet(run_set.runs + [evaluate(rules(), same), evaluate(rules(), satellite)]),
+        documents + [same, satellite],
+        engine_version="0.3.0",
+        created_at="2026-08-08T18:00:00Z",
+    )["canonical"]["manifest"]
+    assert manifest["tenant"]["id"] == directory
+
+
 def test_two_directory_identities_are_two_tenants():
     run_set, documents = one("site-spfx-current")
     other = json.loads((FIXTURES / "site-modern-clean.json").read_text())
