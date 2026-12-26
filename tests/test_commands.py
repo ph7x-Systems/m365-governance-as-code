@@ -270,6 +270,21 @@ def test_stats_shows_a_bound_as_a_bound(capsys):
     assert "can never prove a fail" in out
 
 
+def test_stats_names_the_resource_it_describes(capsys):
+    """It read `id`, which evidence stopped carrying in 3.0.0, and printed
+    `<unknown>` for every document written since. An archived document that
+    still says `id` is named by it."""
+    _, out, _ = run(capsys, "stats", str(FIXTURES / "site-two-owners.json"))
+    assert "resource          contoso,site,finance" in out
+    assert "workload          sharepoint" in out
+    assert "<unknown>" not in out
+
+    archived = DATA / "fixtures" / "archive" / "evidence-1.2.0-site.json"
+    _, out, _ = run(capsys, "stats", str(archived))
+    assert "resource          contoso,site,finance" in out
+    assert "workload" not in out
+
+
 def test_stats_warns_that_a_delegated_run_sees_one_person(capsys):
     _, out, _ = run(capsys, "stats", str(FIXTURES / "site-delegated-identity.json"))
     assert "delegated" in out

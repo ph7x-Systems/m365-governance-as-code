@@ -238,7 +238,13 @@ def stats(path: Path) -> str:
 
     out: list[str] = []
     out.append("EVIDENCE")
-    out.append(f"  resource          {resource.get('id', '<unknown>')}")
+    # THE RESOURCE'S NAME MOVED IN EVIDENCE 3.0.0, from `id` to a workload,
+    # a type and a `native_id`. Reading only `id` printed `<unknown>` for every
+    # document written since; an archived 1.x or 2.x document still says `id`.
+    named = resource.get("native_id") or resource.get("id") or "<unknown>"
+    out.append(f"  resource          {named}")
+    if resource.get("workload"):
+        out.append(f"  workload          {resource['workload']}")
     out.append(f"  type              {resource.get('type', '?')}")
     out.append(f"  collected         {provenance.get('collected_at', '?')}")
     out.append(

@@ -105,6 +105,11 @@ paths was a refusal that exited as a result.
   only that something regressed. Each result that left `pass` is now named on
   standard error with its rule, its resource and both outcomes, and the report
   on standard output is the same with the flag as without it.
+- **`m365g stats` named no resource.** It printed `resource <unknown>` for
+  every evidence document written since 3.0.0, which names a resource by its
+  workload, type and `native_id` rather than `id`. It prints the `native_id`
+  and the workload now, and an archived 1.x or 2.x document is still named by
+  its `id`.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
