@@ -155,6 +155,36 @@ def test_a_population_is_a_count_or_a_shape_and_never_a_list(registry):
 # ---------------------------------------------------------------------------
 
 
+RULE_ID = re.compile(r"^[A-Z]+(-[A-Z]+)*-\d{3}$")
+
+
+def test_a_proven_assessment_names_the_rules_it_concluded(registry):
+    """And names only rules that read the collector it proves.
+
+    A name here is what lets a rule through the tenant gate, so a record naming
+    a rule its collector does not feed would prove that rule by somebody
+    else's run. A name the catalogue no longer holds is history and stays.
+    """
+    from m365_governance import capabilities
+    from m365_governance.resources import packaged
+
+    feeds = {
+        c["name"]: set(c.get("consumed_by", []))
+        for c in capabilities.manifest(packaged("rules"))["capabilities"]
+    }
+    catalogue = set().union(*feeds.values())
+    for record in registry["records"]:
+        if (record.get("stages") or {}).get("assessment") != "proven":
+            continue
+        named = record.get("rules")
+        collector = record["collector"]
+        assert named, f"{collector}: a proven assessment that names no rule"
+        assert named == sorted(set(named)), f"{collector}: not one sorted set"
+        assert all(RULE_ID.match(n) for n in named), collector
+        foreign = {n for n in named if n in catalogue} - feeds[collector]
+        assert not foreign, f"{collector} names rules it does not feed: {foreign}"
+
+
 def test_a_record_without_a_digest_says_what_happened_to_the_artefact(registry):
     """An orphan digest and a silent absence are both overreach.
 
@@ -452,6 +482,17 @@ def test_a_collection_records_only_what_a_collection_did(tmp_path):
     assert stages["consumer"] == "not-attempted"
 
 
+def test_a_collection_concludes_no_rule():
+    """The rules a run concluded are named by the person who raises its
+    assessment to proven. A collection evaluates nothing, so it names none."""
+    draft = live_proof.draft_from_run(
+        _FakeOutcome(), collector="customization", acquisition_method="pnp-powershell"
+    )
+
+    assert draft["rules"] == []
+    assert draft["stages"]["assessment"] != "proven"
+
+
 def test_a_collection_that_wrote_nothing_acquired_nothing():
     """Whatever it returned. A run that produced no document is not a read."""
 
@@ -651,6 +692,9 @@ def _register(monkeypatch, stages, **extra):
         "provenance": live_proof.EMITTED,
         "establishes": "full",
         "stages": stages,
+        # A proven assessment names what it concluded; these records are about
+        # the stages, so they name one rule and leave that question alone.
+        "rules": ["ENTRA-AUTH-001"],
         **extra,
     }
     monkeypatch.setattr(live_proof, "records", lambda name: [record])
@@ -715,6 +759,24 @@ def test_an_impossible_record_is_reported_rather_than_quietly_weakening_a_state(
 
     assert problems, "an impossible record passed without a word"
     assert "consumer" in problems[0] and "bundle" in problems[0]
+
+
+def test_an_assessment_proven_about_no_rule_in_particular_is_reported(monkeypatch):
+    """Without the names, every rule over the collector would pass the tenant
+    gate on this record, the ones added after it among them."""
+    from m365_governance import live_proof
+
+    proven = {"acquisition": "proven", "evidence": "proven", "assessment": "proven"}
+    for missing in ({"rules": []}, {"rules": None}, {"rules": [7]}):
+        _register(
+            monkeypatch,
+            {**proven, "bundle": "not-attempted", "consumer": "not-attempted"},
+            **missing,
+        )
+
+        problems = live_proof.incoherent("tenant-governance")
+
+        assert any("does not name the rules" in p for p in problems), missing
 
 
 def test_a_stage_that_does_not_exist_is_walked_through_and_never_treated_as_a_gap(
@@ -799,6 +861,7 @@ def _claiming(monkeypatch, consumer_proof, *, produced="sha256:aaaa", **stages):
         "provenance": live_proof.EMITTED,
         "establishes": "full",
         "bundle_digest": produced,
+        "rules": ["SPO-SCRIPT-001"],
         "stages": {
             "acquisition": "proven",
             "evidence": "proven",

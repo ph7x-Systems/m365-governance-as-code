@@ -76,6 +76,20 @@ paths was a refusal that exited as a result.
 
 ### Fixed
 
+- **The tenant gate counted a rule as run against a tenant when only its
+  collector had been.** It read proof from the collector, so a rule added to a
+  collector after the run that proved it would have passed on that run, and
+  `tools/rule-readiness.py` would have reported it as run against a tenant,
+  which it never was. A proof record whose assessment is proven now names the
+  rules it concluded, a record that names none is reported as incoherent, and
+  a rule is tenant-proven only where a record names it. The records made before
+  the field existed name the rules that fed their collector at the commit that
+  recorded the run, established from the repository's history, and where a
+  record counts the rules it concluded the count is the same. No released rule
+  was counted that way: each was concluded by a run of its own. A record names
+  a rule by its identifier and not its version, so `ENTRA-METHOD-003` and
+  `ENTRA-ROLE-003`, whose conditions change in v2.0 below, are counted by the
+  runs that concluded v1.0.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

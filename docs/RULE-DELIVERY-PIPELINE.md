@@ -133,6 +133,17 @@ The first of the three was taken on 12 November 2026: the owner authorized the
 read, the two forwarding rules were run, and the gate went green without being
 edited.
 
+**A run proves the rules it concluded, and the record names them.** Until 26
+December 2026 the gate read proof from the collector, so a rule added to a
+collector after the run that proved it would have passed on that run without
+having decided anything against a directory. A proof record whose assessment
+is proven now names its rules in `data/live-proof.json`, a record that names
+none is reported as incoherent, and a rule added since waits for a run of its
+own. The record names a rule by its identifier and not its version: a rule
+whose condition changed after its run, which its major version records, is
+counted by the run of the version before, and whether a major version needs a
+run of its own is an owner decision not yet taken.
+
 ## What a stage produces
 
 | Stage | Establishes | Recorded in |
@@ -142,7 +153,7 @@ edited.
 | Endpoint observed | the fields arrive; `$select`, paging, 403, 404, 429; application against delegated | the collector's `validation` and `limitation` |
 | Engine | collector, evidence and rule, as one vertical | the capability manifest and the rule file |
 | Tenant | a real acquisition, with what was refused or partial | the capability's `proof.stages.acquisition` |
-| CLI | the product path, not a side script | `proof.stages.evidence` and `assessment` |
+| CLI | the product path, not a side script | `proof.stages.evidence` and `assessment`, and the record's `rules` for which rules that assessment concluded |
 | Bundle | a canonical artefact with its digest | `proof.stages.bundle` |
 | Consumer | a program that did not produce it reads it without losing meaning | `proof.stages.consumer` |
 | Site | the published product, derived | the site's vendored snapshot |

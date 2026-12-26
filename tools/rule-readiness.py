@@ -24,9 +24,12 @@ TWO GATES AND ONE STATE.
                     capability manifest, which comes from the collector.
 
     TENANT-PROVEN   a real tenant produced the evidence it decides from, that
-                    evidence was written down, and an assessment was made of
-                    it. A rule that has never met a tenant has been tested
-                    against what we imagined Microsoft 365 returns.
+                    evidence was written down, and an assessment of it
+                    concluded THIS rule: the proof record names it. A rule that
+                    has never met a tenant has been tested against what we
+                    imagined Microsoft 365 returns, and a rule added to a
+                    collector after the run that proved it has never met one,
+                    whatever the collector has.
 
     PRODUCT-PATH    that assessment crossed the bundle and a consumer read it.
                     Reported, never enforced: it depends on work outside the
@@ -69,7 +72,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from m365_governance import capabilities, engine, loader  # noqa: E402
+from m365_governance import capabilities, engine, live_proof, loader  # noqa: E402
 
 RULES = ROOT / "src" / "m365_governance" / "data" / "rules"
 FIXTURES = ROOT / "src" / "m365_governance" / "data" / "fixtures"
@@ -254,12 +257,12 @@ def readiness(
     # outcome that does not exist, which is why every rule failed it.
     checks["observed_refusal"] = refused
 
-    tenant = any(
-        s.get("acquisition") == "proven"
-        and s.get("evidence") == "proven"
-        and s.get("assessment") == "proven"
-        for s in stages
-    )
+    # PROVEN BY ITS OWN RUN, NEVER BY ITS COLLECTOR'S. A collector proved
+    # against a tenant proves the rules that run concluded, by name. A rule
+    # added to it afterwards has decided nothing against a directory, and
+    # counting it here is how a catalogue grows past this gate without one
+    # rule being written down as excused.
+    tenant = any(rule["id"] in live_proof.rules_run(c) for c in caps if c in by_name)
     product_path = any(
         s.get("bundle") == "proven" and s.get("consumer") == "proven" for s in stages
     )

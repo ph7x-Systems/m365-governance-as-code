@@ -145,6 +145,40 @@ def test_every_rule_has_been_run_against_a_tenant(table):
     assert table["tenant_proven"] == table["rules"]
 
 
+def test_a_rule_added_after_its_collector_was_proved_has_not_met_a_tenant(
+    monkeypatch,
+):
+    """A collector's proof is not its rules' proof.
+
+    The gate read proof from the collector, so a rule added to a collector
+    after the run that proved it would have passed on that run, and the gate
+    would have reported it as run against a tenant. A run proves the rules it
+    concluded, by name. Take one name out of the run its collector recorded,
+    which is where a rule added since stands, and that rule waits while every
+    other rule stays as it was. Whether any rule is waiting already is the
+    test above's question, not this one's.
+    """
+    from m365_governance import live_proof
+
+    before = readiness.build()
+    waiting = [rule["id"] for rule in readiness.unproven(before)]
+    assert "ENTRA-AUTH-004" not in waiting
+
+    records = [
+        {**r, "rules": [n for n in r["rules"] if n != "ENTRA-AUTH-004"]}
+        if r.get("collector") == "tenant-governance" and "rules" in r
+        else r
+        for r in live_proof._registry()["records"]
+    ]
+    monkeypatch.setitem(live_proof._registry(), "records", records)
+
+    table = readiness.build()
+    assert sorted(rule["id"] for rule in readiness.unproven(table)) == sorted(
+        [*waiting, "ENTRA-AUTH-004"]
+    )
+    assert table["tenant_proven"] == before["tenant_proven"] - 1
+
+
 def test_a_rule_that_never_met_a_refusal_is_refused(manifest):
     """A refused read is not a missing fact.
 
