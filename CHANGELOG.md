@@ -117,6 +117,51 @@ ships in a release of its own.
   the organisation's default link and evidence is composed by resource. The
   record says so.
 
+### Carried debt
+
+Expansion of the command line was suspended on 2026-12-26 by the owner's
+instruction, with this branch committed and nothing released. What is open,
+so the work resumes from the record and not from memory:
+
+- **Defects found by running the command line on 2026-12-26.** With no
+  PowerShell 7, `run` plans Graph collections that it then refuses. The
+  `contracts` help says "samples", and five 1.0.0b11 contracts have no C#
+  model. `setup`'s request to an administrator still says SharePoint answers
+  only under `AllSites.FullControl`. The forwarding, licensing and Graph-token
+  runs demand an identity they then do not use. A missing `--tenant-url` is
+  refused with the sharing slice's reason for every slice that needs the admin
+  centre. The collection manifest records `identity.client_id` for a client id
+  that did not sign in, where the evidence documents no longer do (Exchange,
+  licensing). `graph.py`'s `_needs` points at a "Permissions line" that
+  `--help` no longer prints. About 70 messages print a count before a fixed
+  plural: `1 sites were in the evidence more than once`, and
+  `1 evidence documents in 0.3s.` after every collection of one site.
+  `allow_abbrev` lets `--out` be read as `--output`, and fixing it changes
+  behaviour.
+- **Stale text.** `connecting.py`'s docstring ("not a contract"),
+  `CONTRIBUTING.md` (nine steps, and a path to SPO-SITE-001 that no longer
+  exists), the opening of `docs/ARCHITECTURE.md`, the header of
+  `Get-SpoEvidence.ps1`, a comment in `tests/test_commands.py`, and about 44
+  hand-written fixtures that claim `AllSites.Read`.
+- **Consolidation the command inventory of 2026-12-26 named.** The five
+  meanings of `--out`, the format sets, the forms of an evidence and an
+  assessment path, the forms of a connection name, `--rules` beside `--root`,
+  options that are accepted and ignored, verbs and nouns used two ways, help
+  with no example, `--where` and `--sort` on `collect` alone, three ways to
+  exit 1, and the tables of `docs/CLI.md` against the parser.
+- **Decisions this repository cannot take alone.** The licensing proof record
+  says two things about usage. `SPO-SHARE-002` answers `unknown` for a site
+  that follows the organisation's default link, and answering it needs
+  composition across resources. `--fail-on unresolved` cannot exit 0 over a
+  tenant-wide or licensing collection. A refusal is `unknown` with its state in
+  `evidence_used`, not an outcome of its own. The collection manifest's
+  `slice.profile` says `default` for slices no rule reads, and saying
+  otherwise changes the collection contract.
+- **What the site mirrors when these changes are released.** The manual pages
+  that quote the line a collection ends with, the count of shipped profiles,
+  the description of the read-only check, the coverage matrix, and every
+  example output with a count of one.
+
 ## 1.0.0b11 — 2026-12-26
 
 A review of the failures an organisation has accepted, what each kind of
