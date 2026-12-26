@@ -1388,9 +1388,13 @@ def test_which_policy_governs_is_a_prior_question_to_what_it_says(fixture, outco
     """`ENTRA-METHOD-003`. A deprecation whose date has already passed.
 
     Microsoft stopped allowing authentication methods to be managed in the
-    legacy MFA and SSPR policies on 30 September 2025, and in `premigration`
+    legacy MFA and SSPR policies on 30 September 2025, and in `preMigration`
     those legacy settings are still what the tenant is governed by. The
     settings are in force and out of reach at the same time.
+
+    `preMigration` as the service's schema declares it. The rule and this
+    fixture both once used `premigration`, the reference page's spelling, so
+    the test passed while the rule could fail no tenant.
 
     `migration-in-progress` passes. The intermediate state applies the
     authentication methods policy to sign-in and password reset while the

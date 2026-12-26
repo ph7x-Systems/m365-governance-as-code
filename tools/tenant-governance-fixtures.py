@@ -317,12 +317,16 @@ CASES = {
         ),
         METHODS_OBSERVED_AT,
     ),
+    # `preMigration`, as the service's schema declares the member and as
+    # Microsoft's example response shows it. The property's reference page
+    # spells it `premigration`, and this case once did too, which is how a rule
+    # comparing that spelling passed its own test and could fail no tenant.
     "entra-authentication-methods-premigration": Case(
         METHODS_DOCUMENT,
         TWO_ADMINISTRATORS,
         policy(),
         methods_policy(
-            policyMigrationState="premigration",
+            policyMigrationState="preMigration",
             authenticationMethodConfigurations=configurations(
                 sms="enabled", voice="enabled"
             ),

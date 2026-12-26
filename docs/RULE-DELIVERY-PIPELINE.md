@@ -60,7 +60,11 @@ repository has taken was a stage assumed rather than done.
 **A reference page does not prove an endpoint exists in the version you named.**
 `tools/graph-schema-check.py` puts every recorded Graph surface to the service's
 own `$metadata`, which is why `admin/cloudLicensing/assignments` is written down
-as beta rather than discovered as beta by somebody who built on it.
+as beta rather than discovered as beta by somebody who built on it. The same
+check puts every string a Graph rule compares with an enumerated property to
+the members the schema declares, because a reference page's spelling is not the
+one a response carries: `ENTRA-METHOD-003` compared `premigration`, the service
+sends `preMigration`, and the rule could fail no tenant.
 
 **An endpoint existing does not prove the fields arrive.** A response can return
 `200` and be silently partial: several of the roles that grant
@@ -134,7 +138,7 @@ edited.
 | Stage | Establishes | Recorded in |
 | --- | --- | --- |
 | Documentation | authority, semantics, permission, `v1.0` or `beta`, known limits | the rule's `basis.sources`, and `candidate-surfaces.json` before the rule exists |
-| API surface | the endpoint exists in the version claimed | `schema_check`, by `tools/graph-schema-check.py` |
+| API surface | the endpoint exists in the version claimed, and a compared value is a member the schema declares | `schema_check`, by `tools/graph-schema-check.py` |
 | Endpoint observed | the fields arrive; `$select`, paging, 403, 404, 429; application against delegated | the collector's `validation` and `limitation` |
 | Engine | collector, evidence and rule, as one vertical | the capability manifest and the rule file |
 | Tenant | a real acquisition, with what was refused or partial | the capability's `proof.stages.acquisition` |

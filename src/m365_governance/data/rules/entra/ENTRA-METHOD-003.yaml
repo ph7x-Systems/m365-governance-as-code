@@ -5,7 +5,7 @@
 
 schema_version: "1.0"
 id: ENTRA-METHOD-003
-version: "1.0"
+version: "2.0"
 title: Authentication methods are still governed by the legacy MFA and SSPR policies
 description: >
   The authentication methods policy reports that migration has not begun, so
@@ -20,19 +20,38 @@ basis:
   type: documented-guidance
   sources:
     - url: https://learn.microsoft.com/entra/identity/authentication/concept-authentication-methods-manage
-      title: Manage authentication methods for Microsoft Entra ID
+      title: Authentication methods policy overview
       publisher: Microsoft
-      checked_at: "2026-08-24"
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/graph/api/resources/authenticationmethodspolicy?view=graph-rest-1.0
+      title: authenticationMethodsPolicy resource type
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/graph/api/authenticationmethodspolicy-get?view=graph-rest-1.0
+      title: Get authenticationMethodsPolicy
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://graph.microsoft.com/v1.0/$metadata
+      title: Microsoft Graph v1.0 service metadata
+      publisher: Microsoft
+      checked_at: "2026-12-26"
   rationale: >
-    Microsoft publishes what each migration state means. In `premigration` the
-    authentication methods policy "is used only for authentication" and "legacy
-    policy settings are respected"; only in `migrationComplete` are the legacy
-    policies ignored.
+    Microsoft publishes what each migration state means. In Pre-migration "The
+    Authentication methods policy is used only for authentication" and "Legacy
+    policy settings are respected"; only in Migration Complete are the legacy
+    policy settings ignored.
+
+    THE VALUE IS `preMigration`, WHATEVER THE PROSE SAYS. The property's
+    reference page spells the first state `premigration`. The service's own
+    schema declares the member `preMigration`, a response carries the member as
+    the schema declares it, and Microsoft's example response shows
+    `"policyMigrationState": "preMigration"`. This rule compared the prose
+    spelling until version 2.0, so a tenant that had not migrated passed it.
 
     THE DATE IS THE POINT. Microsoft announced the deprecation in March 2023
     and set an end: "Beginning September 30, 2025, authentication methods can't
     be managed in these legacy MFA and SSPR policies." A tenant reporting
-    `premigration` today is having its methods decided by policies that can no
+    `preMigration` today is having its methods decided by policies that can no
     longer be administered, which is a governance state rather than a
     preference -- the settings are in force and out of reach at the same time.
 
@@ -58,7 +77,7 @@ evidence_requirements:
 condition:
   operator: equals
   evidence: authentication_methods_policy.policy_migration_state
-  value: premigration
+  value: preMigration
 
 outcomes:
   pass:
@@ -68,7 +87,7 @@ outcomes:
       authentication alone.
   fail:
     message: >
-      The tenant reports `premigration`: the legacy MFA and SSPR policies are
+      The tenant reports `preMigration`: the legacy MFA and SSPR policies are
       still respected, and Microsoft stopped allowing authentication methods to
       be managed in them on 30 September 2025.
   unknown:

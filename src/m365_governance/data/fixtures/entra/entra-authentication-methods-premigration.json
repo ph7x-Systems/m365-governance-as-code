@@ -56,7 +56,7 @@
           "description": "The tenant-wide policy that controls authentication methods.",
           "lastModifiedDateTime": "2026-08-01T09:00:00Z",
           "policyVersion": "1.5",
-          "policyMigrationState": "premigration",
+          "policyMigrationState": "preMigration",
           "registrationEnforcement": {
             "authenticationMethodsRegistrationCampaign": {
               "snoozeDurationInDays": 1,
@@ -81,10 +81,10 @@
       },
       "policy_migration_state": {
         "state": "observed",
-        "value": "premigration",
+        "value": "preMigration",
         "raw": {
           "field": "policyMigrationState",
-          "value": "premigration"
+          "value": "preMigration"
         }
       },
       "method_sms": {

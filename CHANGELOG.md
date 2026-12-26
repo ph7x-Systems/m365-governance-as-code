@@ -182,6 +182,15 @@ paths was a refusal that exited as a result.
   fixtures written by hand beside it recorded one or two areas where every
   collection records three. The generator writes all of them now, and the
   suite fails when what any generator writes differs from what is committed.
+- **`ENTRA-METHOD-003` could not fail on a tenant.** It compared the
+  authentication methods policy's migration state with `premigration`, the
+  spelling of the property's reference page. The service sends the member its
+  schema declares, `preMigration`, as Microsoft's example response shows, so a
+  tenant still governed by the legacy MFA and SSPR policies passed. The rule
+  compares `preMigration` and moves to v2.0. `tools/graph-schema-check.py`, which
+  the release check runs, now also puts every string a Graph rule compares with
+  an enumerated property to the members the service's schema declares, and names
+  the rules it cannot check because they compare a fact the collector derived.
 
 ## 1.0.0b10 — 2026-11-12
 
