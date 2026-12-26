@@ -32,11 +32,14 @@ function Get-ActivityFacts {
     # TenantSiteError says why the tenant record is absent. It is mandatory
     # even though it is only used when TenantSite is $null: an absence with no
     # reason is the one thing the evidence model refuses, and a default here
-    # would let a caller produce one by forgetting.
+    # would let a caller produce one by forgetting. It is the error record of a
+    # read that failed, or a sentence saying why the run made none: a refusal
+    # passed as its message alone was recorded as `missing`, and a denial read
+    # as an absence (found 2026-12-26).
     param(
         $Web,
         $TenantSite,
-        [Parameter(Mandatory = $true)] [string] $TenantSiteError
+        [Parameter(Mandatory = $true)] $TenantSiteError
     )
 
     $facts = [ordered]@{ activity = [ordered]@{} }
@@ -106,9 +109,14 @@ function Get-ActivityFacts {
             # call failed while succeeding on the other two, and a message
             # saying "no administrative connection" would have described a
             # cause nobody had observed.
-            $facts.activity[$pair.name] = New-AbsentFact -State 'missing' `
-                -Detail ('The tenant record for this site was not read. ' +
-                         $TenantSiteError)
+            $state = 'missing'
+            $why = [string] $TenantSiteError
+            if ($TenantSiteError -is [System.Management.Automation.ErrorRecord]) {
+                $state = Resolve-FailureState $TenantSiteError
+                $why = $TenantSiteError.Exception.Message
+            }
+            $facts.activity[$pair.name] = New-AbsentFact -State $state `
+                -Detail ('The tenant record for this site was not read. ' + $why)
             continue
         }
         try {

@@ -507,10 +507,21 @@ switch ($Mode) {
         # `DenyAddAndCustomizePages` is returned by that read and by no other;
         # where it is absent the fact records that nobody looked rather than
         # that nothing was set.
+        #
+        # A FAILED READ KEEPS ITS ERROR. It was caught and dropped, so a
+        # refused read was written as one this run never made, and the facet
+        # as completed (found 2026-12-26). The error record now reaches the
+        # fact, which keeps its state, and the coverage, which says partial.
         $web = Get-PnPWeb
         $tenantSite = $null
+        $tenantSiteError = $null
         try { $tenantSite = Get-PnPTenantSite -Identity $SiteUrl -ErrorAction Stop }
-        catch { $tenantSite = $null }
+        catch { $tenantSiteError = $_ }
+        if ($null -eq $tenantSite -and $null -eq $tenantSiteError) {
+            $tenantSiteError = "Get-PnPTenantSite returned no record for $SiteUrl."
+        }
+        $coverage = Resolve-TenantRecordCoverage -Facet 'customization' `
+            -TenantSite $tenantSite -TenantSiteError $tenantSiteError
 
         Write-Evidence -Path $OutputPath -Evidence (New-Evidence `
                 -Resource ([ordered]@{
@@ -520,9 +531,10 @@ switch ($Mode) {
                     scope = 'collection'; parent = [ordered]@{ workload = 'sharepoint'; type = 'tenant'; native_id = $TenantHost }
                     display_name = [string] $web.Title; url = $SiteUrl
                 }) `
-                -Facts (Get-CustomizationFacts -Web $web -TenantSite $tenantSite) `
-                -Requested @('customization') -Completed @('customization') `
-                -Unavailable ([ordered]@{}))
+                -Facts (Get-CustomizationFacts -Web $web -TenantSite $tenantSite `
+                        -TenantSiteError $tenantSiteError) `
+                -Requested @('customization') -Completed $coverage.completed `
+                -Unavailable $coverage.unavailable)
     }
 
     'Classification' {
@@ -549,9 +561,13 @@ switch ($Mode) {
             try { $tenantSite = Get-PnPTenantSite -Identity $SiteUrl }
             catch {
                 $tenantSite = $null
-                $tenantSiteError = $_.Exception.Message
+                # The record, not its message: the state of the failure is in
+                # it, and a refusal passed as text was written as `missing`.
+                $tenantSiteError = $_
             }
         }
+        $coverage = Resolve-TenantRecordCoverage -Facet 'activity' `
+            -TenantSite $tenantSite -TenantSiteError $tenantSiteError
         Write-Evidence -Path $OutputPath -Evidence (New-Evidence `
                 -Resource ([ordered]@{
                     workload = 'sharepoint'; type = 'site'
@@ -562,8 +578,8 @@ switch ($Mode) {
                 }) `
                 -Facts (Get-ActivityFacts -Web $web -TenantSite $tenantSite `
                         -TenantSiteError $tenantSiteError) `
-                -Requested @('activity') -Completed @('activity') `
-                -Unavailable ([ordered]@{}))
+                -Requested @('activity') -Completed $coverage.completed `
+                -Unavailable $coverage.unavailable)
     }
 
     'Agents' {

@@ -1,11 +1,11 @@
 {
   "$schema": "https://ph7x.com/schemas/m365-governance/run/4.2.0",
   "provenance": {
-    "collected_at": "2026-08-06T09:00:00Z",
+    "collected_at": "2026-08-05T14:02:11Z",
     "collector": "spo-collector",
-    "collector_version": "0.3.0",
+    "collector_version": "0.1.0",
     "source_system": "SharePoint Online",
-    "source_api": "PnP.PowerShell / SharePoint Admin",
+    "source_api": "PnP.PowerShell / CSOM",
     "tenant": {
       "id": null,
       "host": "contoso.sharepoint.com",
@@ -19,17 +19,17 @@
   },
   "coverage": {
     "requested": [
-      "site"
+      "owners"
     ],
     "completed": [
-      "site"
+      "owners"
     ],
     "unavailable": {}
   },
   "resource": {
     "workload": "sharepoint",
     "type": "site",
-    "native_id": "contoso,site,archive-store",
+    "native_id": "contoso,site,marketing",
     "tenant": {
       "id": null,
       "host": "contoso.sharepoint.com"
@@ -40,8 +40,8 @@
       "type": "tenant",
       "native_id": "contoso.sharepoint.com"
     },
-    "display_name": "Archive Store",
-    "url": "https://contoso.sharepoint.com/sites/archive-store"
+    "display_name": "Marketing",
+    "url": "https://contoso.sharepoint.com/sites/Marketing"
   },
   "resource_class": "unknown",
   "class_reason": "only lists are classified",
@@ -65,7 +65,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "When a person last changed something on this site was not established, so how long it has been is not known. This is not a pass.",
@@ -110,7 +110,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "Whether this site carries a label or a classification was not established. Neither property could be read, so the site may well be labelled. This is not a pass.",
@@ -160,7 +160,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "Whether the label on this site resolves to a name was not established, because the label itself was not read. This is not a pass.",
@@ -212,7 +212,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "Whether this group-connected site carries a sensitivity label was not established. This is not a pass.",
@@ -270,7 +270,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "Whether a sensitivity label sits behind this site's classification string was not read. The evidence beside this finding says why. This is not a pass.",
@@ -328,7 +328,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "The enabled features of this web were not read, so whether the classic publishing infrastructure is on is not known. This is not a pass.",
@@ -378,7 +378,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "The master page of this site was not read, so whether it is a provided one is not known. This is not a pass.",
@@ -415,7 +415,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "The alternate stylesheet setting was not read, so whether one is loaded is not known. This is not a pass.",
@@ -452,10 +452,10 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
-      "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not make one has established nothing about it.",
+      "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not complete one, because it did not make it or because it was refused, has established nothing about it.",
       "basis": "documented-guidance",
       "severity": "medium",
       "evidence_used": [
@@ -508,7 +508,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "The sharing capability of this site was not read, so whether it permits Anyone links is not known. This is not a pass.",
@@ -558,7 +558,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "What a person gets when they press Share and change nothing is not settled here: either the setting was not read, or the site sets no default of its own and follows a tenant setting this collection did not read. The evidence beside this finding says which. This is not a pass.",
@@ -610,7 +610,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "What the default link lets its holder do is not settled here: the setting was not read. The evidence beside this finding says why. This is not a pass.",
@@ -660,20 +660,20 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
-      "outcome": "unknown",
-      "message": "The owner count cannot establish whether this site has two administrators: either a group among the owners was not expanded, or the owners could not be read.",
+      "outcome": "fail",
+      "message": "The site has 1 owner. Ownership decisions on this site depend on one person being available.",
       "basis": "convention",
       "severity": "medium",
       "evidence_used": [
         {
           "path": "owners.count",
-          "state": "missing",
-          "value": null,
+          "state": "observed",
+          "value": 1,
           "lower_bound": null,
           "upper_bound": null,
-          "detail": "not present in the evidence"
+          "detail": null
         }
       ],
       "passes_without_resolving": "Two owners who are dormant, who have left, or who do not know they own the site satisfy this rule completely. The count is two and nobody is able to act. The rule measures the field, not the availability of a person.",
@@ -682,10 +682,10 @@
       "message_degraded": false,
       "engine_detail": "",
       "attention": {
-        "state": "observe",
-        "rank": 3,
+        "state": "review",
+        "rank": 4,
         "because": [
-          "the evidence needed to decide this was not available"
+          "the rule failed against a convention, which is a choice to weigh rather than a documented violation"
         ]
       }
     },
@@ -697,7 +697,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "The administrators of this site were not read, so whether any of them is an individual account is not known. This is not a pass.",
@@ -734,44 +734,44 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
-      "outcome": "fail",
-      "message": "The site uses 24100 MB of 25600 MB, which is 94 per cent of its quota. At this rate the next upload to fail will be somebody else's.",
+      "outcome": "unknown",
+      "message": "The storage figures for this site were not read, so how full it is remains unknown. This is not a pass.",
       "basis": "convention",
       "severity": "medium",
       "evidence_used": [
         {
           "path": "site.storage_limit_set",
-          "state": "observed",
-          "value": true,
+          "state": "missing",
+          "value": null,
           "lower_bound": null,
           "upper_bound": null,
-          "detail": null
+          "detail": "not present in the evidence"
         },
         {
           "path": "site.storage_quota_mb",
-          "state": "observed",
-          "value": 25600,
+          "state": "missing",
+          "value": null,
           "lower_bound": null,
           "upper_bound": null,
-          "detail": null
+          "detail": "not present in the evidence"
         },
         {
           "path": "site.storage_used_mb",
-          "state": "observed",
-          "value": 24100,
+          "state": "missing",
+          "value": null,
           "lower_bound": null,
           "upper_bound": null,
-          "detail": null
+          "detail": "not present in the evidence"
         },
         {
           "path": "site.storage_used_percent",
-          "state": "observed",
-          "value": 94,
+          "state": "missing",
+          "value": null,
           "lower_bound": null,
           "upper_bound": null,
-          "detail": null
+          "detail": "not present in the evidence"
         }
       ],
       "passes_without_resolving": "A site at 40 per cent that doubles every month passes this rule twice before it fails it. The rule reads one number on one day: it measures a level and says nothing about a rate, and the rate is what decides when anybody needs to act.",
@@ -780,10 +780,10 @@
       "message_degraded": false,
       "engine_detail": "",
       "attention": {
-        "state": "review",
-        "rank": 4,
+        "state": "observe",
+        "rank": 3,
         "because": [
-          "the rule failed against a convention, which is a choice to weigh rather than a documented violation"
+          "the evidence needed to decide this was not available"
         ]
       }
     },
@@ -795,7 +795,7 @@
       "resource": {
         "workload": "sharepoint",
         "type": "site",
-        "native_id": "contoso,site,archive-store"
+        "native_id": "contoso,site,marketing"
       },
       "outcome": "unknown",
       "message": "Whether any solution is behind the version the catalog holds is not known: either the catalog was not read, or it was read and no solution in it reports an installed version to compare against. The evidence beside this finding says which. This is not a pass.",

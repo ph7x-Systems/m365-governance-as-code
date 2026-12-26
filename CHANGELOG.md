@@ -16,6 +16,19 @@ ships in a release of its own.
 
 ### Fixed
 
+- **A refused tenant read was recorded as a read the run never made.** The
+  customization mode caught a failed `Get-PnPTenantSite`, dropped its error
+  and declared the facet completed. `custom_script_denied` then said the run
+  "did not make" a read that the tenant had refused, and SPO-SCRIPT-001 met an
+  absence where there was a denial. The activity mode kept the refusal's
+  message but lost its state, so the same denial was `missing` there. Both
+  modes now pass on the read's error record. The facts keep the failure's
+  state (`permission-denied` for a refusal), and the coverage makes the facet
+  `partial`, with the read's message. A read the run did not make still says
+  so. SPO-SCRIPT-001's `unknown` message now covers both cases, and its version
+  stays, because correcting wording does not change it
+  (`docs/CHANGE-POLICY.md`). The reference bundle was regenerated for that
+  message.
 - **A gap many evidence documents share was said once per document.** A
   delegated enumeration of 53 sites wrote 53 documents with the same gap, and
   the collection's account, the run's summary and the collector's own output

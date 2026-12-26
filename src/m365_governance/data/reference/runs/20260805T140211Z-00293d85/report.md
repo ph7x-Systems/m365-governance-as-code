@@ -1,8 +1,8 @@
-# Governance report: Archive Store
+# Governance report: Marketing
 
-- Resource: `contoso,site,archive-store` (site)
-- Collected: 2026-08-06T09:00:00Z by `spo-collector` 0.3.0
-- Source: SharePoint Online via PnP.PowerShell / SharePoint Admin
+- Resource: `contoso,site,marketing` (site)
+- Collected: 2026-08-05T14:02:11Z by `spo-collector` 0.1.0
+- Source: SharePoint Online via PnP.PowerShell / CSOM
 - **Tenant: `contoso.sharepoint.com`, as requested.** The address this collection was pointed at. Nothing read the directory the session was operating in, so this is what was asked for rather than what was observed.
 - **Identity: Application.** This assessment reflects what the configured application was permitted to read, by tenant-granted application permissions. Its reach is not limited to what any one person can see.
 - Scopes: Sites.Read.All
@@ -30,15 +30,15 @@
 
 ## Fail
 
-### SPO-SITE-003 v1.0
+### SPO-SITE-001 v1.1
 
-The site uses 24100 MB of 25600 MB, which is 94 per cent of its quota. At this rate the next upload to fail will be somebody else's.
+The site has 1 owner. Ownership decisions on this site depend on one person being available.
 
 - Basis: **convention** — widely held practice, not documented as a rule
 - Severity: medium
-- Evidence: `site.storage_limit_set` = true, `site.storage_quota_mb` = 25600, `site.storage_used_mb` = 24100, `site.storage_used_percent` = 94
+- Evidence: `owners.count` = 1
 
-**What to do:** Raise the quota, or move content out. Which one is right depends on whether the site is growing because it is being used or because nothing has ever been removed from it, and that is a question the numbers here do not answer.
+**What to do:** Assign a second accountable owner, and review ownership when people change role. A second owner who does not know they are one is not a second owner: the point is that somebody else can act, not that a field has two values.
 
 ## Unknown
 
@@ -117,7 +117,7 @@ The alternate stylesheet setting was not read, so whether one is loaded is not k
 
 ### SPO-SCRIPT-001 v1.0
 
-The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not make one has established nothing about it.
+The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not complete one, because it did not make it or because it was refused, has established nothing about it.
 
 - Basis: **documented-guidance** — Microsoft recommends this; the product permits the alternative
 - Severity: medium
@@ -156,14 +156,6 @@ What the default link lets its holder do is not settled here: the setting was no
 - Source: [Change the default sharing link type for a site](https://learn.microsoft.com/sharepoint/change-default-sharing-link) — checked 2026-08-11
 - Source: [Plan sharing and collaboration options in SharePoint and OneDrive](https://learn.microsoft.com/sharepoint/collaboration-options) — checked 2026-08-11
 
-### SPO-SITE-001 v1.1
-
-The owner count cannot establish whether this site has two administrators: either a group among the owners was not expanded, or the owners could not be read.
-
-- Basis: **convention** — widely held practice, not documented as a rule
-- Severity: medium
-- Evidence: `owners.count` = <missing>
-
 ### SPO-SITE-002 v1.0
 
 The administrators of this site were not read, so whether any of them is an individual account is not known. This is not a pass.
@@ -171,6 +163,14 @@ The administrators of this site were not read, so whether any of them is an indi
 - Basis: **convention** — widely held practice, not documented as a rule
 - Severity: low
 - Evidence: `owners.direct_count` = <missing>
+
+### SPO-SITE-003 v1.0
+
+The storage figures for this site were not read, so how full it is remains unknown. This is not a pass.
+
+- Basis: **convention** — widely held practice, not documented as a rule
+- Severity: medium
+- Evidence: `site.storage_limit_set` = <missing>, `site.storage_quota_mb` = <missing>, `site.storage_used_mb` = <missing>, `site.storage_used_percent` = <missing>
 
 ### SPO-SPFX-001 v1.0
 

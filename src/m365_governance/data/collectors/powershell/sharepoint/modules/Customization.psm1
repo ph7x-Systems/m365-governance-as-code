@@ -44,7 +44,17 @@ Import-Module (Join-Path $PSScriptRoot 'Evidence.psm1')  # no -Force: see Activi
 $script:SitePagesFeatureId = 'b6917cb1-93a0-4b97-a84d-7cf49975d4ec'
 
 function Get-CustomizationFacts {
-    param($Web, $TenantSite)
+    # TenantSiteError says why the tenant record is absent: the error record of
+    # a read that failed, or a sentence saying why the run made none. One of
+    # the two is required. The caller threw the error away, and a refused read
+    # was written as one nobody had made (found 2026-12-26), so an absence is
+    # now refused unless its reason comes with it.
+    param($Web, $TenantSite, $TenantSiteError)
+
+    if ($null -eq $TenantSite -and -not $TenantSiteError) {
+        throw ('Get-CustomizationFacts needs the tenant record of this site, or ' +
+            'TenantSiteError saying why it is absent.')
+    }
 
     $facts = [ordered]@{ customization = [ordered]@{} }
     $c = $facts.customization
@@ -135,6 +145,15 @@ function Get-CustomizationFacts {
                 -State (Resolve-FailureState $_) -Detail $_.Exception.Message
         }
     }
+    elseif ($TenantSiteError -is [System.Management.Automation.ErrorRecord]) {
+        # THE READ WAS MADE AND IT FAILED, WHICH IS NOT THE SAME AS NOT MADE.
+        # A refusal keeps its state, `permission-denied`, because its fix is a
+        # decision about access and an absence's is not.
+        $c['custom_script_denied'] = New-AbsentFact `
+            -State (Resolve-FailureState $TenantSiteError) `
+            -Detail ('DenyAddAndCustomizePages is returned by a tenant-scoped read, ' +
+                'and that read failed for this site: ' + $TenantSiteError.Exception.Message)
+    }
     else {
         # NOT THE SAME AS ALLOWED, AND THE VOCABULARY CANNOT YET SAY WHICH.
         # The contract's collection states are `observed`, `missing`,
@@ -145,8 +164,8 @@ function Get-CustomizationFacts {
         # thing keeping a read nobody made apart from a value nothing returned.
         $c['custom_script_denied'] = New-AbsentFact -State 'missing' `
             -Detail ('DenyAddAndCustomizePages is returned by a tenant-scoped ' +
-                'read, and this run did not make one for this site. Not read is ' +
-                'not the same as not set.')
+                'read, and this run did not make one for this site: ' +
+                $TenantSiteError + ' Not read is not the same as not set.')
     }
 
     # What the setting operates through, and readable by the identity that is

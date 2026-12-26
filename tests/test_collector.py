@@ -965,3 +965,108 @@ def test_each_sharepoint_collection_declares_the_reads_its_mode_makes():
             }
 
     assert not wrong, wrong
+
+
+@pytest.mark.skipif(not shutil.which("pwsh"), reason="PowerShell 7 is not installed")
+def test_a_refused_tenant_read_is_recorded_as_refused_and_never_as_unasked():
+    """A read that was refused is not a read nobody made.
+
+    The customization mode caught a failed `Get-PnPTenantSite`, dropped the
+    error and wrote the facet as completed. `custom_script_denied` then said
+    "this run did not make one", about a read the run had made and the tenant
+    had refused, and SPO-SCRIPT-001 met an absence where there was a denial.
+    The activity mode kept the message and lost the state, so the same denial
+    was `missing` there. Both now pass the error record on, and the facts and
+    the coverage take the failure's state from it.
+    """
+    modules = COLLECTOR.parent / "modules"
+    script = f"""
+        $m = '{modules}'
+        Import-Module (Join-Path $m 'Evidence.psm1') -Force
+        Import-Module (Join-Path $m 'Customization.psm1') -Force
+        Import-Module (Join-Path $m 'Activity.psm1') -Force
+        try {{
+            throw [System.UnauthorizedAccessException]::new(
+                'Access is denied. (Exception from HRESULT: 0x80070005 ' +
+                '(E_ACCESSDENIED))')
+        }}
+        catch {{ $refused = $_ }}
+        $unasked = 'It was not requested: -TenantUrl was not given.'
+        $web = [pscustomobject]@{{
+            Title = 'Finance'; LastItemModifiedDate = $null
+            LastItemUserModifiedDate = $null; Created = $null
+        }}
+        $out = [ordered]@{{
+            customization = (Get-CustomizationFacts -Web $web -TenantSite $null `
+                -TenantSiteError $refused).customization.custom_script_denied
+            customization_unasked = (Get-CustomizationFacts -Web $web `
+                -TenantSite $null -TenantSiteError $unasked
+            ).customization.custom_script_denied
+            activity = (Get-ActivityFacts -Web $web -TenantSite $null `
+                -TenantSiteError $refused).activity.lock_state
+            coverage = Resolve-TenantRecordCoverage -Facet 'customization' `
+                -TenantSite $null -TenantSiteError $refused
+            coverage_unasked = Resolve-TenantRecordCoverage -Facet 'activity' `
+                -TenantSite $null -TenantSiteError $unasked
+            no_reason = $(try {{
+                Get-CustomizationFacts -Web $web -TenantSite $null | Out-Null
+                'accepted'
+            }} catch {{ 'refused' }})
+        }}
+        $out | ConvertTo-Json -Depth 8
+    """
+    done = subprocess.run(
+        ["pwsh", "-NoProfile", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+
+    refused = out["customization"]
+    assert refused["state"] == "permission-denied", refused
+    assert "Access is denied" in refused["detail"], refused
+    assert "did not make" not in refused["detail"], (
+        "a refused read is described as one the run never made"
+    )
+    assert out["activity"]["state"] == "permission-denied", out["activity"]
+
+    unasked = out["customization_unasked"]
+    assert unasked["state"] == "missing" and "did not make one" in unasked["detail"]
+    assert "not requested" in unasked["detail"], unasked
+
+    coverage = out["coverage"]
+    assert coverage["completed"] == [], "a facet with a failed read is not completed"
+    assert coverage["unavailable"]["customization"]["state"] == "partial"
+    assert "Access is denied" in coverage["unavailable"]["customization"]["detail"]
+    assert out["coverage_unasked"]["completed"] == ["activity"]
+    assert out["coverage_unasked"]["unavailable"] == {}
+
+    assert out["no_reason"] == "refused", (
+        "an absent tenant record was accepted with no reason given for it"
+    )
+
+
+def test_the_tenant_record_modes_keep_the_error_and_take_their_coverage_from_it():
+    """The two modes that read one site's tenant record pass the read's error
+    record on, and build their coverage from it rather than declaring the facet
+    completed. The behaviour is proved above; this holds the wiring."""
+    text = COLLECTOR.read_text(encoding="utf-8")
+    labels = list(re.finditer(r"^    '([A-Za-z]+)' \{", text, re.M))
+    branches = {
+        m.group(1): text[
+            m.end() : labels[i + 1].start() if i + 1 < len(labels) else len(text)
+        ]
+        for i, m in enumerate(labels)
+    }
+    for mode, facet in (("Customization", "customization"), ("Activity", "activity")):
+        body = branches[mode]
+        assert "$tenantSiteError = $_" in body, (
+            f"{mode} drops the error of its tenant read"
+        )
+        assert f"Resolve-TenantRecordCoverage -Facet '{facet}'" in body, mode
+        assert "-Completed $coverage.completed" in body, mode
+        assert f"-Completed @('{facet}')" not in body, (
+            f"{mode} declares its facet completed whatever its tenant read did"
+        )

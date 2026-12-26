@@ -714,7 +714,7 @@
             "native_id": "contoso,site,archive-store"
           },
           "outcome": "unknown",
-          "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not make one has established nothing about it.",
+          "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not complete one, because it did not make it or because it was refused, has established nothing about it.",
           "basis": "documented-guidance",
           "severity": "medium",
           "evidence_used": [
@@ -1557,7 +1557,7 @@
             "native_id": "contoso,site,marketing"
           },
           "outcome": "unknown",
-          "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not make one has established nothing about it.",
+          "message": "The custom script setting was not read, so whether this site permits it is not known. This is not a pass: the setting is returned by a tenant-scoped read, and a run that did not complete one, because it did not make it or because it was refused, has established nothing about it.",
           "basis": "documented-guidance",
           "severity": "medium",
           "evidence_used": [

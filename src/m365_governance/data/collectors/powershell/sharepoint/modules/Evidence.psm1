@@ -343,4 +343,40 @@ function Get-SafeName {
     return ($Value -replace '^https?://', '' -replace '[^A-Za-z0-9._-]', '-').Trim('-')
 }
 
-Export-ModuleMember -Function New-Unavailable, New-TenantIdentity, New-ScalarFact, New-AbsentFact, Resolve-FailureState, New-Evidence, Write-Evidence, Get-SafeName, Initialize-Evidence, Set-EvidenceSession
+function Resolve-TenantRecordCoverage {
+    <#
+        .SYNOPSIS
+        The coverage of a facet that holds one tenant-scoped read of a site.
+
+        .DESCRIPTION
+        A FAILED READ IS NOT A COMPLETED FACET. `TenantSiteError` is the error
+        record of the read when it failed, or a sentence saying why the run
+        did not make it. When the read failed, the facet leaves `completed` and
+        `unavailable` names it as partial, with the read's own message. The
+        facts that read returns carry the failure's state, and the rest of the
+        facet was read. A read the run did not make leaves the facet completed:
+        its facts say it was not requested, which is a choice of the run and
+        not a failure.
+
+        The customization mode threw the error away and wrote the facet as
+        completed, and a refused read was then recorded as one nobody had made
+        (found 2026-12-26). It and the activity mode now decide here, in one
+        place.
+    #>
+    param([string] $Facet, $TenantSite, $TenantSiteError)
+    if ($null -ne $TenantSite -or $TenantSiteError -isnot [System.Management.Automation.ErrorRecord]) {
+        return @{ completed = @($Facet); unavailable = [ordered]@{} }
+    }
+    $state = Resolve-FailureState $TenantSiteError
+    return @{
+        completed   = @()
+        unavailable = [ordered]@{
+            $Facet = New-Unavailable -State 'partial' -Detail (
+                "The tenant-scoped read of this site failed ($state), and the facts it " +
+                "returns carry that state; the rest of $Facet was read. " +
+                $TenantSiteError.Exception.Message)
+        }
+    }
+}
+
+Export-ModuleMember -Function New-Unavailable, New-TenantIdentity, New-ScalarFact, New-AbsentFact, Resolve-FailureState, New-Evidence, Write-Evidence, Get-SafeName, Initialize-Evidence, Set-EvidenceSession, Resolve-TenantRecordCoverage
