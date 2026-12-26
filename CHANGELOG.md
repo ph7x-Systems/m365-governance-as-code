@@ -138,6 +138,15 @@ so the work resumes from the record and not from memory:
   `1 evidence documents in 0.3s.` after every collection of one site.
   `allow_abbrev` lets `--out` be read as `--output`, and fixing it changes
   behaviour.
+- **The gate's refusal of skipped tests cannot fire.** `-q` on its command
+  line and `-q` in `addopts` make pytest print no count line, and the check
+  reads the count line. On 2026-12-26 the suite skipped 20 tests on the
+  machine that ran the gate, and the gate passed. One runs only where
+  PowerShell is absent (`tests/test_commands.py:1716`). Nineteen session tests
+  need protected storage, which the `env -u DBUS_SESSION_BUS_ADDRESS` those
+  runs use removes. The check should read the `SKIPPED` lines `-ra` prints,
+  and the first test should simulate PowerShell's absence rather than depend
+  on it.
 - **Stale text.** `connecting.py`'s docstring ("not a contract"),
   `CONTRIBUTING.md` (nine steps, and a path to SPO-SITE-001 that no longer
   exists), the opening of `docs/ARCHITECTURE.md`, the header of
