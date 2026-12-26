@@ -251,6 +251,103 @@ def test_no_caller_hands_a_collector_a_certificate_it_would_drop(tmp_path, monke
 
 
 # ---------------------------------------------------------------------------
+# A dry run says who would sign in, on any machine
+#
+# The Graph dry run named its identity, and the PowerShell one printed only the
+# command, whose arguments decide it for somebody who knows which of them do.
+# It was also refused on a machine without PowerShell, although it starts no
+# process, so somebody finding out whether a machine was ready was told only
+# that it was not.
+
+
+def _dry_run_sites(tmp_path, *identity: str) -> int:
+    return main(
+        [
+            "collect",
+            "sites",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            *identity,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+
+def test_a_powershell_dry_run_names_who_would_sign_in(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [])
+    pfx = tmp_path / "app.pfx"
+    pfx.write_bytes(b"not a real certificate")
+
+    for identity, said in (
+        ((), f"a delegated sign-in, as whoever signs in through application {CLIENT}"),
+        (
+            ("--device-login",),
+            "a delegated sign-in by device code, as whoever signs in through "
+            f"application {CLIENT}",
+        ),
+        (
+            ("--tenant-id", DIRECTORY, "--certificate-path", str(pfx)),
+            f"an application-only sign-in from {pfx} for application {CLIENT} "
+            f"in directory {DIRECTORY}",
+        ),
+    ):
+        code = _dry_run_sites(tmp_path, *identity)
+        out = capsys.readouterr().out
+        assert code == 0, identity
+        assert "-Mode TenantSites" in out
+        assert f"using {said}." in out
+
+
+def test_a_dry_run_without_powershell_still_says_what_it_would_run(
+    capsys, tmp_path, monkeypatch
+):
+    absent = "PowerShell 7 is not installed."
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [absent])
+
+    code = _dry_run_sites(tmp_path)
+
+    captured = capsys.readouterr()
+    # Exit 2, as the run would: a dry run never promises what the machine
+    # cannot do.
+    assert code == 2
+    assert "-Mode TenantSites" in captured.out
+    assert "using a delegated sign-in" in captured.out
+    assert f"not run here: {absent}" in captured.err
+
+
+def test_without_powershell_the_run_itself_is_refused_before_a_process(
+    capsys, tmp_path, monkeypatch
+):
+    from m365_governance import collecting
+
+    absent = "PowerShell 7 is not installed."
+    monkeypatch.setattr(collecting, "preflight", lambda: [absent])
+    started = []
+    monkeypatch.setattr(collecting, "_run", lambda *args: started.append(args))
+
+    code = main(
+        [
+            "collect",
+            "sites",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            "--output",
+            str(tmp_path / "out"),
+        ]
+    )
+
+    assert code == 2
+    assert absent in capsys.readouterr().err
+    assert started == []
+
+
+# ---------------------------------------------------------------------------
 # An identifier that cannot be an application registration
 
 

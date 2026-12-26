@@ -146,6 +146,16 @@ paths was a refusal that exited as a result.
   names the command that collects it as a person, and a `run` with a
   certificate lists `licensing` as not run, with the reason, beside the
   collections it does attempt.
+- **A PowerShell collection's dry run did not say who would sign in, and
+  needed PowerShell to say anything.** `collect --dry-run` printed the command
+  it would start and nothing about the identity, which those arguments decide
+  for somebody who knows which of them do, while the Graph dry run names it.
+  It now ends with the identity: a delegated sign-in through the application
+  named, by device code where `--device-login` says so, or an application-only
+  sign-in from the certificate named, for the application and the directory
+  named. It was also refused on a machine without PowerShell, although it
+  starts no process; it now prints the command and the identity, says why it
+  would not run here, and exits 2, as the run would.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

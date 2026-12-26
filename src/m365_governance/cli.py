@@ -318,7 +318,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     collect.add_argument(
-        "--dry-run", action="store_true", help="print the command and reach no tenant"
+        "--dry-run",
+        action="store_true",
+        help="print what would run and who would sign in, and reach no tenant",
     )
 
     caps = sub.add_parser(
@@ -1426,10 +1428,15 @@ def _collect_evidence(args) -> int:
     # PowerShell is what the SharePoint collector runs in, and a Graph slice
     # needs none of it. Asking for it anyway would refuse a collection this
     # installation is perfectly able to perform.
-    if chosen.source == "powershell":
-        for problem in collecting.preflight():
-            print(problem, file=sys.stderr)
-            return 2
+    #
+    # A DRY RUN IS REFUSED AFTER IT HAS SAID WHAT IT WOULD DO. It starts no
+    # process, and refusing it here hid what a dry run exists to show, the
+    # command and the identity, from somebody finding out whether a machine
+    # is ready. It still exits 2, as the run would.
+    missing = collecting.preflight() if chosen.source == "powershell" else []
+    if missing and not args.dry_run:
+        print(missing[0], file=sys.stderr)
+        return 2
 
     if chosen.needs_site and not args.site_url:
         print(
@@ -1513,9 +1520,30 @@ def _collect_evidence(args) -> int:
 
     if args.dry_run:
         print(outcome.stdout)
+        # WHICH IDENTITY, AS THE GRAPH DRY RUN SAYS IT. The command line holds
+        # the answer only for somebody who knows which of its arguments decide
+        # it, and who signs in decides what the run may read.
+        print(f"\nusing {_powershell_identity(args)}.", flush=True)
+        if missing:
+            print(f"\nnot run here: {missing[0]}", file=sys.stderr)
+            return 2
         return 0
 
     return _report_collection(args, chosen, outcome)
+
+
+def _powershell_identity(args) -> str:
+    """Who a PowerShell collection signs in as, said before it does."""
+    if args.certificate_path:
+        return (
+            f"an application-only sign-in from {args.certificate_path} for "
+            f"application {args.client_id} in directory {args.tenant_id}"
+        )
+    return (
+        "a delegated sign-in"
+        + (" by device code" if args.device_login else "")
+        + f", as whoever signs in through application {args.client_id}"
+    )
 
 
 #: Every slice this engine collects over Microsoft Graph, by the name on the
