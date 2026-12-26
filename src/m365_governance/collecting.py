@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -290,6 +291,13 @@ class Slice:
     #: machine store rather than a certificate file, and has never been run
     #: that way; sending it `-CertificatePath` would bind nothing.
     takes_certificate: bool = True
+
+    #: Whether an application sign-in names the organisation by its primary
+    #: `.onmicrosoft.com` domain. Exchange Online does: Microsoft documents
+    #: `Connect-ExchangeOnline -Organization` as taking "the primary
+    #: .onmicrosoft.com domain of the organization", and no other value. The
+    #: SharePoint collector's `-TenantId` takes a directory id or a domain.
+    organization_is_a_domain: bool = False
 
     #: Whether the collector accepts a reporting `-Period`. Only licensing
     #: does, and only for the usage surface: a period is not a default this
@@ -793,6 +801,7 @@ SLICES = {
             script="exchange/Get-ExchangeEvidence.ps1",
             tenant_parameter="-TenantHost",
             takes_certificate=True,
+            organization_is_a_domain=True,
             needs_site=False,
             needs_tenant=True,
             profile="default",
@@ -1157,6 +1166,57 @@ def preflight() -> list[str]:
     return problems
 
 
+#: The one value Microsoft documents for an Exchange Online application
+#: sign-in's `-Organization`: the organisation's primary domain.
+#: <https://learn.microsoft.com/powershell/module/exchangepowershell/connect-exchangeonline>
+ONMICROSOFT = re.compile(r"^[^\s./\\]+\.onmicrosoft\.com$", re.IGNORECASE)
+
+
+def organization_problem(
+    chosen: Slice, tenant_id: str | None, certificate_path: object
+) -> str | None:
+    """Why this slice cannot sign in as an application with this tenant id.
+
+    `None` when it can, or when nothing here signs in as an application. The
+    Exchange collector passed its `-TenantHost` as the organisation, which is
+    the SharePoint address the evidence is filed under and names no Exchange
+    organisation. It now passes `--tenant-id`, and a value Microsoft does not
+    document for that parameter is refused here, before a process starts or a
+    sign-in is attempted.
+    """
+    if not (chosen.organization_is_a_domain and certificate_path):
+        return None
+    if tenant_id and ONMICROSOFT.match(tenant_id.strip()):
+        return None
+    return (
+        f"{chosen.name} signs in to Exchange Online, which names the "
+        f"organisation of an application sign-in by its primary "
+        f".onmicrosoft.com domain, and --tenant-id {tenant_id or '(none)'} is "
+        f"not one. Pass that domain, for example contoso.onmicrosoft.com; the "
+        f"SharePoint and Graph collections accept it too."
+    )
+
+
+def _tenant_argument(chosen: Slice, tenant_url: str | None) -> str:
+    """The tenant as this slice's collector takes it.
+
+    `-TenantUrl` is an address the collector connects to, and goes as given.
+    `-TenantHost` is not connected to: it is the host the evidence is filed
+    under. It went as given too, so `https://contoso-admin.sharepoint.com`
+    became the host, the native id and the display name of every Exchange and
+    licensing document, while the SharePoint and Graph collections record
+    `contoso.sharepoint.com` for the same tenant. One tenant, two hosts, and
+    an assessment cannot tell that they are one.
+    """
+    if not tenant_url:
+        return ""
+    if chosen.tenant_parameter != "-TenantHost":
+        return tenant_url
+    from .connecting import tenant_host
+
+    return tenant_host(tenant_url)
+
+
 def run_slice(
     name: str,
     *,
@@ -1212,10 +1272,10 @@ def run_slice(
     if chosen.needs_site:
         argv += ["-SiteUrl", site_url or ""]
     if chosen.needs_tenant:
-        argv += [chosen.tenant_parameter, tenant_url or ""]
+        argv += [chosen.tenant_parameter, _tenant_argument(chosen, tenant_url)]
     elif chosen.optional_tenant and tenant_url:
         # Given, so it decides the scope; absent, so the slice reads the site.
-        argv += [chosen.tenant_parameter, tenant_url]
+        argv += [chosen.tenant_parameter, _tenant_argument(chosen, tenant_url)]
     if chosen.takes_period and period:
         argv += ["-Period", period]
     if device_login:

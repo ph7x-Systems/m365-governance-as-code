@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .collecting import SLICES, Slice
+from .collecting import SLICES, Slice, organization_problem
 
 
 class Planned(StrEnum):
@@ -42,6 +42,10 @@ class Planned(StrEnum):
 
     NO_POWERSHELL = "no-powershell"
     """It runs through PowerShell and this machine has none."""
+
+    NO_ORGANIZATION = "no-organization"
+    """It signs in to Exchange Online as an application, and the tenant id is
+    not the organisation's primary .onmicrosoft.com domain."""
 
     NOT_NEEDED = "not-needed"
     """No selected rule reads what it produces."""
@@ -68,6 +72,11 @@ BECAUSE: dict[Planned, str] = {
     Planned.NO_POWERSHELL: (
         "runs through PowerShell 7, and this machine has none: `doctor` "
         "gives the command for this system"
+    ),
+    Planned.NO_ORGANIZATION: (
+        "signs in to Exchange Online as an application, which names the "
+        "organisation by its primary .onmicrosoft.com domain, and --tenant-id "
+        "is not one: pass that domain, which every other collection accepts too"
     ),
     Planned.NOT_NEEDED: (
         "produces nothing any selected rule reads, and a run does not read a "
@@ -101,6 +110,8 @@ def plan(
     has_powershell: bool = True,
     needed: set[str] | None = None,
     only: set[str] | None = None,
+    tenant_id: str | None = None,
+    certificate: bool = False,
 ) -> list[Step]:
     """Every slice this engine holds, and whether the target reaches it.
 
@@ -146,6 +157,10 @@ def plan(
             # The Graph slice already said its token was missing; the ten that
             # need an interpreter said nothing about it, and the engine knew.
             planned = Planned.NO_POWERSHELL
+        elif organization_problem(chosen, tenant_id, certificate):
+            # Refused in the plan, so that the plan and the run say the same
+            # thing: the run attempts only what the plan attempts.
+            planned = Planned.NO_ORGANIZATION
         elif chosen.needs_site and not site_url:
             planned = Planned.NO_SITE
         elif chosen.needs_tenant and not tenant_url:

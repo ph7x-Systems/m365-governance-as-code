@@ -275,7 +275,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     collect.add_argument(
         "--tenant-id",
-        help="the directory, as an id or a domain. Required with a certificate",
+        help=(
+            "the directory, as an id or a domain; forwarding takes only the "
+            "primary .onmicrosoft.com domain. Required with a certificate"
+        ),
     )
     collect.add_argument(
         "--certificate-path",
@@ -497,7 +500,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="authenticate with a device code, for hosts with no browser",
     )
-    run_cmd.add_argument("--tenant-id")
+    run_cmd.add_argument(
+        "--tenant-id",
+        help=(
+            "the directory, as an id or a domain; forwarding takes only the "
+            "primary .onmicrosoft.com domain. Required with a certificate"
+        ),
+    )
     run_cmd.add_argument("--certificate-path", type=Path)
     run_cmd.add_argument("--certificate-password-env", metavar="NAME")
     run_cmd.add_argument("--profile", type=Path, default=None, help=PROFILE_HELP)
@@ -1460,6 +1469,14 @@ def _collect_evidence(args) -> int:
         )
         return 2
 
+    # BEFORE THE DRY RUN, so that the plan shows the refusal the run would meet.
+    problem = collecting.organization_problem(
+        chosen, args.tenant_id, args.certificate_path
+    )
+    if problem:
+        print(f"refusing to run: {problem}", file=sys.stderr)
+        return 2
+
     if chosen.source == "graph":
         return _collect_from_graph(args, chosen)
 
@@ -1917,6 +1934,8 @@ def _cmd_run(args) -> int:
         # request against somebody's directory that they did not make.
         needed=_capabilities_for(args),
         only=only,
+        tenant_id=args.tenant_id,
+        certificate=bool(args.certificate_path),
     )
     doing = running.attempted(steps)
     sys.stderr.write(running.describe(steps))
@@ -1928,7 +1947,7 @@ def _cmd_run(args) -> int:
     not_attempted = [
         f"{step.name}: not attempted, {step.because}"
         for step in steps
-        if step.planned is running.Planned.NO_TOKEN
+        if step.planned in (running.Planned.NO_TOKEN, running.Planned.NO_ORGANIZATION)
     ]
 
     if not doing:

@@ -55,10 +55,11 @@ param(
     [Parameter()]
     [string] $ClientId,
 
-    # PASSED BY THE ENGINE WHENEVER A CERTIFICATE IS USED, AND USED HERE.
-    # Exchange Online identifies the organisation by its domain rather than by
-    # a directory id, so this is a fallback for `-Organization` rather than the
-    # primary: a caller that supplies only the tenant id still connects.
+    # PASSED BY THE ENGINE WHENEVER A CERTIFICATE IS USED, AND IT IS THE
+    # ORGANISATION. Exchange Online names the organisation of an application
+    # sign-in by its primary .onmicrosoft.com domain, and only by that; see
+    # modules/Organization.psm1. -TenantHost is where the evidence is filed and
+    # is never passed as the organisation.
     [Parameter()]
     [string] $TenantId,
 
@@ -78,6 +79,7 @@ $ErrorActionPreference = 'Stop'
 $Modules = Join-Path $PSScriptRoot 'modules'
 Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'sharepoint/modules/Evidence.psm1') -Force
 Import-Module (Join-Path $Modules 'Forwarding.psm1') -Force
+Import-Module (Join-Path $Modules 'Organization.psm1') -Force
 
 # WHO IS COLLECTING, SAID BEFORE ANY ENVELOPE IS BUILT. This script built its
 # envelopes without ever saying so, and the envelope refuses to exist without
@@ -136,7 +138,7 @@ if ($CertificatePath) {
         ConvertTo-SecureString ([Environment]::GetEnvironmentVariable($CertificatePasswordEnv)) -AsPlainText -Force
     }
     else { $null }
-    $organization = if ($TenantHost) { $TenantHost } else { $TenantId }
+    $organization = Get-ExchangeOrganization -TenantId $TenantId
     Connect-ExchangeOnline -AppId $ClientId -Organization $organization `
         -CertificateFilePath $CertificatePath -CertificatePassword $password `
         -ShowBanner:$false

@@ -7,6 +7,7 @@ import json
 import pytest
 
 from conftest import EVIDENCE_FIXTURES, evidence, sabotage
+from m365_governance.connecting import tenant_host
 from m365_governance.validator import validate_evidence_document
 
 
@@ -18,6 +19,31 @@ def problems(document: dict) -> list:
 def test_every_fixture_matches_the_schema(path):
     document = json.loads(path.read_text(encoding="utf-8"))
     assert problems(document) == []
+
+
+def test_every_workload_has_its_fixtures_held_to_the_schema():
+    folders = {path.parent.name for path in EVIDENCE_FIXTURES}
+
+    assert {"sharepoint", "entra", "exchange", "licensing"} <= folders
+
+
+@pytest.mark.parametrize("path", EVIDENCE_FIXTURES, ids=lambda p: p.stem)
+def test_every_fixture_is_filed_where_a_collector_files_evidence(path):
+    """Under the tenant's host, which every collector of this version derives
+    from `--tenant-url`, documented as `https://<tenant>-admin.sharepoint.com`.
+
+    Every Exchange and licensing fixture was filed under
+    `<tenant>.onmicrosoft.com`, which no collector writes. An assessment folded
+    them into the tenant of the evidence beside them, and once a document with
+    no directory identity at another host was refused instead, the product's
+    own fixtures could no longer be assessed together.
+    """
+    document = json.loads(path.read_text(encoding="utf-8"))
+    tenants = [document["provenance"]["tenant"], document["resource"].get("tenant")]
+    for tenant in filter(None, tenants):
+        host = tenant["host"]
+        assert host.endswith(".sharepoint.com"), host
+        assert tenant_host(f"https://{host}") == host, f"{host} is not a tenant host"
 
 
 def test_provenance_is_required():

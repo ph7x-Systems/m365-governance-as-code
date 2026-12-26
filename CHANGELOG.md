@@ -96,6 +96,21 @@ paths was a refusal that exited as a result.
   disclose the identity of every document that supplied a fact, as the run's
   attribution records it. A report of a composed run also says how many
   documents it came from and names each one.
+- **Exchange and licensing evidence was filed under the address it was given.**
+  Both collectors take a host, and the engine passed the raw `--tenant-url`,
+  so `https://contoso-admin.sharepoint.com` became the host and native id of
+  every Exchange and licensing document. The SharePoint and Graph collections
+  record `contoso.sharepoint.com` for the same tenant. Both now receive the
+  tenant's host, derived by the same documented mapping. The product's own
+  Exchange and licensing fixtures were filed under `<tenant>.onmicrosoft.com`,
+  which no collector writes, and carry the tenant's host now too; the suite
+  holds them to the evidence schema, which it had never done.
+- **An Exchange Online application sign-in named the wrong organisation.** It
+  passed the SharePoint address as `-Organization`, which Microsoft documents
+  as taking only the organisation's primary `.onmicrosoft.com` domain. It now
+  passes `--tenant-id`, and a value that is not that domain is refused before
+  any process starts: `collect forwarding` exits 2, and the plan of `run`
+  shows forwarding as not attempted and attempts the rest.
 - **`governance run --profile NAME` planned every collector.** It read the
   name as a path, did not find it, and planned the whole collection for a
   selection of two rules. The plan now resolves the profile the way the

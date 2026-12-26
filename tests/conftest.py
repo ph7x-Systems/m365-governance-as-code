@@ -25,11 +25,25 @@ RULES = DATA / "rules"
 FIXTURES = DATA / "fixtures" / "sharepoint"
 ENTRA = DATA / "fixtures" / "entra"
 
+
+def _is_evidence(path: Path) -> bool:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return False
+    declared = document.get("$schema", "") if isinstance(document, dict) else ""
+    return "/schemas/m365-governance/evidence/" in str(declared)
+
+
 #: Every workload's fixtures. One list so that a schema guard covers a new
 #: workload the day it is added, rather than the day somebody remembers to
 #: widen a glob that named one directory.
+#:
+#: READ FROM WHAT EACH FILE DECLARES, NOT FROM A LIST OF FOLDERS. This named
+#: two folders, and the Exchange and licensing fixtures were never held to the
+#: evidence schema: the comment above described the defect it sat on.
 EVIDENCE_FIXTURES = sorted(
-    path for folder in (FIXTURES, ENTRA) for path in folder.glob("*.json")
+    path for path in (DATA / "fixtures").glob("*/*.json") if _is_evidence(path)
 )
 SCHEMAS = DATA / "schemas"
 PROFILES = DATA / "profiles"
