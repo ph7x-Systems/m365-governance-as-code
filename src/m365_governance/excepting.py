@@ -251,12 +251,17 @@ def review(document: dict, register: dict, at: str | None = None) -> dict:
     def standing(exception: dict, result: dict) -> tuple[str, str]:
         """Whether an exception that names a failure covers it, and why."""
         if exception["rule_version"] != result["rule_version"]:
+            # No direction is claimed. The reason used to say the approval was
+            # of the earlier meaning, and an approval of a later version than
+            # the one that failed (an older assessment reviewed against a
+            # current register) was told the opposite of what it was.
             return (
                 "rule-version-moved",
                 f"approved against version {exception['rule_version']} of "
                 f"{result['rule_id']}, and the failure is from version "
                 f"{result['rule_version']}: a version moves when the rule's "
-                "meaning does, and the approval was of the earlier meaning",
+                "meaning does, and an approval of one meaning does not carry "
+                "to another",
             )
         if moment(exception["approved_at"]) > measured:
             return (

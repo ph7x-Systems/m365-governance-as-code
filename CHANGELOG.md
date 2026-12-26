@@ -24,6 +24,12 @@ ships in a release of its own.
   once per reason, with how many of the documents it is in, and a gap in one
   document still names it. Nothing is lost: every document carries its own
   coverage, and the manifest names every document it wrote.
+- **`governance exceptions` told an approval of a later rule version that it
+  was of the earlier one.** The reason given for `rule-version-moved` said the
+  approval was of the earlier meaning, whichever way the version had moved, so
+  an older assessment reviewed against a current register read the opposite of
+  what had happened. It names both versions and claims no direction. Observed
+  in the same tenant test, and the disposition was right both times.
 
 ## 1.0.0b11 — 2026-12-26
 

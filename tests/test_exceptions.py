@@ -169,6 +169,15 @@ def test_an_approval_of_one_rule_version_does_not_carry_to_the_next():
     assert finding["disposition"] == "rule-version-moved"
     assert finding["exception"] == "EXC-V"
     assert result["exceptions"][0]["disposition"] == "rule-version-moved"
+    # The approval here is of the later version, so a reason that called it the
+    # earlier meaning, as it did whichever way the version had moved, was
+    # wrong (observed against a tenant on 2026-12-26). It names both versions
+    # and claims no direction.
+    assert finding["because"] == (
+        "approved against version 2.0 of SPO-CLASS-001, and the failure is "
+        "from version 1.0: a version moves when the rule's meaning does, and "
+        "an approval of one meaning does not carry to another"
+    )
 
 
 def test_an_exception_names_one_resource_exactly():
