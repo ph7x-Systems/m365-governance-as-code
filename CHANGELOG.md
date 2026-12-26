@@ -168,6 +168,14 @@ paths was a refusal that exited as a result.
   README is the project page on PyPI, frozen with each upload. A test now
   holds every pinned install command and the status line to the version in
   `pyproject.toml`.
+- **`m365g rule show` broke words and ran paragraphs together.** It wrapped
+  at hyphens, so a word such as `SPO-SHARE-002` or `cross-tenant` was shown
+  in two pieces, and it would have cut a word wider than the line where the
+  line ended. It looked for paragraphs separated by a blank line, which a
+  folded YAML string never contains, so every rule written in paragraphs was
+  shown as one. Every word now stays whole, a word wider than the line stands
+  on a line of its own, and each paragraph is shown as its own. A test holds
+  every rule in the catalogue to both.
 
 ## 1.0.0b10 — 2026-11-12
 

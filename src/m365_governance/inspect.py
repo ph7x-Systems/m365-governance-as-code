@@ -82,16 +82,27 @@ def _value(raw) -> str:
 
 
 def _wrap(text: str, width: int = 76, indent: str = "  ") -> str:
+    """A rule's prose as the terminal shows it, every word of it whole.
+
+    A rule is folded YAML, which keeps a paragraph break as one newline, so
+    each line of the loaded text is a paragraph; looking for two newlines ran
+    every paragraph of a rule into one. A word is never broken, at a hyphen or
+    at the width: `SPO-SHARE-002` and `allowedToCreateApps` are copied out of
+    the terminal, and half of one names nothing. A word wider than the line
+    stands on a line of its own.
+    """
     import textwrap
 
-    return "\n".join(
+    return "\n\n".join(
         textwrap.fill(
             " ".join(paragraph.split()),
             width=width,
             initial_indent=indent,
             subsequent_indent=indent,
+            break_long_words=False,
+            break_on_hyphens=False,
         )
-        for paragraph in text.strip().split("\n\n")
+        for paragraph in text.strip().splitlines()
         if paragraph.strip()
     )
 

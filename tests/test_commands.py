@@ -18,6 +18,7 @@ from conftest import DATA, FIXTURES, ROOT, evidence
 from m365_governance import doctor, inspect, registry
 from m365_governance.cli import main
 from m365_governance.engine import evaluate
+from m365_governance.loader import load_rules
 from m365_governance.reporting import to_html, to_markdown
 from m365_governance.results import Outcome, Run
 
@@ -34,8 +35,6 @@ def _run_for(fixture: str) -> Run:
     """Every rule on disk, not a hand-picked pair. The pair went stale the
     first time a rule was added, which is the same way the default profile
     went stale."""
-    from m365_governance.loader import load_rules
-
     return evaluate([loaded.data for loaded in load_rules(RULES)], evidence(fixture))
 
 
@@ -95,6 +94,57 @@ def test_show_rule_renders_yaml_booleans_not_python_ones(capsys):
     _, out, _ = run(capsys, "show-rule", "SPO-LIST-001", "--rules", str(RULES))
     assert "equals false" in out
     assert "False" not in out
+
+
+def _prose(rule: dict) -> list[str]:
+    """Every text of a rule that `show-rule` prints as running prose."""
+    limitations = rule["limitations"]
+    return [
+        rule["description"],
+        rule["basis"].get("rationale", ""),
+        rule["severity"]["rationale"],
+        *(outcome["message"] for outcome in rule["outcomes"].values()),
+        limitations["passes_without_resolving"],
+        *(limitations.get("other") or []),
+        rule.get("remediation", ""),
+    ]
+
+
+CATALOGUE = sorted(load_rules(RULES), key=lambda loaded: loaded.data["id"])
+
+
+@pytest.mark.parametrize(
+    "loaded", CATALOGUE, ids=[loaded.data["id"] for loaded in CATALOGUE]
+)
+def test_show_rule_keeps_every_word_of_a_rule_whole(capsys, loaded):
+    """A word in a rule is something a reader copies, so it is never broken.
+
+    The wrapper broke `SPO-SHARE-002`, `cross-tenant` and `sign-in` at their
+    hyphens, and cut `allowedToCreateApps` off its property path at the width.
+    In six rules, what a reader copied out of the terminal was not what the
+    rule said. A word wider than its line stands on a line of its own.
+    """
+    rule = loaded.data
+    _, out, _ = run(capsys, "show-rule", rule["id"], "--rules", str(RULES))
+    written = {word for text in _prose(rule) for word in text.split()}
+    assert sorted(written - set(out.split())) == []
+
+
+@pytest.mark.parametrize(
+    "loaded", CATALOGUE, ids=[loaded.data["id"] for loaded in CATALOGUE]
+)
+def test_show_rule_keeps_the_paragraphs_a_rule_was_written_in(capsys, loaded):
+    """A folded YAML string keeps a paragraph break as one newline. The
+    wrapper looked for two, so every rule written in paragraphs was shown as
+    one block, and the second half of an argument read as part of the first.
+    """
+    rule = loaded.data
+    _, out, _ = run(capsys, "show-rule", rule["id"], "--rules", str(RULES))
+    blocks = [" ".join(block.split()) for block in out.split("\n\n")]
+    for text in _prose(rule):
+        for paragraph in [line for line in text.splitlines() if line.strip()][1:]:
+            opening = " ".join(paragraph.split())
+            assert any(block.startswith(opening) for block in blocks), opening
 
 
 def test_show_rule_says_which_ids_exist_when_asked_for_one_that_does_not(capsys):
