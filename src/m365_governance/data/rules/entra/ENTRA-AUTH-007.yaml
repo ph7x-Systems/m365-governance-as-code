@@ -1,0 +1,169 @@
+# CONSENT TO ANY APPLICATION, FOR ANY PERMISSION A USER CAN GRANT.
+#
+# "Allow user consent for apps" is the legacy setting: every user may consent,
+# for themselves, to any permission that does not need an administrator, for
+# any application. That is what consent phishing needs, and every user consent
+# setting Microsoft now recommends narrows it. The rule reads which consent
+# policies the default user role is assigned, and nothing about the grants
+# users have already made.
+
+schema_version: "1.0"
+id: ENTRA-AUTH-007
+version: "1.0"
+title: Users can consent to any application for any permission they can grant
+description: >
+  The default user role in this tenant is assigned "Allow user consent for
+  apps": a user may grant any application every permission that does not need
+  an administrator. Microsoft's guidance is to restrict user consent, and a
+  new tenant no longer starts this way.
+
+service: entra
+resource_type: authorization-policy
+
+basis:
+  type: documented-guidance
+  sources:
+    - url: https://learn.microsoft.com/entra/identity/enterprise-apps/configure-user-consent
+      title: Configure how users consent to applications
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/fundamentals/zero-trust-protect-identities
+      title: "Configure Microsoft Entra for Zero Trust: Protect identities and secrets"
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/identity/enterprise-apps/manage-consent-requests
+      title: Application consent management and evaluation of consent requests
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/identity/enterprise-apps/manage-app-consent-policies
+      title: Manage app consent policies
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/security/zero-trust/security-operations-playbook-app-consent
+      title: App consent grant investigation
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/graph/api/resources/defaultuserrolepermissions
+      title: defaultUserRolePermissions resource type
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+  rationale: >
+    Microsoft documents the policy this rule fails on by its identifier:
+    microsoft-user-default-legacy, "Allow user consent for apps", which
+    "allows all users to consent to any permission that doesn't require admin
+    consent, for any application". Its guidance is to narrow it: "we recommend
+    that you allow user consent only for applications that have been
+    published by a verified publisher". The Zero Trust check "User consent
+    settings are restricted" says to configure them "by disabling user consent
+    or limiting it to verified publishers with low-risk permissions only",
+    because "When user consent is unrestricted, attackers can" "Use social
+    engineering and illicit consent grant attacks to trick users into
+    approving malicious applications."
+
+    What the legacy setting admits is what consent phishing uses. Microsoft's
+    incident response observes that "attackers use a combination of the first
+    six permissions in 99% of the consent phishing attacks": mail, contacts,
+    mailbox settings, people, files and notes, delegated permissions a user can
+    grant without an administrator. The Microsoft-managed policy a new tenant
+    starts with excludes many of them ("End users can consent for any user
+    consentable delegated permissions EXCEPT" a list that includes
+    Files.Read.All, Mail.Read and Calendars.Read), and "This is also the
+    default for a new tenant".
+
+severity:
+  default: high
+  rationale: >
+    Consent is a durable grant against data, made by a user at a moment of
+    wanting something to work, and under this setting nothing stands between
+    the request and the grant but the user. Rated high, as ENTRA-AUTH-002 is,
+    because the outcome is a third party reading organisational data with no
+    administrator involved, until somebody revokes it. Not critical, because
+    it reaches what that one user can reach and still needs the user to act.
+  configurable: true
+
+evidence_requirements:
+  - path: authorization_policy.user_consent_unrestricted
+    type: boolean
+    required: true
+
+condition:
+  operator: equals
+  evidence: authorization_policy.user_consent_unrestricted
+  value: true
+
+outcomes:
+  pass:
+    message: >
+      The default user role is not assigned "Allow user consent for apps"
+      (microsoft-user-default-legacy). User consent is off, or limited by a
+      built-in policy that restricts what a user may grant. The consent users
+      have already given is not read here.
+  fail:
+    message: >
+      Any user can consent, for themselves, to any application asking for any
+      permission that does not need an administrator
+      (microsoft-user-default-legacy is assigned to the default user role).
+      Microsoft's guidance is to disable user consent or limit it to verified
+      publishers and selected permissions.
+  unknown:
+    message: >
+      What users may consent to was not read, or the default user role is
+      assigned a consent policy whose content this read does not include. This
+      is not a pass.
+  not_applicable:
+    message: >
+      This resource is not the tenant's authorization policy.
+  invalid_evidence:
+    message: >
+      The consent policies were returned in a form this rule cannot evaluate.
+      The collector output does not match the evidence schema.
+
+remediation: >
+  Under Enterprise apps, Consent and permissions, User consent settings in the
+  Microsoft Entra admin center, choose "Allow user consent for apps from
+  verified publishers, for selected permissions" and classify the permissions
+  users may grant, or "Do not allow user consent", with the admin consent
+  workflow turned on so that users can ask. Changing permissionGrantPoliciesAssigned
+  directly, keep every ManagePermissionGrantsForOwnedResource entry, as
+  Microsoft's procedure says. Then review the grants users have already made,
+  because the change revokes none of them.
+
+limitations:
+  passes_without_resolving: >
+    THE RULE FAILS ONE SETTING, AND THE ONES THAT PASS ARE NOT EQUAL. A tenant
+    passes with user consent off, limited to verified publishers and the
+    permissions it classified as low impact, or under the Microsoft-managed
+    policy, and those are three different exposures. The Microsoft-managed
+    policy, the one a new tenant starts with, still lets users "consent for
+    any user consentable delegated permissions EXCEPT" a list Microsoft
+    maintains and names no publisher condition, which is short of the Zero
+    Trust target of "disabling user consent or limiting it to verified
+    publishers with low-risk permissions only". A pass also says nothing about
+    consent already given ("Existing consent grants remain unchanged" when the
+    setting changes) or about consent for resources a user owns, which the
+    ManagePermissionGrantsForOwnedResource entries govern. It reads the default
+    user role and nobody else: an app consent policy "can be assigned to
+    specific users or groups using custom roles", so a user given the legacy
+    policy that way can still consent as this rule fails on.
+  other:
+    - >
+      The legacy policy assigned beside a narrower one still fails. Each
+      assigned policy "is evaluated separately", and "the user only needs one
+      policy to approve to be allowed to consent", so the narrower one narrows
+      nothing.
+    - >
+      A custom app consent policy assigned to the default user role is written
+      in the policy, which this read does not make. Beside no legacy
+      assignment the rule answers unknown, rather than guessing what the policy
+      admits.
+    - >
+      Microsoft's own pages write the assignment both as
+      ManagePermissionGrantsForSelf and as managePermissionGrantsForSelf, and
+      the mail-client policy both as microsoft-user-default-allow-consent-apps
+      and as microsoft-user-allow-default-consent-apps. The collector compares
+      them without case and knows both names.
+    - >
+      Risk-based step-up consent, the setting ENTRA-AUTH-002 reads, sends a
+      consent request Microsoft judges risky to an administrator even under
+      this setting. It narrows the exposure for the requests Microsoft flags
+      and leaves the rest as the legacy setting admits them.

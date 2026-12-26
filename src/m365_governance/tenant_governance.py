@@ -305,6 +305,7 @@ def _document_for(
                     of="default user role permission set",
                 ),
                 **_consent_policies(item),
+                **_user_consent(item),
             }
         }
         display = DISPLAY[area]
@@ -400,6 +401,101 @@ def _consent_policies(item: dict[str, Any]) -> dict[str, Any]:
             "reading that did not happen."
         ),
     )
+
+
+#: How an assigned app consent policy is written: `{kind}.{policy id}`.
+#: `ManagePermissionGrantsForSelf` governs what a user may consent to for
+#: themselves; `ManagePermissionGrantsForOwnedResource` governs consent for
+#: resources a user owns, which is not user consent to an application.
+#:
+#: COMPARED WITHOUT CASE. Microsoft's own pages write the same assignment as
+#: `ManagePermissionGrantsForSelf...` and `managePermissionGrantsForSelf...`,
+#: and a comparison that held one spelling would read the other as a policy it
+#: did not know.
+CONSENT_FOR_SELF = "managepermissiongrantsforself"
+CONSENT_FOR_OWNED = "managepermissiongrantsforownedresource"
+
+#: "Allow user consent for apps": "all users to consent to any permission that
+#: doesn't require admin consent, for any application".
+UNRESTRICTED_CONSENT = "microsoft-user-default-legacy"
+
+#: The built-in user consent policies that each restrict what a user may grant,
+#: by the identifiers Microsoft documents. The mail-client policy is written
+#: both ways on one page, so both are here.
+RESTRICTED_CONSENT = frozenset(
+    {
+        "microsoft-user-default-low",
+        "microsoft-user-default-recommended",
+        "microsoft-user-default-allow-consent-apps",
+        "microsoft-user-allow-default-consent-apps",
+    }
+)
+
+
+def _user_consent(item: dict[str, Any]) -> dict[str, Any]:
+    """Whether a user may consent to any application for any permission they
+    can grant, read from the policies the default user role is assigned.
+
+    THE COUNT BESIDE IT CANNOT SAY THIS. One assigned policy is "Allow user
+    consent for apps", the legacy setting, or "Allow user consent for apps from
+    verified publishers, for selected permissions", and only the identifier
+    tells them apart. A policy this engine does not know, a custom one among
+    them, is written in the policy itself, which this read does not make, so
+    without the legacy one beside it the answer is not established.
+
+    ONE POLICY IS ENOUGH, SO THE LEGACY ONE IS LOOKED FOR FIRST. Each assigned
+    policy "is evaluated separately" and "the user only needs one policy to
+    approve to be allowed to consent", so a narrower policy beside the legacy
+    one narrows nothing.
+    """
+    name = "user_consent_unrestricted"
+    field = "permissionGrantPoliciesAssigned"
+    value = (item.get("defaultUserRolePermissions") or {}).get(field)
+    if not isinstance(value, list):
+        return {
+            name: {
+                "state": "missing",
+                "detail": (
+                    f"`{field}` was not returned as a list, so what users may "
+                    f"consent to was not established."
+                ),
+            }
+        }
+    raw = {"field": field, "value": value}
+    if not all(isinstance(entry, str) for entry in value):
+        return {
+            name: {
+                "state": "invalid",
+                "detail": f"`{field}` holds an entry that is not a policy identifier.",
+                "raw": raw,
+            }
+        }
+    for_self: dict[str, str] = {}
+    unknown = []
+    for entry in value:
+        kind, _, policy = entry.partition(".")
+        if kind.lower() == CONSENT_FOR_SELF:
+            for_self[policy.lower()] = entry
+        elif kind.lower() != CONSENT_FOR_OWNED:
+            unknown.append(entry)
+    if UNRESTRICTED_CONSENT in for_self:
+        return {name: {"state": "observed", "value": True, "raw": raw}}
+    unknown += [e for p, e in for_self.items() if p not in RESTRICTED_CONSENT]
+    if unknown:
+        return {
+            name: {
+                "state": "partial",
+                "detail": (
+                    f"The default user role is assigned "
+                    f"{', '.join(f'`{e}`' for e in sorted(unknown))}, "
+                    f"and what a policy this engine does not know lets users "
+                    f"consent to is written in the policy, which this read "
+                    f"does not make."
+                ),
+                "raw": raw,
+            }
+        }
+    return {name: {"state": "observed", "value": False, "raw": raw}}
 
 
 def _privileged_summary(

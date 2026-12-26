@@ -320,3 +320,111 @@ def test_the_member_each_rule_is_written_against_still_decides_it(
 
     assert document["facts"][family][fact]["state"] == "observed"
     assert _outcome(rule_id, document) is Outcome.FAIL
+
+
+# ---------------------------------------------------------------------------
+# what users may consent to
+# ---------------------------------------------------------------------------
+
+SELF = "ManagePermissionGrantsForSelf."
+OWNED = "ManagePermissionGrantsForOwnedResource."
+
+
+def _consent(permissions: dict) -> dict:
+    """The authorization policy, read with this default user role."""
+    (document,) = _of(
+        _collect(policy={"defaultUserRolePermissions": permissions}),
+        "authorization-policy",
+    )
+    return document
+
+
+def _assigned(*entries) -> dict:
+    return {"permissionGrantPoliciesAssigned": list(entries)}
+
+
+@pytest.mark.parametrize(
+    "assigned,unrestricted",
+    [
+        ([SELF + "microsoft-user-default-legacy"], True),
+        # Microsoft's pages write the prefix in both cases.
+        (["managePermissionGrantsForSelf.microsoft-user-default-legacy"], True),
+        # Each policy is evaluated separately and one is enough to consent.
+        (
+            [
+                SELF + "microsoft-user-default-low",
+                SELF + "microsoft-user-default-legacy",
+            ],
+            True,
+        ),
+        ([SELF + "contoso-user-consent", SELF + "microsoft-user-default-legacy"], True),
+        ([SELF + "microsoft-user-default-low", OWNED + "DeveloperConsent"], False),
+        ([SELF + "microsoft-user-default-recommended"], False),
+        ([SELF + "microsoft-user-default-allow-consent-apps"], False),
+        ([SELF + "microsoft-user-allow-default-consent-apps"], False),
+        # Consent off, and the consent developers give for their own apps kept.
+        ([OWNED + "DeveloperConsent"], False),
+        ([], False),
+    ],
+)
+def test_what_users_may_consent_to_is_read_from_the_policies_assigned(
+    assigned, unrestricted
+):
+    document = _consent(_assigned(*assigned))
+
+    recorded = document["facts"]["authorization_policy"]["user_consent_unrestricted"]
+    assert (recorded["state"], recorded["value"]) == ("observed", unrestricted)
+    assert recorded["raw"] == {
+        "field": "permissionGrantPoliciesAssigned",
+        "value": assigned,
+    }
+    assert validate_evidence_document(document, SCHEMAS) == []
+    expected = Outcome.FAIL if unrestricted else Outcome.PASS
+    assert _outcome("ENTRA-AUTH-007", document) is expected
+
+
+@pytest.mark.parametrize(
+    "assigned",
+    [
+        [SELF + "contoso-user-consent"],
+        [SELF + "microsoft-user-default-low", SELF + "contoso-user-consent"],
+        # A kind of assignment Microsoft has not documented is neither.
+        ["ManagePermissionGrantsForEveryone.contoso"],
+    ],
+)
+def test_a_consent_policy_this_engine_does_not_know_is_not_a_restriction(assigned):
+    """A custom policy may admit anything the legacy one does. What it admits
+    is written in the policy, which this read does not make, so the policy is
+    named and the rule does not conclude."""
+    document = _consent(_assigned(*assigned))
+
+    recorded = document["facts"]["authorization_policy"]["user_consent_unrestricted"]
+    assert recorded["state"] == "partial"
+    assert "value" not in recorded
+    assert f"`{assigned[-1]}`" in recorded["detail"]
+    assert validate_evidence_document(document, SCHEMAS) == []
+    assert _outcome("ENTRA-AUTH-007", document) is Outcome.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "permissions,state,outcome",
+    [
+        ({}, "missing", Outcome.UNKNOWN),
+        (
+            {"permissionGrantPoliciesAssigned": SELF + "microsoft-user-default-low"},
+            "missing",
+            Outcome.UNKNOWN,
+        ),
+        (_assigned(SELF + "microsoft-user-default-low", 7), "invalid", None),
+    ],
+)
+def test_consent_policies_not_read_as_a_list_of_names_are_not_a_pass(
+    permissions, state, outcome
+):
+    document = _consent(permissions)
+
+    recorded = document["facts"]["authorization_policy"]["user_consent_unrestricted"]
+    assert recorded["state"] == state
+    assert "value" not in recorded
+    assert validate_evidence_document(document, SCHEMAS) == []
+    assert _outcome("ENTRA-AUTH-007", document) is (outcome or Outcome.INVALID_EVIDENCE)

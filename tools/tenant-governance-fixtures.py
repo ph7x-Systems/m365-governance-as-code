@@ -289,6 +289,34 @@ CASES = {
         TWO_ADMINISTRATORS,
         policy(allowUserConsentForRiskyApps=True, guestUserRoleId=MEMBER_USER),
     ),
+    # USER CONSENT, NARROWED AND NOT OFF. The verified-publisher policy beside
+    # the developer consent Microsoft's own example keeps, so the consent rule
+    # passes on a restriction rather than on an empty list.
+    "entra-authorization-policy-consent-verified-publishers": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(
+            defaultUserRolePermissions={
+                "permissionGrantPoliciesAssigned": [
+                    "ManagePermissionGrantsForSelf.microsoft-user-default-low",
+                    "ManagePermissionGrantsForOwnedResource.DeveloperConsent",
+                ]
+            }
+        ),
+    ),
+    # A CUSTOM CONSENT POLICY. What it admits is written in the policy, which
+    # the collection does not read, so the consent rule cannot conclude.
+    "entra-authorization-policy-consent-custom": Case(
+        POLICY_DOCUMENT,
+        TWO_ADMINISTRATORS,
+        policy(
+            defaultUserRolePermissions={
+                "permissionGrantPoliciesAssigned": [
+                    "ManagePermissionGrantsForSelf.contoso-user-consent"
+                ]
+            }
+        ),
+    ),
     "entra-global-administrators-too-many": Case(
         ROLES_DOCUMENT,
         [assignment(n, synced=None) for n in range(1, 8)],

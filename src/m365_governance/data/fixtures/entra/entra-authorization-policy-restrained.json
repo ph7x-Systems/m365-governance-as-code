@@ -161,6 +161,14 @@
           "field": "permissionGrantPoliciesAssigned",
           "value": []
         }
+      },
+      "user_consent_unrestricted": {
+        "state": "observed",
+        "value": false,
+        "raw": {
+          "field": "permissionGrantPoliciesAssigned",
+          "value": []
+        }
       }
     }
   }

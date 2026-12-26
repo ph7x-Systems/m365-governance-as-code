@@ -53,7 +53,7 @@ to exercise.
 | `sites-guests` | ✓ | `partial` enumeration, 53 docs: 31 returned their list of users, 2026-11-12 | 22 sites refused, each a document | none at 53 sites | **none**, by decision | **live-validated** |
 | `hubs` | ✓ | 2 hubs, every fact observed, 2026-11-11 | — | n.a. | **none**, by decision | **live-validated** |
 | `brand-center` | ✓ | `completed`, 1 doc: the tenant's brand centre settings, 2026-08-24 | not observed | n.a. | **none**, by decision | **live-validated** |
-| `tenant-governance` | ✓ | `completed`, 3 docs: all three areas, none refused, 2026-08-24; 13 results, 4 `fail`, none `unknown` | not observed | n.a. | `ENTRA-AUTH-001/002/003/004/005/006/008/009`, `ENTRA-GUEST-001`, `ENTRA-METHOD-001/002/003`, `ENTRA-ROLE-001/002/003` | **live-validated** |
+| `tenant-governance` | ✓ | `completed`, 3 docs: all three areas, none refused, 2026-08-24; 13 results, 4 `fail`, none `unknown` | not observed | n.a. | `ENTRA-AUTH-001/002/003/004/005/006/007/008/009`, `ENTRA-GUEST-001`, `ENTRA-METHOD-001/002/003`, `ENTRA-ROLE-001/002/003` | **live-validated** |
 | `forwarding` | ✓ | 1 outbound policy and 1 remote domain, every fact it reads observed, 2026-11-12; both rules decided | not observed | n.a. | `EXO-FORWARD-001`, `EXO-FORWARD-002` | **live-validated** |
 | `licensing` | ✓ | assignment, report identifiability and one usage report, 2026-08-22 — the report returned rows and named nobody | Graph modules absent → `not-supported` naming them; a concealed report is a positive read, not a refusal | one reporting window | **none**, by decision | **partially live-validated** |
 

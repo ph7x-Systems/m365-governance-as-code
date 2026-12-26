@@ -1307,6 +1307,38 @@ def test_the_legacy_endpoint_is_the_finding_not_the_module(fixture, outcome):
         ("entra-authorization-policy-open-defaults", Outcome.FAIL),
         ("entra-authorization-policy-closed-defaults", Outcome.FAIL),
         ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
+        ("entra-authorization-policy-future-invitations", Outcome.FAIL),
+        ("entra-authorization-policy-restrained", Outcome.PASS),
+        ("entra-authorization-policy-directory-unreadable", Outcome.PASS),
+        ("entra-authorization-policy-consent-verified-publishers", Outcome.PASS),
+        ("entra-authorization-policy-consent-custom", Outcome.UNKNOWN),
+        ("entra-authorization-policy-closed-defaults-refused", Outcome.UNKNOWN),
+        ("entra-global-administrators-healthy", Outcome.UNKNOWN),
+    ],
+)
+def test_consent_to_any_application_is_what_consent_phishing_needs(fixture, outcome):
+    """`ENTRA-AUTH-007`. Under "Allow user consent for apps" any user may grant
+    any application every permission that does not need an administrator, and
+    the permissions consent phishing asks for are among them.
+
+    The closed-defaults tenant fails: it closed self-service sign-up, the
+    legacy module and the guest role, and left consent open, because each is
+    its own setting. Consent limited to verified publishers passes by a
+    restriction, not by an empty list. A custom policy is written in the
+    policy, which the collection does not read, so it is `unknown`, and a
+    refused policy is `unknown` too, never a pass.
+    """
+    from conftest import rule
+
+    assert evaluate_rule(rule("ENTRA-AUTH-007"), evidence(fixture)).outcome is outcome
+
+
+@pytest.mark.parametrize(
+    "fixture,outcome",
+    [
+        ("entra-authorization-policy-open-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-closed-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
         ("entra-authorization-policy-restrained", Outcome.PASS),
         ("entra-authorization-policy-directory-unreadable", Outcome.PASS),
         ("entra-authorization-policy-closed-defaults-refused", Outcome.UNKNOWN),

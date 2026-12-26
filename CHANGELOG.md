@@ -16,6 +16,22 @@ ships in a release of its own.
 
 ### Added
 
+- **`ENTRA-AUTH-007`: users can consent to any application for any
+  permission they can grant.** It fails when the default user role is
+  assigned "Allow user consent for apps" (`microsoft-user-default-legacy`),
+  under which any user may grant any application every permission that does
+  not need an administrator; Microsoft's guidance is to disable user consent or
+  limit it to verified publishers. It decides from a new fact,
+  `user_consent_unrestricted`, derived from the consent policies the
+  `tenant-governance` read already returns, so it needs no new permission. The
+  legacy policy fails even beside a narrower one, since one policy that
+  approves is enough. A custom consent policy is `unknown`, because what it
+  admits is written in the policy and this read does not make it, and a
+  refused read is `unknown` too. A pass does not cover the grants users have
+  already made, consent for resources a user owns, users given a consent policy
+  through a custom role, or how far apart the three passing settings are, and
+  the rule says so. The read has run against a real tenant; this derivation
+  has not, and the rule has not concluded on a live run.
 - **`ENTRA-AUTH-008`: any member user can register applications.** It fails
   when the default user role may register applications (`allowedToCreateApps`
   is `true`, the Microsoft Entra default), which Microsoft's Zero Trust and
