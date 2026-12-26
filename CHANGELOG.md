@@ -186,6 +186,16 @@ paths was a refusal that exited as a result.
   refusal as the collector's, and the spfx live note, which said a site
   catalog had been observed, says what the records hold: a tenant catalog,
   and no site catalog.
+- **Five SharePoint collections declared reads they do not make, or left out
+  reads they do.** `sharing` named `Get-PnPWeb` and `Get-PnPSite` and reads
+  only the admin centre's record of the site; `customization` left out that
+  same record, `Get-PnPTenantSite -Identity`, which it reads for
+  `DenyAddAndCustomizePages`; `spfx` left out `Get-PnPWeb`; and `sites-owners`
+  and `sites-guests` left out `Get-PnPTenantId -TenantUrl`, which checks the
+  directory each site address belongs to. The catalogue, the capability map,
+  the command reference and the rule readiness report name what each mode
+  calls, and a test reads every SharePoint mode, through the module functions
+  it calls, and holds the declaration to it.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

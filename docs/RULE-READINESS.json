@@ -1198,7 +1198,8 @@
    "endpoints": [
     "Get-PnPWeb -Includes EffectiveBasePermissions",
     "Get-PnPFeature -Scope Web",
-    "Get-PnPList -Identity SitePages"
+    "Get-PnPList -Identity SitePages",
+    "Get-PnPTenantSite -Identity"
    ],
    "permissions": [
     "Sites.Read.All"
@@ -1236,9 +1237,7 @@
     "sites-sharing"
    ],
    "endpoints": [
-    "Get-PnPWeb",
-    "Get-PnPSite",
-    "Get-PnPTenantSite",
+    "Get-PnPTenantSite -Identity",
     "Get-PnPTenantSite",
     "Get-PnPTenantSite -Identity"
    ],
@@ -1278,9 +1277,7 @@
     "sites-sharing"
    ],
    "endpoints": [
-    "Get-PnPWeb",
-    "Get-PnPSite",
-    "Get-PnPTenantSite",
+    "Get-PnPTenantSite -Identity",
     "Get-PnPTenantSite",
     "Get-PnPTenantSite -Identity"
    ],
@@ -1394,9 +1391,7 @@
     "sites-sharing"
    ],
    "endpoints": [
-    "Get-PnPWeb",
-    "Get-PnPSite",
-    "Get-PnPTenantSite",
+    "Get-PnPTenantSite -Identity",
     "Get-PnPTenantSite",
     "Get-PnPTenantSite -Identity"
    ],
@@ -1439,6 +1434,7 @@
     "Get-PnPWeb",
     "Get-PnPSiteCollectionAdmin",
     "Get-PnPTenantSite",
+    "Get-PnPTenantId -TenantUrl",
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
@@ -1481,6 +1477,7 @@
     "Get-PnPWeb",
     "Get-PnPSiteCollectionAdmin",
     "Get-PnPTenantSite",
+    "Get-PnPTenantId -TenantUrl",
     "Get-PnPSiteCollectionAdmin"
    ],
    "permissions": [
@@ -1556,6 +1553,7 @@
     "spfx"
    ],
    "endpoints": [
+    "Get-PnPWeb",
     "Get-PnPApp"
    ],
    "permissions": [

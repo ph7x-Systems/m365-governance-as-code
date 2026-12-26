@@ -425,7 +425,10 @@ SLICES = {
             profile="sharing",
             describes="what one site permits, and its default link",
             shaped_like="site-sharing-anyone-default-anyone",
-            reads=("Get-PnPWeb", "Get-PnPSite", "Get-PnPTenantSite"),
+            # Through the admin centre, and nothing else: the mode reads the
+            # tenant's record of the site (see the collector). It declared
+            # `Get-PnPWeb` and `Get-PnPSite` until 2026-12-26 and called neither.
+            reads=("Get-PnPTenantSite -Identity",),
             permissions=(),
         ),
         Slice(
@@ -502,7 +505,7 @@ SLICES = {
             profile="spfx",
             describes="a site's app catalog: which solutions lag their version",
             shaped_like="site-spfx-behind",
-            reads=("Get-PnPApp",),
+            reads=("Get-PnPWeb", "Get-PnPApp"),
             permissions=("Sites.Read.All",),
             # A tenant address is not required and is not ignored: with one
             # this reads the tenant app catalog, without one the site's own.
@@ -915,7 +918,11 @@ SLICES = {
             shaped_like="site-named-and-group-admins",
             also_shaped_like=("site-owners-unreadable-by-application",),
             writes_many=True,
-            reads=("Get-PnPTenantSite", "Get-PnPSiteCollectionAdmin"),
+            reads=(
+                "Get-PnPTenantSite",
+                "Get-PnPTenantId -TenantUrl",
+                "Get-PnPSiteCollectionAdmin",
+            ),
             permissions=(),
         ),
         Slice(
@@ -940,7 +947,11 @@ SLICES = {
             shaped_like="site-guests-two-met",
             also_shaped_like=("site-guests-list-refused",),
             writes_many=True,
-            reads=("Get-PnPTenantSite", "Get-PnPUser"),
+            reads=(
+                "Get-PnPTenantSite",
+                "Get-PnPTenantId -TenantUrl",
+                "Get-PnPUser",
+            ),
             permissions=(),
         ),
         Slice(
@@ -998,6 +1009,9 @@ SLICES = {
                 "Get-PnPWeb -Includes EffectiveBasePermissions",
                 "Get-PnPFeature -Scope Web",
                 "Get-PnPList -Identity SitePages",
+                # The tenant's record of the site, for `DenyAddAndCustomizePages`,
+                # which no site read returns. Undeclared until 2026-12-26.
+                "Get-PnPTenantSite -Identity",
             ),
             permissions=("Sites.Read.All",),
         ),

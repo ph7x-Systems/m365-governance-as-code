@@ -144,6 +144,7 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPWeb -Includes EffectiveBasePermissions`
 - `Get-PnPFeature -Scope Web`
 - `Get-PnPList -Identity SitePages`
+- `Get-PnPTenantSite -Identity`
 
 Second surface: none named (`not-yet-established`).
 
@@ -178,9 +179,7 @@ Second surface: none named (`not-yet-established`).
 
 **`sharing`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
-- `Get-PnPWeb`
-- `Get-PnPSite`
-- `Get-PnPTenantSite`
+- `Get-PnPTenantSite -Identity`
 
 Second surface: none named (`not-yet-established`).
 
@@ -193,6 +192,7 @@ Second surface: the same sites read individually rather than enumerated (`compar
 **`sites-guests`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPTenantSite`
+- `Get-PnPTenantId -TenantUrl`
 - `Get-PnPUser`
 
 Second surface: none named (`not-yet-established`).
@@ -200,6 +200,7 @@ Second surface: none named (`not-yet-established`).
 **`sites-owners`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
 - `Get-PnPTenantSite`
+- `Get-PnPTenantId -TenantUrl`
 - `Get-PnPSiteCollectionAdmin`
 
 Second surface: none named (`not-yet-established`).
@@ -213,6 +214,7 @@ Second surface: none named (`not-yet-established`).
 
 **`spfx`** — SharePoint Online, powershell, proof `positive-acquisition-observed`
 
+- `Get-PnPWeb`
 - `Get-PnPApp`
 
 Second surface: none named (`not-yet-established`).
