@@ -1331,6 +1331,33 @@ def test_a_registration_is_an_identity_its_creator_owns(fixture, outcome):
 @pytest.mark.parametrize(
     "fixture,outcome",
     [
+        ("entra-authorization-policy-open-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-closed-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
+        ("entra-authorization-policy-directory-unreadable", Outcome.FAIL),
+        ("entra-authorization-policy-restrained", Outcome.PASS),
+        ("entra-authorization-policy-closed-defaults-refused", Outcome.UNKNOWN),
+        ("entra-global-administrators-healthy", Outcome.UNKNOWN),
+    ],
+)
+def test_a_key_its_owner_can_read_is_a_key_their_password_can_read(fixture, outcome):
+    """`ENTRA-AUTH-009`. A BitLocker recovery key unlocks the drive without the
+    TPM or PIN that guards it, and by default the registered owner of a device
+    can read its keys with nothing more than the default user role, so anybody
+    signed in as them can as well.
+
+    The directory-unreadable tenant fails: it closed application and tenant
+    creation and left key self-service open, because each is its own setting.
+    A refused policy is not read as closed: it is `unknown`, never a pass.
+    """
+    from conftest import rule
+
+    assert evaluate_rule(rule("ENTRA-AUTH-009"), evidence(fixture)).outcome is outcome
+
+
+@pytest.mark.parametrize(
+    "fixture,outcome",
+    [
         ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
         ("entra-authorization-policy-open-defaults", Outcome.PASS),
         ("entra-authorization-policy-closed-defaults", Outcome.PASS),

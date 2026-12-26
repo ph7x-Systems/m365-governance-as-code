@@ -153,7 +153,7 @@
     {
       "path": "fixtures/entra/entra-authorization-policy-restrained.json",
       "origin": "synthetic",
-      "purpose": "the same policy with guest invitations, application creation, tenant creation and user consent all narrowed, which is the after state for four rules",
+      "purpose": "the same policy with guest invitations, application creation, tenant creation, user consent and BitLocker key self-service all narrowed, which is the after state for five rules",
       "may_be_presented_as_tenant_observation": false
     },
     {

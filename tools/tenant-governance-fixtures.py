@@ -255,6 +255,7 @@ CASES = {
             defaultUserRolePermissions={
                 "allowedToCreateApps": False,
                 "allowedToCreateTenants": False,
+                "allowedToReadBitlockerKeysForOwnedDevice": False,
                 "permissionGrantPoliciesAssigned": [],
             },
         ),

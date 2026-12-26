@@ -69,7 +69,7 @@
             "allowedToCreateSecurityGroups": true,
             "allowedToCreateTenants": false,
             "allowedToReadOtherUsers": true,
-            "allowedToReadBitlockerKeysForOwnedDevice": true,
+            "allowedToReadBitlockerKeysForOwnedDevice": false,
             "permissionGrantPoliciesAssigned": []
           }
         }
@@ -148,10 +148,10 @@
       },
       "users_may_read_own_bitlocker_keys": {
         "state": "observed",
-        "value": true,
+        "value": false,
         "raw": {
           "field": "allowedToReadBitlockerKeysForOwnedDevice",
-          "value": true
+          "value": false
         }
       },
       "user_consent_policies_assigned": {

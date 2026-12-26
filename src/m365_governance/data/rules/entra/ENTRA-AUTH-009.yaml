@@ -1,0 +1,176 @@
+# A RECOVERY KEY ITS OWNER CAN READ IS A KEY THE OWNER'S PASSWORD CAN READ.
+#
+# A BitLocker recovery key unlocks the drive it protects without the TPM, PIN
+# or startup key that normally does. Left at the Microsoft Entra default, the
+# registered owner of a device can read its keys in Microsoft Entra ID with no
+# more than the default user role, and so can anybody signed in as them. The
+# rule reads whether the default user role still can, and nothing about the
+# keys or the devices.
+
+schema_version: "1.0"
+id: ENTRA-AUTH-009
+version: "1.0"
+title: Device owners can read their own BitLocker recovery keys
+description: >
+  The default user role in this tenant lets the registered owner of a device
+  read its BitLocker recovery keys in Microsoft Entra ID. A key unlocks the
+  drive without the protections that usually guard it, and Microsoft's
+  guidance is to keep self-service recovery to trusted environments or leave
+  recovery to the helpdesk.
+
+service: entra
+resource_type: authorization-policy
+
+basis:
+  type: documented-guidance
+  sources:
+    - url: https://learn.microsoft.com/graph/api/resources/defaultuserrolepermissions
+      title: defaultUserRolePermissions resource type
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/fundamentals/zero-trust-protect-tenants
+      title: "Configure Microsoft Entra for Zero Trust: Protect tenants and isolate production systems"
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/windows/security/operating-system-security/data-protection/bitlocker/recovery-process
+      title: BitLocker recovery process
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/fundamentals/users-default-permissions
+      title: What are the default user permissions in Microsoft Entra ID?
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/identity/devices/manage-device-identities
+      title: Manage device identities using the Microsoft Entra admin center
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/intune/device-configuration/endpoint-security/encrypt-bitlocker-windows
+      title: Encrypt Windows devices with BitLocker using Intune
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/entra/identity/role-based-access-control/delegate-by-task
+      title: Least privileged roles by task in Microsoft Entra ID
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+    - url: https://learn.microsoft.com/intune/solutions/education/tutorial-school-deployment/setup-entra-id
+      title: Set up Microsoft Entra ID
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+  rationale: >
+    Microsoft's reference defines the property this rule reads:
+    allowedToReadBitlockerKeysForOwnedDevice "Indicates whether the registered
+    owners of a device can read their own BitLocker recovery keys with default
+    user role." Two of Microsoft's guidance pages set the target. The Zero
+    Trust guidance says to "Restrict nonadministrator users from recovering
+    the BitLocker keys for their owned devices", because "threat actors who
+    compromise user credentials can gain direct access to encryption keys
+    without requiring privilege escalation" and "a single compromised user
+    account provides immediate access to all encrypted data on that device".
+    The BitLocker recovery guidance says the same in its own terms: "A
+    recovery key is sensitive information that allows users to unlock an
+    encrypted drive and perform administrative tasks on the drive. For
+    enhanced security, it's recommended to enable self-service in trusted
+    environments only, or rely on helpdesk recovery."
+
+    The admin center calls the control "Restrict users from recovering the
+    BitLocker key(s) for their owned devices", and "Setting this option to Yes
+    restricts users from being able to self-service recover BitLocker key(s)
+    for their owned devices." Microsoft documents the property and the switch
+    separately and does not write down that one is the other, so the rule maps
+    them by what each is documented to mean: No in the admin center is true
+    here. Self-service is the default ("By default, users can retrieve their
+    BitLocker recovery keys from Microsoft Entra ID"), so a failure here
+    usually records a default nobody changed rather than a decision somebody
+    made.
+
+severity:
+  default: medium
+  rationale: >
+    A recovery key is of use only to whoever also holds the drive, so the harm
+    takes a second step: a lost or stolen device, or a copy of its disk. With
+    both, it is everything on the device, the credentials cached on it
+    included, which is what the encryption exists to keep from a thief. A key
+    read in self-service is audited, as "Read BitLocker key" in the Key
+    Management category, which leaves a trace and stops nothing. That keeps it
+    below high.
+  configurable: true
+
+evidence_requirements:
+  - path: authorization_policy.users_may_read_own_bitlocker_keys
+    type: boolean
+    required: true
+
+condition:
+  operator: equals
+  evidence: authorization_policy.users_may_read_own_bitlocker_keys
+  value: true
+
+outcomes:
+  pass:
+    message: >
+      The default user role cannot read the BitLocker recovery keys of the
+      devices its users own (allowedToReadBitlockerKeysForOwnedDevice is
+      false), so recovering one takes somebody else. People holding a role
+      that reads BitLocker keys still can, and this result does not cover keys
+      kept anywhere other than Microsoft Entra ID.
+  fail:
+    message: >
+      The registered owner of a device can read its BitLocker recovery keys in
+      Microsoft Entra ID (allowedToReadBitlockerKeysForOwnedDevice is true),
+      which is the default, and so can anybody signed in as the owner.
+      Microsoft's Zero Trust guidance says to restrict it.
+  unknown:
+    message: >
+      Whether device owners may read their own BitLocker recovery keys was not
+      read. This is not a pass.
+  not_applicable:
+    message: >
+      This resource is not the tenant's authorization policy.
+  invalid_evidence:
+    message: >
+      The permission was returned in a form this rule cannot evaluate. The
+      collector output does not match the evidence schema.
+
+remediation: >
+  Decide who recovers a key instead before closing self-service. The helpdesk
+  then needs a role that reads keys, Cloud Device Administrator being the
+  least privileged one Microsoft lists, and a recovery procedure whose first
+  step is the one Microsoft's template opens with: "Verify the user's
+  identity". Then set "Restrict users from recovering the BitLocker key(s) for
+  their owned devices" to Yes in the device settings of the Microsoft Entra
+  admin center (allowedToReadBitlockerKeysForOwnedDevice = false), which takes
+  at least a Privileged Role Administrator. Where self-service stays on,
+  Microsoft documents a Conditional Access policy requiring a compliant device
+  for it.
+
+limitations:
+  passes_without_resolving: >
+    THE SWITCH GOVERNS ONLY WHAT THE DEFAULT USER ROLE READS IN MICROSOFT
+    ENTRA ID. A tenant passes while recovery keys stay within reach in three
+    ways. People hold a role that reads them: Microsoft lists Cloud Device
+    Administrator as the least privileged, with Helpdesk Administrator, Intune
+    Administrator, Security Administrator and Security Reader beside it, and a
+    custom role can carry the same permission,
+    microsoft.directory/bitlockerKeys/key/read. Keys live outside Microsoft
+    Entra ID: a domain-joined device keeps its recovery information in Active
+    Directory, and a key can be saved to a USB drive, a file or paper, which no
+    directory setting reaches. And a restricted key moves to the helpdesk, so
+    whether a caller is the device's owner becomes a question for the
+    helpdesk's procedure, which this rule cannot see.
+  other:
+    - >
+      Microsoft also documents self-service recovery as a feature. Intune
+      offers it "To help end users get their recovery keys without calling the
+      helpdesk", and Microsoft's school deployment tutorial sets the
+      restriction to No. A tenant that keeps self-service deliberately fails
+      this rule by design and should record that decision as an exception,
+      ideally beside a Conditional Access policy requiring a compliant device
+      for recovery, which this rule does not read.
+    - >
+      The rule does not read which devices keep keys in Microsoft Entra ID,
+      who owns them, or whether any key has been read. The keys are another
+      surface behind another permission, and the audit log is not read here.
+    - >
+      The property and the admin center switch are documented separately. The
+      rule maps them by what each is documented to mean: the switch at No lets
+      owners recover their keys, which is the property at true.

@@ -26,6 +26,18 @@ ships in a release of its own.
   blueprints, or the service principals that consent brings in, and the rule
   says so. Its evidence comes from a read a real tenant has produced; the rule
   itself has not yet concluded on a live run.
+- **`ENTRA-AUTH-009`: device owners can read their own BitLocker recovery
+  keys.** It fails when the default user role lets the registered owner of a
+  device read its recovery keys in Microsoft Entra ID
+  (`allowedToReadBitlockerKeysForOwnedDevice` is `true`, the default). That
+  setting is the one Microsoft's Zero Trust guidance says to restrict, and its
+  BitLocker guidance keeps self-service to trusted environments. It decides
+  from a fact the `tenant-governance` read already makes, so it needs no new
+  permission. A refused read is `unknown`. A pass does not cover the roles that
+  still read keys, keys kept in Active Directory or saved by their users, or
+  how the helpdesk confirms who is asking, and the rule says so. Its evidence
+  comes from a read a real tenant has produced; the rule itself has not yet
+  concluded on a live run.
 
 ## 1.0.0b11 — 2026-12-26
 
