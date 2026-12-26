@@ -1124,6 +1124,141 @@
         "the rules were evaluated over the collected document; the whole run to a bundle was not made, so the bundle and consumer stages are unattempted",
         "one directory, one moment: nothing here establishes how another tenant answers"
       ]
+    },
+    {
+      "observed_at": "2026-12-26",
+      "acquisition_method": "pnp-powershell",
+      "identity_kind": "delegated: one administrator, interactive sign-in kept by `login` and reused by the run",
+      "engine_version": "1.0.0b11",
+      "contract_versions": {
+        "evidence": "3.1.0"
+      },
+      "artifact_digest": null,
+      "artifact_disposition": "held by the operator; not committed",
+      "provenance": "emitted-by-a-run",
+      "establishes": "full",
+      "collector": "sites",
+      "stages": {
+        "acquisition": "proven",
+        "evidence": "proven",
+        "assessment": "proven",
+        "bundle": "not-attempted",
+        "consumer": "not-attempted"
+      },
+      "rules": [
+        "SPO-SITE-003"
+      ],
+      "population": {
+        "documents": 53,
+        "enumeration": "partial",
+        "rules_concluded": 1,
+        "outcomes": {
+          "pass": 0,
+          "fail": 0,
+          "unknown": 0,
+          "not-applicable": 53
+        }
+      },
+      "coverage": "the enumeration a delegated identity is given: sites it cannot see are absent and their number is not knowable from the run",
+      "result": "The reads of 2026-11-11 again, by the released engine on the current library (PnP.PowerShell 3.5.0, as `m365g doctor` reported on this machine the same day; the evidence does not record the library's version), with the same population: 53 sites. The storage rule answered not-applicable on every site from observed facts, as it did then. It establishes that the enumeration and the facts it publishes read the same on this library as on the one before it.",
+      "limitations": [
+        "the rule's deciding branches did not run: no enumerated site has a storage limit set, so neither a pass nor a fail was reached against a directory",
+        "a delegated enumeration: it establishes what this identity was shown and never what the tenant contains",
+        "no bundle was written: the assessment was written alone, so the bundle stage is unattempted here",
+        "one directory, one moment: nothing here establishes how another tenant answers"
+      ]
+    },
+    {
+      "observed_at": "2026-12-26",
+      "acquisition_method": "pnp-powershell",
+      "identity_kind": "delegated: one administrator, interactive sign-in kept by `login` and reused by the run",
+      "engine_version": "1.0.0b11",
+      "contract_versions": {
+        "evidence": "3.1.0"
+      },
+      "artifact_digest": null,
+      "artifact_disposition": "held by the operator; not committed",
+      "provenance": "emitted-by-a-run",
+      "establishes": "full",
+      "collector": "sites-sharing",
+      "stages": {
+        "acquisition": "proven",
+        "evidence": "proven",
+        "assessment": "proven",
+        "bundle": "not-attempted",
+        "consumer": "not-attempted"
+      },
+      "rules": [
+        "SPO-SHARE-001",
+        "SPO-SHARE-002",
+        "SPO-SHARE-005"
+      ],
+      "population": {
+        "documents": 53,
+        "enumeration": "partial",
+        "sites_read_by_their_own_address": 53,
+        "sites_refused": 0,
+        "distinct_values_observed": 4,
+        "rules_concluded": 3,
+        "outcomes": {
+          "pass": 52,
+          "fail": 1,
+          "unknown": 1,
+          "not-applicable": 105
+        }
+      },
+      "coverage": "every site the identity enumerated, each read by its own address; sites it cannot see are absent and their number is not knowable from the run",
+      "result": "The sharing rules were evaluated over this collection for the first time, by the released engine on the current library (PnP.PowerShell 3.5.0, as `m365g doctor` reported on this machine the same day; the evidence does not record the library's version). The rule on what a site permits reached both of its branches against a directory: 52 sites passed and the one site that permits sharing with anyone failed. All four documented values of the setting were observed again across the 53 sites. Every result read the site's own observed sharing fact.",
+      "limitations": [
+        "SPO-SHARE-002 answered unknown on the one site that permits sharing with anyone: that site follows the organisation's default link type, evidence is composed by resource, and the default the same run read for the organisation does not reach the site's decision",
+        "SPO-SHARE-002 and SPO-SHARE-005 reached no pass or fail: every other site is outside their applicability",
+        "no site refused its own read, so the document a refusal writes is proved by a fixture only",
+        "throttling was not met at this size; behaviour under it has not been observed",
+        "no bundle was written: the assessment was written alone, so the bundle stage is unattempted here",
+        "one directory, one moment: nothing here establishes how another tenant answers"
+      ]
+    },
+    {
+      "observed_at": "2026-12-26",
+      "acquisition_method": "pnp-powershell",
+      "identity_kind": "delegated: one administrator, interactive sign-in kept by `login` and reused by the run",
+      "engine_version": "1.0.0b11",
+      "contract_versions": {
+        "evidence": "3.1.0"
+      },
+      "artifact_digest": null,
+      "artifact_disposition": "held by the operator; not committed",
+      "provenance": "emitted-by-a-run",
+      "establishes": "full",
+      "collector": "tenant-sharing",
+      "stages": {
+        "acquisition": "proven",
+        "evidence": "proven",
+        "assessment": "proven",
+        "bundle": "not-attempted",
+        "consumer": "not-attempted"
+      },
+      "rules": [
+        "SPO-SHARE-003",
+        "SPO-SHARE-004"
+      ],
+      "population": {
+        "documents": 1,
+        "rules_concluded": 2,
+        "outcomes": {
+          "pass": 1,
+          "fail": 1
+        }
+      },
+      "coverage": "the organisation's sharing settings, complete",
+      "result": "Its rules were decided over a delegated read for the first time: the read of 2026-08-08 was delegated and evaluated nothing, and the run of 2026-08-24 that decided them signed in as an application. Read by the released engine on the current library (PnP.PowerShell 3.5.0, as `m365g doctor` reported on this machine the same day; the evidence does not record the library's version). Both rules that read it decided from observed settings: the rule on the organisation's default link passed and the rule on the access an anyone link gives failed. That is the passing branch of the first rule, which the run of 2026-08-24 did not reach. It establishes what the organisation's sharing settings ARE and not what any site does with them.",
+      "limitations": [
+        "no representation check was made: no setting's claimed effect was read against the effect",
+        "a tenant default is not a statement about any site's own sharing",
+        "why the first rule passed here and failed on 2026-08-24 is not established: neither record says what the settings were",
+        "no bundle was written: the assessment was written alone, so the bundle stage is unattempted here",
+        "one directory, one moment"
+      ]
     }
   ],
   "_on_stages": "A RUN PROVES SEVERAL DIFFERENT THINGS AND THEY ARE NOT ONE THING. `acquisition` is the Microsoft surface actually read; `evidence` is the document produced from it; `assessment` is rules consuming that evidence; `bundle` is the canonical artefact; `consumer` is somebody independent opening it.\n\n`bundle` and `consumer` read `not-attempted` on every migrated record because the matrix they were transcribed from does not mention either. That is not a gap to be filled in from memory. Nobody wrote it down, so nothing is proved, and the ladder says so rather than rounding up.\n\n`not-applicable` is the stage not existing here: a collector that feeds no rule has no assessment to prove, and demanding one would make the top of the ladder unreachable for a capability that is complete."

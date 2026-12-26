@@ -31,6 +31,18 @@ ships in a release of its own.
   what had happened. It names both versions and claims no direction. Observed
   in the same tenant test, and the disposition was right both times.
 
+### Changed
+
+- **The proof registry holds the delegated run of 2026-12-26 for three
+  SharePoint collectors**: `sites`, `sites-sharing` and `tenant-sharing`, read
+  by 1.0.0b11 on PnP.PowerShell 3.5.0. The sharing rules were evaluated over
+  `sites-sharing` for the first time, and `SPO-SHARE-001` reached both its
+  passing and its failing branch. The two organisation-wide rules were decided
+  over a delegated read for the first time. `SPO-SHARE-002` answered `unknown`
+  on the one site whose sharing allows Anyone links, because that site follows
+  the organisation's default link and evidence is composed by resource. The
+  record says so.
+
 ## 1.0.0b11 — 2026-12-26
 
 A review of the failures an organisation has accepted, what each kind of

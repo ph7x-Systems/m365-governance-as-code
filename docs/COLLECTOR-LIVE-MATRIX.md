@@ -32,7 +32,7 @@ to exercise.
 
 | Collector | Offline | Live + | Live − | Pagination | Rules it supports | Status |
 |---|---|---|---|---|---|---|
-| `sites` | ✓ | `partial`, 11 docs | `failed` under `AllSites.Read` | none at 11 items | `SPO-SITE-003` | **live-validated** |
+| `sites` | ✓ | `partial`, 11 docs; `partial` enumeration, 53 docs, 2026-12-26 on PnP.PowerShell 3.5.0 | `failed` under `AllSites.Read` | none at 53 items | `SPO-SITE-003` | **live-validated** |
 | `owners` | ✓ | `completed`, 1 doc | — | n.a. | `SPO-SITE-001`, `SPO-SITE-002` | **live-validated** |
 | `modernity` | ✓ | `completed`, `pages` + `web` | — | n.a. | `SPO-MODERN-001/003/004` | **live-validated** |
 | `classification` | ✓ | `completed` | — | n.a. | `SPO-CLASS-001/002/003/004` | **live-validated** |
@@ -40,11 +40,11 @@ to exercise.
 | `activity` | ✓ | `completed` | — | n.a. | `SPO-ACTIVITY-001` | **live-validated** |
 | `permissions` | ✓ | `completed`, 17 docs | — | n.a. | `SPO-LIST-001/002/003` | **live-validated** |
 | `agents` | ✓ | 0 agents, 2026-08-10 | — | n.a. | **none**, by decision | **live-validated** |
-| `tenant-sharing` | ✓ | 3 properties, 2026-08-08 | — | n.a. | `SPO-SHARE-003`, `SPO-SHARE-004` | **live-validated** |
+| `tenant-sharing` | ✓ | 3 properties, 2026-08-08; both rules decided over a delegated read, 2026-12-26 | — | n.a. | `SPO-SHARE-003`, `SPO-SHARE-004` | **live-validated** |
 | `spfx` | ✓ | a tenant catalog of 10 solutions, 2026-11-11; no site catalog | not observed: the `403` of 2026-08-08 was a read this collector does not make | n.a. | `SPO-SPFX-001` | **partially live-validated** |
 | `conditional-access` | ✓ | `completed`, 11 docs: every area it covers, none refused, 2026-08-24; 30 results, 6 `fail` | `403` without `Policy.Read.All`, 2026-08-17 | none at 10 items | `CA-STATE-001`, `CA-SCOPE-001`, `CA-RECOVERY-001` | **live-validated** |
 | `customization` | ✓ | `completed`, 1 doc, every fact observed, 2026-11-11 | — | n.a. | `SPO-SCRIPT-001` | **live-validated** |
-| `sites-sharing` | ✓ | `partial` enumeration, 53 docs, each site read by its own address, 2026-11-11 | — | none at 53 sites | `SPO-SHARE-001/002/005` | **live-validated** |
+| `sites-sharing` | ✓ | `partial` enumeration, 53 docs, each site read by its own address, 2026-11-11; read again 2026-12-26, when `SPO-SHARE-001` passed and failed | — | none at 53 sites | `SPO-SHARE-001/002/005` | **live-validated** |
 | `applications` | ✓ | 46 registrations, every credential list returned, 2026-11-11 | not observed | one page; paging proved against a stand-in only | **none**, by decision | **live-validated** |
 | `groups` | ✓ | 23 groups, owners and members read for each, 2026-11-12 | not observed | one page; paging proved against a stand-in only | **none**, by decision | **live-validated** |
 | `service-principals` | ✓ | 805 service principals, every ownership branch observed, 2026-11-12 | not observed | one page; paging proved against a stand-in only | **none**, by decision | **live-validated** |

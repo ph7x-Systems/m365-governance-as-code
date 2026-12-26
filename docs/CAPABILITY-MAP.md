@@ -264,7 +264,7 @@ Second surface: none named (`not-yet-established`).
 
 - `Get-PnPTenantSite`
 
-**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17, 2026-11-11. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. A sign-in holding AllSites.Read alone was refused this read on 2026-08-17.
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-17, 2026-11-11, 2026-12-26. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. A sign-in holding AllSites.Read alone was refused this read on 2026-08-17.
 
 **As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried.
 
@@ -299,7 +299,7 @@ Second surface: none named (`not-yet-established`).
 - `Get-PnPTenantSite`
 - `Get-PnPTenantSite -Identity`
 
-**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-11-11, 2026-12-26. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
 
 **As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: none recorded. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All.
 
@@ -320,7 +320,7 @@ Second surface: none named (`not-yet-established`).
 
 - `Get-PnPTenant`
 
-**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-08. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
+**As a person** (`documented`): Office 365 SharePoint Online AllSites.FullControl; as SharePoint Administrator. Signs in through the application registration `--client-id` names. Runs: 2026-08-08, 2026-12-26. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared.
 
 **As the application** (`documented`): Office 365 SharePoint Online Sites.FullControl.All. Runs: 2026-08-24. Microsoft documents nothing narrower for an admin API, and says narrower scopes are being prepared. Grant it on the SharePoint resource: Microsoft's admin API page lists, beside it, the identifier Microsoft Graph gives its own Sites.FullControl.All. An application holding SharePoint's Sites.Read.All alone was refused this read on 2026-08-18, and Sites.Manage.All was never tried.
 
