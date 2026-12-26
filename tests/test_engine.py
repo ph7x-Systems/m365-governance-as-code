@@ -1304,6 +1304,33 @@ def test_the_legacy_endpoint_is_the_finding_not_the_module(fixture, outcome):
 @pytest.mark.parametrize(
     "fixture,outcome",
     [
+        ("entra-authorization-policy-open-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-closed-defaults", Outcome.FAIL),
+        ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
+        ("entra-authorization-policy-restrained", Outcome.PASS),
+        ("entra-authorization-policy-directory-unreadable", Outcome.PASS),
+        ("entra-authorization-policy-closed-defaults-refused", Outcome.UNKNOWN),
+        ("entra-global-administrators-healthy", Outcome.UNKNOWN),
+    ],
+)
+def test_a_registration_is_an_identity_its_creator_owns(fixture, outcome):
+    """`ENTRA-AUTH-008`. Registering an application creates an identity with
+    credentials, and the user who registered it owns it. Microsoft's guidance
+    writes the target as this property: `allowedToCreateApps = false`.
+
+    The closed-defaults tenant fails: it closed self-service sign-up, the
+    legacy module and the guest role, and left registration open, because each
+    is its own setting. A policy that was refused is not read as closed: it is
+    `unknown`, and never a pass.
+    """
+    from conftest import rule
+
+    assert evaluate_rule(rule("ENTRA-AUTH-008"), evidence(fixture)).outcome is outcome
+
+
+@pytest.mark.parametrize(
+    "fixture,outcome",
+    [
         ("entra-authorization-policy-guests-as-members", Outcome.FAIL),
         ("entra-authorization-policy-open-defaults", Outcome.PASS),
         ("entra-authorization-policy-closed-defaults", Outcome.PASS),

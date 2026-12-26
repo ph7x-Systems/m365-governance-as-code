@@ -1,0 +1,166 @@
+# AN IDENTITY WITH CREDENTIALS THAT A NON-ADMINISTRATOR OWNS.
+#
+# Registering an application creates an identity in the directory: the user who
+# registers it becomes its owner, and an owner can add credentials to it. Left
+# at the Microsoft Entra default, every member user can do that. The rule reads
+# whether the default user role still can, and nothing about the registrations
+# that already exist.
+
+schema_version: "1.0"
+id: ENTRA-AUTH-008
+version: "1.0"
+title: Any member user can register applications in this tenant
+description: >
+  The default user role in this tenant may register applications. Each
+  registration is an identity with credentials, owned by the user who created
+  it, and Microsoft's guidance is to keep the ability with the people given it.
+
+service: entra
+resource_type: authorization-policy
+
+basis:
+  type: documented-guidance
+  sources:
+    - url: https://learn.microsoft.com/graph/api/resources/defaultuserrolepermissions
+      title: defaultUserRolePermissions resource type
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/security/saf/scenarios/minimize-damage/ai-enabled-attacks-secure-app-identities
+      title: Secure app identities
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/security/saf/scenarios/minimize-damage/ai-enabled-attacks-tactical
+      title: Quickly put basic security defenses in place against AI-enabled attacks
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/fundamentals/zero-trust-protect-engineering-systems
+      title: "Configure Microsoft Entra for Zero Trust: Protect engineering systems"
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/fundamentals/users-default-permissions
+      title: What are the default user permissions in Microsoft Entra ID?
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/identity/role-based-access-control/delegate-app-roles
+      title: Delegate app registration permissions in Microsoft Entra ID
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/identity-platform/app-objects-and-service-principals
+      title: Application and service principal objects in Microsoft Entra ID
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/identity-platform/how-applications-are-added
+      title: How and why applications are added to Microsoft Entra ID
+      publisher: Microsoft
+      checked_at: "2026-12-25"
+    - url: https://learn.microsoft.com/entra/architecture/ops-guide-auth
+      title: Microsoft Entra authentication management operations reference guide
+      publisher: Microsoft
+      checked_at: "2026-12-26"
+  rationale: >
+    Microsoft's reference ties the property this rule reads to the portal
+    setting: allowedToCreateApps "corresponds to the Users can register
+    applications setting in the User settings menu in the Microsoft Entra admin
+    center". Three of Microsoft's guidance pages set the same target, and one
+    writes it in exactly those terms: "Graph:
+    authorizationPolicy.defaultUserRolePermissions.allowedToCreateApps = false"
+    (Secure app identities, 03.34.2). The tactical guidance says to "Allow only
+    authorized administrators to register applications or create new tenants",
+    and the Zero Trust check's remediation is "Block nonprivileged users from
+    creating apps".
+
+    What the guidance names is what the registration becomes. "If
+    nonprivileged users can create applications and service principals, these
+    accounts might be misconfigured or be granted more permissions than
+    necessary, creating new vectors for attackers to gain initial access", and
+    an attacker holding such an account "might add their own credentials or
+    change the permissions associated with the applications created by the
+    nonprivileged users". The ability is on by default ("By default in
+    Microsoft Entra ID, all users can register applications and manage all
+    aspects of applications they create"), so a failure here usually records a
+    default nobody changed rather than a decision somebody made.
+
+severity:
+  default: medium
+  rationale: >
+    A registration is an identity with credentials, owned by the
+    non-administrator who created it, and Microsoft names it as a route to
+    initial access and to persistence. It reaches no data until its permissions
+    are consented, by a user under the consent policy or by an administrator,
+    so the harm takes a second step; that keeps it below high. The two settings
+    compound: where users may also consent to applications registered in the
+    tenant, users alone can create an application and grant it access.
+  configurable: true
+
+evidence_requirements:
+  - path: authorization_policy.users_may_create_apps
+    type: boolean
+    required: true
+
+condition:
+  operator: equals
+  evidence: authorization_policy.users_may_create_apps
+  value: true
+
+outcomes:
+  pass:
+    message: >
+      The default user role cannot register applications (allowedToCreateApps
+      is false). People holding a role that can create applications still can.
+      This result does not cover agent blueprints or registrations that already
+      exist.
+  fail:
+    message: >
+      Any member user can register applications in this tenant
+      (allowedToCreateApps is true), which is the Microsoft Entra default.
+      Microsoft's Zero Trust and AI-enabled attacks guidance both say to block
+      nonprivileged users from creating apps.
+  unknown:
+    message: >
+      Whether users may register applications was not read. This is not a
+      pass.
+  not_applicable:
+    message: >
+      This resource is not the tenant's authorization policy.
+  invalid_evidence:
+    message: >
+      The permission was returned in a form this rule cannot evaluate. The
+      collector output does not match the evidence schema.
+
+remediation: >
+  Set "Users can register applications" to No (allowedToCreateApps = false)
+  and give the ability back to named people through the Application Developer
+  role. Review "Users can create agent blueprints" separately. Then review the
+  registrations owned only by non-administrators, because the switch removes
+  none of them.
+
+limitations:
+  passes_without_resolving: >
+    THE SWITCH GOVERNS ONLY THE DEFAULT USER ROLE. A tenant passes while
+    application identities nobody manages still appear in four ways. People
+    hold the Application Developer role or another role that can create
+    applications, which is how Microsoft says to give the ability back.
+    Registrations made before the switch was turned off keep their owners, and
+    "App owners can add credentials, so an owner is effectively as privileged
+    as the app". Users create agent identity blueprints, which a separate
+    setting governs: "This setting is independent of Register applications, so
+    review both", and this rule does not read it. And users bring service
+    principals into the tenant by consenting to applications registered
+    elsewhere: "A multitenant application also has a service principal created
+    in each tenant where a user from that tenant has consented to its use".
+    The consent setting governs that route, not this one.
+  other:
+    - >
+      Microsoft also states the case for leaving registration open: "Allowing
+      users to register and consent to applications might initially sound
+      concerning, but keep the following reasons in mind", among them that
+      "Delegating these responsibilities to users negates the need for an
+      admin-driven application registration and publishing process". The
+      operations guide lists the setting among those that "can be locked down
+      if there isn't an explicit business need". A tenant that deliberately
+      lets its developers serve themselves fails this rule by design and
+      should record that decision as an exception.
+    - >
+      The rule does not read who owns the registrations that exist or what
+      credentials they hold. That is an inventory of the applications in the
+      directory, which this read does not make.

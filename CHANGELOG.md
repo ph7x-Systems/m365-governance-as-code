@@ -14,6 +14,19 @@ Work merged after `1.0.0b11` is recorded here and is not published, not
 documented on the site as runnable, and not `tested_with` anything until it
 ships in a release of its own.
 
+### Added
+
+- **`ENTRA-AUTH-008`: any member user can register applications.** It fails
+  when the default user role may register applications (`allowedToCreateApps`
+  is `true`, the Microsoft Entra default), which Microsoft's Zero Trust and
+  AI-enabled attacks guidance both say to close. It decides from a fact the
+  `tenant-governance` read already makes, so it needs no new permission. A
+  refused read is `unknown`. A pass does not cover the roles that can still
+  register applications, the registrations that already exist, agent
+  blueprints, or the service principals that consent brings in, and the rule
+  says so. Its evidence comes from a read a real tenant has produced; the rule
+  itself has not yet concluded on a live run.
+
 ## 1.0.0b11 — 2026-12-26
 
 A review of the failures an organisation has accepted, what each kind of
