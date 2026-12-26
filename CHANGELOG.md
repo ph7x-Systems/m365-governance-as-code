@@ -137,6 +137,15 @@ paths was a refusal that exited as a result.
   run. `doctor` names it now with the command that installs it, as it does for
   the SharePoint and licensing modules, and a test holds every module a
   packaged collector imports or checks for to one `doctor` checks.
+- **A run that named the application's certificate would have signed a
+  person in for licensing.** The licensing collector takes no certificate
+  file, so the certificate was left out of its arguments, and a collector given
+  none opens a sign-in for a person: a run meant to read as the application
+  would have read licensing with somebody's permissions and filed it as
+  delegated. `collect licensing` with `--certificate-path` now exits 2 and
+  names the command that collects it as a person, and a `run` with a
+  certificate lists `licensing` as not run, with the reason, beside the
+  collections it does attempt.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;

@@ -158,7 +158,6 @@ def test_a_slice_runs_the_collector_it_names_with_the_parameters_it_takes():
         output=Path("/nowhere"),
         tenant_url="contoso.onmicrosoft.com",
         period="D30",
-        certificate_path=Path("/nowhere/cert.pfx"),
         dry_run=True,
     ).stdout.split()
 
@@ -169,8 +168,8 @@ def test_a_slice_runs_the_collector_it_names_with_the_parameters_it_takes():
     assert "-TenantUrl" not in argv
     assert "-SiteUrl" not in argv
     # The collector takes a thumbprint from the machine store and has never
-    # been run app-only. A path it cannot bind is worse than no path.
-    assert "-CertificatePath" not in argv
+    # been run app-only, so a certificate is refused for it rather than dropped
+    # from these arguments: tests/test_authentication.py.
 
     spo = collecting.run_slice(
         "sites",

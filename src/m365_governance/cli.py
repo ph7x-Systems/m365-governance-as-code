@@ -1476,7 +1476,7 @@ def _collect_evidence(args) -> int:
     # BEFORE THE DRY RUN, so that the plan shows the refusal the run would meet.
     problem = collecting.organization_problem(
         chosen, args.tenant_id, args.certificate_path
-    )
+    ) or collecting.application_problem(chosen, args.certificate_path)
     if problem:
         print(f"refusing to run: {problem}", file=sys.stderr)
         return 2
@@ -1951,7 +1951,12 @@ def _cmd_run(args) -> int:
     not_attempted = [
         f"{step.name}: not attempted, {step.because}"
         for step in steps
-        if step.planned in (running.Planned.NO_TOKEN, running.Planned.NO_ORGANIZATION)
+        if step.planned
+        in (
+            running.Planned.NO_TOKEN,
+            running.Planned.NO_ORGANIZATION,
+            running.Planned.NO_APPLICATION_SIGN_IN,
+        )
     ]
 
     if not doing:

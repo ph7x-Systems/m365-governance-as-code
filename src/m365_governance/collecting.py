@@ -289,7 +289,9 @@ class Slice:
     #: Whether the collector accepts the certificate parameters app-only
     #: collection passes. The licensing collector takes a thumbprint from the
     #: machine store rather than a certificate file, and has never been run
-    #: that way; sending it `-CertificatePath` would bind nothing.
+    #: that way; sending it `-CertificatePath` would bind nothing. Sending it
+    #: nothing is worse: with no certificate it signs a person in, so a run
+    #: that names one is refused for it (`application_problem`).
     takes_certificate: bool = True
 
     #: Whether an application sign-in names the organisation by its primary
@@ -1207,6 +1209,28 @@ def organization_problem(
     )
 
 
+def application_problem(chosen: Slice, certificate_path: object) -> str | None:
+    """Why this slice cannot sign in as the application from a certificate file.
+
+    `None` when it can, or when nothing here signs in as an application. The
+    certificate was dropped from the arguments of a collector that cannot take
+    one, and that collector, given no certificate, signs a person in: a run
+    that named the application's certificate would have opened a sign-in for
+    somebody, read with that person's permissions, and recorded the evidence
+    as delegated. Nothing signs a person in on behalf of a run that named a
+    certificate, so it is refused here, before a process starts.
+    """
+    if not certificate_path or chosen.takes_certificate:
+        return None
+    return (
+        f"{chosen.name} cannot sign in as the application from "
+        f"--certificate-path: its collector takes no certificate file, and "
+        f"without one it signs a person in, which is not the identity this run "
+        f"names. Collect it on its own without --certificate-path, signed in "
+        f"as a person: m365g collect {chosen.name}."
+    )
+
+
 def _tenant_argument(chosen: Slice, tenant_url: str | None) -> str:
     """The tenant as this slice's collector takes it.
 
@@ -1266,6 +1290,12 @@ def run_slice(
             f"slice {name} is collected from {chosen.source}, not from the "
             f"PowerShell collector."
         )
+    problem = application_problem(chosen, certificate_path)
+    if problem:
+        # Held here as well as where the command refuses it. Below, a
+        # certificate the collector cannot take is left out of its arguments,
+        # and a collector given none signs a person in.
+        raise ValueError(problem)
 
     argv = [
         "pwsh",

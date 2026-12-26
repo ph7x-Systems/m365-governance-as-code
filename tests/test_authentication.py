@@ -153,6 +153,104 @@ def test_no_secret_reaches_the_collector_as_an_argument(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# A run that names the application's certificate signs nobody in
+#
+# The licensing collector takes no certificate file, so the certificate was
+# left out of its arguments, and a collector given none signs a person in. A
+# run that named the application's certificate would have opened a sign-in for
+# somebody, read with that person's permissions, and filed the evidence as
+# delegated.
+
+TENANT = "https://contoso-admin.sharepoint.com"
+DIRECTORY = "9a1f0c7e-0000-4000-8000-00000000dead"
+CLIENT = "c0ffee00-0000-4000-8000-000000000001"
+
+
+def _collect_licensing(tmp_path, *identity: str) -> int:
+    return main(
+        [
+            "collect",
+            "licensing",
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            *identity,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+
+def test_collect_refuses_a_certificate_its_collector_cannot_sign_in_with(
+    capsys, tmp_path, monkeypatch
+):
+    # Whether this machine has PowerShell is not the question here.
+    monkeypatch.setattr("m365_governance.collecting.preflight", lambda: [])
+    pfx = tmp_path / "app.pfx"
+    pfx.write_bytes(b"not a real certificate")
+
+    code = _collect_licensing(
+        tmp_path, "--tenant-id", DIRECTORY, "--certificate-path", str(pfx)
+    )
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "refusing to run" in err and "signs a person in" in err
+    # It names the command that collects it as a person, which is what works.
+    assert "m365g collect licensing" in err
+    # The refusal is about the certificate, not the collection.
+    assert _collect_licensing(tmp_path) == 0
+
+
+def test_a_certificate_run_plans_no_sign_in_for_a_person():
+    """The run attempts what its plan attempts, so the plan is where it stops:
+    every collector that can sign in as the application is planned as before,
+    and each that cannot is listed as not run, with the reason."""
+    from m365_governance import collecting, running
+
+    def planned(**identity):
+        steps = running.plan(
+            site_url=None, tenant_url=TENANT, has_graph_token=True, **identity
+        )
+        return {step.name: step.planned for step in steps}
+
+    application = planned(tenant_id="contoso.onmicrosoft.com", certificate=True)
+    person = planned()
+
+    cannot = {n for n, s in collecting.SLICES.items() if not s.takes_certificate}
+    assert "licensing" in cannot
+    assert {n for n in application if application[n] != person[n]} == cannot
+    for name in cannot:
+        assert application[name] is running.Planned.NO_APPLICATION_SIGN_IN
+        assert person[name] is running.Planned.ATTEMPT
+    assert "sign a person in" in running.BECAUSE[running.Planned.NO_APPLICATION_SIGN_IN]
+
+
+def test_no_caller_hands_a_collector_a_certificate_it_would_drop(tmp_path, monkeypatch):
+    """Held where the process starts as well as where the commands refuse."""
+    from m365_governance import collecting
+
+    started = []
+    monkeypatch.setattr(collecting, "_run", lambda *args: started.append(args))
+
+    for dry_run in (True, False):
+        with pytest.raises(ValueError) as refusal:
+            collecting.run_slice(
+                "licensing",
+                client_id=CLIENT,
+                output=tmp_path,
+                tenant_url=TENANT,
+                tenant_id=DIRECTORY,
+                certificate_path=tmp_path / "app.pfx",
+                dry_run=dry_run,
+            )
+        assert "signs a person in" in str(refusal.value)
+    assert started == []
+
+
+# ---------------------------------------------------------------------------
 # An identifier that cannot be an application registration
 
 

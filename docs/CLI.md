@@ -59,7 +59,10 @@ or a token in the environment says otherwise. `licensing` signs in through the
 Microsoft Graph PowerShell SDK, whose own persisted context is shared with
 everything else the operator does with that SDK: the collector confines its
 sign-in to its own process, so it neither leaves that context behind nor uses
-one that was already there, and it prompts on every delegated run.
+one that was already there, and it prompts on every delegated run. It takes
+no certificate file, so it never signs in as the application from
+`--certificate-path`: `collect licensing` with one is refused, and a `run`
+with one lists `licensing` as not run rather than signing a person in.
 `forwarding` signs in through Exchange Online PowerShell, which keeps no
 session between processes, and prompts on every delegated run.
 

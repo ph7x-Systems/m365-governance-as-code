@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .collecting import SLICES, Slice, organization_problem
+from .collecting import SLICES, Slice, application_problem, organization_problem
 
 
 class Planned(StrEnum):
@@ -46,6 +46,10 @@ class Planned(StrEnum):
     NO_ORGANIZATION = "no-organization"
     """It signs in to Exchange Online as an application, and the tenant id is
     not the organisation's primary .onmicrosoft.com domain."""
+
+    NO_APPLICATION_SIGN_IN = "no-application-sign-in"
+    """The run signs in as the application from a certificate file, and this
+    collector cannot take one: without it, it would sign a person in."""
 
     NOT_NEEDED = "not-needed"
     """No selected rule reads what it produces."""
@@ -77,6 +81,10 @@ BECAUSE: dict[Planned, str] = {
         "signs in to Exchange Online as an application, which names the "
         "organisation by its primary .onmicrosoft.com domain, and --tenant-id "
         "is not one: pass that domain, which every other collection accepts too"
+    ),
+    Planned.NO_APPLICATION_SIGN_IN: (
+        "cannot sign in as the application from --certificate-path, and would "
+        "sign a person in instead: collect it on its own without a certificate"
     ),
     Planned.NOT_NEEDED: (
         "produces nothing any selected rule reads, and a run does not read a "
@@ -161,6 +169,10 @@ def plan(
             # Refused in the plan, so that the plan and the run say the same
             # thing: the run attempts only what the plan attempts.
             planned = Planned.NO_ORGANIZATION
+        elif application_problem(chosen, certificate):
+            # A run that names the application's certificate never signs a
+            # person in, so a collector that would is not attempted in it.
+            planned = Planned.NO_APPLICATION_SIGN_IN
         elif chosen.needs_site and not site_url:
             planned = Planned.NO_SITE
         elif chosen.needs_tenant and not tenant_url:
