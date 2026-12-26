@@ -246,7 +246,9 @@ This one changes no exit code.
   `Organization.Read.All` only when the subscriptions are read; the declared
   permissions, the capability map and the command reference say the same, and
   a test reads the scopes from the collector and holds the declaration to
-  them. No delegated licensing run has been observed under either list.
+  them. The one licensing run on record, a person's sign-in on 2026-08-22,
+  was made while the collector asked for the earlier list, and what the
+  sign-in held was not recorded; no run has asked for this one.
 - **The proof registry said ten August SharePoint runs signed in as an
   application.** The records migrated from the collector live matrix gave the
   runs of 2026-08-08, 2026-08-10 and 2026-08-17 an application sign-in, nine of
@@ -262,6 +264,16 @@ This one changes no exit code.
   refusal as the collector's, and the spfx live note, which said a site
   catalog had been observed, says what the records hold: a tenant catalog,
   and no site catalog.
+- **The proof registry said the August licensing run signed in as an
+  application, with a certificate.** The record of 2026-08-22 was migrated
+  from the collector live matrix the same way, and the row it transcribes
+  names no sign-in. The two observations of that collector from the evening
+  before record a person's sign-in with no client identifier, which the
+  collector wrote only when it was given no certificate thumbprint, and the
+  collector then said it had never been run with one. The record now carries
+  a person's sign-in, with the value it replaced and why, and a test holds it
+  to those observations. The grant and the role that sign-in held were not
+  recorded, and are not inferred.
 - **Five SharePoint collections declared reads they do not make, or left out
   reads they do.** `sharing` named `Get-PnPWeb` and `Get-PnPSite` and reads
   only the admin centre's record of the site; `customization` left out that
