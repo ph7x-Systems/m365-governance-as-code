@@ -9,6 +9,9 @@ before anything reaches a tenant.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from m365_governance.cli import AmbiguousIdentity, _authentication, main
@@ -300,6 +303,70 @@ def test_a_powershell_dry_run_names_who_would_sign_in(capsys, tmp_path, monkeypa
         assert code == 0, identity
         assert "-Mode TenantSites" in out
         assert f"using {said}." in out
+
+
+def _delegated_sign_ins(collector: Path) -> list[str]:
+    """Every sign-in statement under a collector that signs a person in.
+
+    Comments go first, and a statement continued with a backtick is read whole.
+    One that names a certificate or a thumbprint, or passes its parameters
+    splatted, signs in as the application and is left out.
+    """
+    statements = []
+    for path in sorted(collector.rglob("*.ps*1")):
+        text = re.sub(r"<#.*?#>", "", path.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"`\r?\n\s*", " ", text)
+        for line in text.splitlines():
+            code = line.split("#", 1)[0]
+            if not re.match(r"\s*Connect-(PnPOnline|ExchangeOnline|MgGraph)\b", code):
+                continue
+            if "Certificate" in code or "@" in code:
+                continue
+            statements.append(code.strip())
+    return statements
+
+
+def test_each_collector_says_which_application_a_person_signs_in_through():
+    """Read from the collectors, so the declaration cannot drift from them."""
+    from m365_governance import collecting
+
+    for name, chosen in collecting.SLICES.items():
+        if chosen.source != "powershell":
+            continue
+        statements = _delegated_sign_ins(chosen.collector.parent)
+        assert statements, name
+        handed = all(re.search(r"-(ClientId|AppId)\b", s) for s in statements)
+        assert bool(chosen.delegated_through) is not handed, (name, statements)
+
+
+@pytest.mark.parametrize("name", ["forwarding", "licensing"])
+def test_a_dry_run_names_the_application_a_person_signs_in_through(
+    capsys, tmp_path, monkeypatch, name
+):
+    """`--client-id` reaches these collectors and decides nothing there."""
+    from m365_governance import collecting
+
+    monkeypatch.setattr(collecting, "preflight", lambda: [])
+
+    code = main(
+        [
+            "collect",
+            name,
+            "--client-id",
+            CLIENT,
+            "--tenant-url",
+            TENANT,
+            "--output",
+            str(tmp_path / "out"),
+            "--dry-run",
+        ]
+    )
+
+    said = capsys.readouterr().out.strip().splitlines()[-1]
+    assert code == 0
+    assert collecting.SLICES[name].delegated_through in said
+    assert f"through application {CLIENT}" not in said
+    assert f"--client-id {CLIENT} is not used" in said
 
 
 def test_a_dry_run_without_powershell_still_says_what_it_would_run(

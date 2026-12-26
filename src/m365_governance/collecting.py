@@ -294,6 +294,13 @@ class Slice:
     #: that names one is refused for it (`application_problem`).
     takes_certificate: bool = True
 
+    #: The application a person signs in through, where it is not the
+    #: registration `--client-id` names. The SharePoint collector hands that
+    #: registration to PnP. The Exchange and licensing collectors hand their
+    #: module no application when a person signs in, and each module signs the
+    #: person in through its own, so `--client-id` decides nothing there.
+    delegated_through: str = ""
+
     #: Whether an application sign-in names the organisation by its primary
     #: `.onmicrosoft.com` domain. Exchange Online does: Microsoft documents
     #: `Connect-ExchangeOnline -Organization` as taking "the primary
@@ -810,6 +817,8 @@ SLICES = {
             tenant_parameter="-TenantHost",
             takes_certificate=True,
             organization_is_a_domain=True,
+            # `Connect-ExchangeOnline` with no `-AppId`, in both delegated forms.
+            delegated_through="the ExchangeOnlineManagement module's own application",
             needs_site=False,
             needs_tenant=True,
             profile="default",
@@ -1015,6 +1024,11 @@ SLICES = {
             script="licensing/Get-LicensingEvidence.ps1",
             tenant_parameter="-TenantHost",
             takes_certificate=False,
+            # `Connect-MgGraph` with no `-ClientId`: Microsoft calls what it
+            # signs in through "the default Microsoft Graph PowerShell
+            # application".
+            # https://learn.microsoft.com/powershell/microsoftgraph/authentication-commands
+            delegated_through="the Microsoft Graph PowerShell SDK's own application",
             takes_period=True,
             needs_site=False,
             needs_tenant=True,

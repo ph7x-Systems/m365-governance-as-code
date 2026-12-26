@@ -1523,7 +1523,7 @@ def _collect_evidence(args) -> int:
         # WHICH IDENTITY, AS THE GRAPH DRY RUN SAYS IT. The command line holds
         # the answer only for somebody who knows which of its arguments decide
         # it, and who signs in decides what the run may read.
-        print(f"\nusing {_powershell_identity(args)}.", flush=True)
+        print(f"\nusing {_powershell_identity(args, chosen)}.", flush=True)
         if missing:
             print(f"\nnot run here: {missing[0]}", file=sys.stderr)
             return 2
@@ -1532,17 +1532,29 @@ def _collect_evidence(args) -> int:
     return _report_collection(args, chosen, outcome)
 
 
-def _powershell_identity(args) -> str:
-    """Who a PowerShell collection signs in as, said before it does."""
+def _powershell_identity(args, chosen) -> str:
+    """Who a PowerShell collection signs in as, said before it does.
+
+    A person signs in through the registration `--client-id` names only where
+    the collector hands it to its module: the Exchange and licensing modules
+    sign a person in through their own application, and saying otherwise
+    names an application the sign-in never uses.
+    """
     if args.certificate_path:
         return (
             f"an application-only sign-in from {args.certificate_path} for "
             f"application {args.client_id} in directory {args.tenant_id}"
         )
+    through = chosen.delegated_through or f"application {args.client_id}"
     return (
         "a delegated sign-in"
         + (" by device code" if args.device_login else "")
-        + f", as whoever signs in through application {args.client_id}"
+        + f", as whoever signs in through {through}"
+        + (
+            f"; --client-id {args.client_id} is not used"
+            if chosen.delegated_through
+            else ""
+        )
     )
 
 
