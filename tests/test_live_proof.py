@@ -779,6 +779,36 @@ def test_an_assessment_proven_about_no_rule_in_particular_is_reported(monkeypatc
         assert any("does not name the rules" in p for p in problems), missing
 
 
+def test_a_bundle_one_run_proved_is_not_lent_to_the_rules_of_another(monkeypatch):
+    """A rule one run concluded, beside a bundle and a consumer that another
+    run proved, has crossed neither: the artefact was never made from its
+    assessment. And no stage before `assessment` concludes a rule at all."""
+    from m365_governance import live_proof
+
+    proven = {"acquisition": "proven", "evidence": "proven", "assessment": "proven"}
+    concluded = {
+        "collector": "tenant-governance",
+        "stages": {**proven, "bundle": "not-attempted", "consumer": "not-attempted"},
+        "rules": ["ENTRA-AUTH-001"],
+    }
+    carried = {
+        "collector": "tenant-governance",
+        "stages": {**proven, "bundle": "proven", "consumer": "proven"},
+        "rules": ["ENTRA-AUTH-002"],
+    }
+    monkeypatch.setattr(live_proof, "records", lambda name: [concluded, carried])
+
+    assert live_proof.rules_run("tenant-governance") == {
+        "ENTRA-AUTH-001",
+        "ENTRA-AUTH-002",
+    }
+    assert live_proof.rules_run("tenant-governance", through="consumer") == {
+        "ENTRA-AUTH-002"
+    }
+    with pytest.raises(ValueError):
+        live_proof.rules_run("tenant-governance", through="evidence")
+
+
 def test_a_stage_that_does_not_exist_is_walked_through_and_never_treated_as_a_gap(
     monkeypatch,
 ):

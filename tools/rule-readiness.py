@@ -31,9 +31,9 @@ TWO GATES AND ONE STATE.
                     collector after the run that proved it has never met one,
                     whatever the collector has.
 
-    PRODUCT-PATH    that assessment crossed the bundle and a consumer read it.
-                    Reported, never enforced: it depends on work outside the
-                    rule.
+    PRODUCT-PATH    that assessment crossed the bundle and a consumer read it,
+                    as the record that names the rule says. Reported, never
+                    enforced: it depends on work outside the rule.
 
 Declared behaviour and observed behaviour are different claims, and this
 product exists because somebody conflated them. An `unknown` message written
@@ -195,7 +195,6 @@ def readiness(
     by_name = {c["name"]: c for c in manifest["capabilities"]}
     reads = endpoints(caps, by_name)
     scopes = permissions(caps, by_name)
-    stages = [by_name[c]["collector"]["proof"]["stages"] for c in caps if c in by_name]
     states = [
         by_name[c]["collector"]["live_validation_state"] for c in caps if c in by_name
     ]
@@ -263,8 +262,12 @@ def readiness(
     # counting it here is how a catalogue grows past this gate without one
     # rule being written down as excused.
     tenant = any(rule["id"] in live_proof.rules_run(c) for c in caps if c in by_name)
+    # And the product path is the same run's: the record that names this rule
+    # also says its bundle was produced and a consumer read it.
     product_path = any(
-        s.get("bundle") == "proven" and s.get("consumer") == "proven" for s in stages
+        rule["id"] in live_proof.rules_run(c, through="consumer")
+        for c in caps
+        if c in by_name
     )
 
     return {

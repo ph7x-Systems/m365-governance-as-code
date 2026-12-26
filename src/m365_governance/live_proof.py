@@ -197,7 +197,7 @@ def draft_from_run(outcome, *, collector: str, acquisition_method: str) -> dict:
     }
 
 
-def rules_run(collector: str) -> set[str]:
+def rules_run(collector: str, through: str = "assessment") -> set[str]:
     """The rules a run of this collector concluded against a directory.
 
     A COLLECTOR'S PROOF IS NOT ITS RULES' PROOF. A rule added to a collector
@@ -205,14 +205,19 @@ def rules_run(collector: str) -> set[str]:
     collector being proven does not change that. So only a record whose
     acquisition, evidence and assessment were all proven counts, and only for
     the rules it names.
+
+    `through` is the last stage that same record must have proven: `consumer`
+    asks for the rules whose assessment also crossed the bundle and was read by
+    a consumer. A bundle one run proved is never lent to the rules of another,
+    which is the same mistake one level up.
     """
+    reach = STAGES[: STAGES.index(through) + 1]
+    if "assessment" not in reach:
+        raise ValueError(f"no rule is concluded before `assessment`: {through}")
     found: set[str] = set()
     for record in records(collector):
         reached = record.get("stages") or {}
-        if all(
-            reached.get(stage) == "proven"
-            for stage in ("acquisition", "evidence", "assessment")
-        ):
+        if all(reached.get(stage) == "proven" for stage in reach):
             found.update(r for r in record.get("rules") or [] if isinstance(r, str))
     return found
 

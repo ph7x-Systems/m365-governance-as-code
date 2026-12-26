@@ -179,6 +179,35 @@ def test_a_rule_added_after_its_collector_was_proved_has_not_met_a_tenant(
     assert table["tenant_proven"] == before["tenant_proven"] - 1
 
 
+def test_a_rule_no_run_concluded_did_not_cross_that_runs_bundle(monkeypatch):
+    """The product path is the run's, not the collector's.
+
+    The run that concluded the tenant-governance rules also produced a bundle
+    that a consumer read. A rule that run did not name was never in that
+    bundle's assessment, so it crossed neither, while every other rule keeps
+    the path it has.
+    """
+    from m365_governance import live_proof
+
+    before = readiness.build()
+    carried = {rule["id"] for rule in before["detail"] if rule["product_path"]}
+    assert "ENTRA-AUTH-004" in carried
+
+    records = [
+        {**r, "rules": [n for n in r["rules"] if n != "ENTRA-AUTH-004"]}
+        if r.get("collector") == "tenant-governance" and "rules" in r
+        else r
+        for r in live_proof._registry()["records"]
+    ]
+    monkeypatch.setitem(live_proof._registry(), "records", records)
+
+    table = readiness.build()
+    assert {rule["id"] for rule in table["detail"] if rule["product_path"]} == (
+        carried - {"ENTRA-AUTH-004"}
+    )
+    assert table["product_path"] == before["product_path"] - 1
+
+
 def test_a_rule_that_never_met_a_refusal_is_refused(manifest):
     """A refused read is not a missing fact.
 

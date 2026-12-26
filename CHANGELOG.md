@@ -89,7 +89,9 @@ paths was a refusal that exited as a result.
   was counted that way: each was concluded by a run of its own. A record names
   a rule by its identifier and not its version, so `ENTRA-METHOD-003` and
   `ENTRA-ROLE-003`, whose conditions change in v2.0 below, are counted by the
-  runs that concluded v1.0.
+  runs that concluded v1.0. The product path reported beside the gate is read
+  the same way: a rule crossed the bundle and a consumer only where the record
+  that names it says its run did.
 - **A Graph read would have sent its token to another host.** The reader
   follows `@odata.nextLink` verbatim, as Microsoft documents, and checked no
   host, so a link naming another one would have been handed the bearer token;
